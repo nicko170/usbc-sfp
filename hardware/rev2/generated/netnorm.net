@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "/root/dev/tid/usbc-sfp-wt/sch/hardware/rev2/opensfp_rev2.kicad_sch")
-    (date "2026-12-16T12:13:42+0100")
+    (date "2026-12-16T12:19:26+0100")
     (tool "Eeschema 9.0.8+1")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
@@ -85,7 +85,7 @@
         (comment (number "9") (value ""))))
     (sheet (number "6") (name "/sfp/") (tstamps "/9bc90ef1-1263-d21a-0964-4891a4d6d017/")
       (title_block
-        (title "OpenSFP-USB rev2 -- sfp")
+        (title "OpenSFP-USB rev2 -- SFP+ host (SFF-8431)")
         (company "nicko170 / OpenSFP-USB")
         (rev "A")
         (date "2026-12-16")
