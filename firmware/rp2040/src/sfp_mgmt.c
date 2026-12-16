@@ -12,8 +12,36 @@ static void enter(sfp_mgmt_t *s, sfp_state_t st, uint32_t now) {
 
 static bool due(uint32_t now, uint32_t t) { return (int32_t)(now - t) >= 0; }
 
+static uint16_t effective_budget(const sfp_mgmt_t *s) {
+    return s->host_budget_mw < s->power_budget_mw ? s->host_budget_mw : s->power_budget_mw;
+}
+
+/* Recompute power_denied / deny from the current facts. A host-budget deny that clears while READY holds TX
+ * off for SFP_T_INIT_MS so a flapping budget cannot chatter the laser. */
+static void update_deny(sfp_mgmt_t *s) {
+    sfp_deny_t d = SFP_DENY_NONE;
+    s->power_denied = false;
+    if (!s->rails_good) {
+        d = SFP_DENY_RAILS_DOWN;
+    } else if (s->state == SFP_ST_ERROR) {
+        d = SFP_DENY_MODULE_UNREADABLE;
+    } else if (s->have_info) {
+        if (s->info.max_power_mw > s->power_budget_mw) d = SFP_DENY_MODULE_POWER;
+        else if (s->info.max_power_mw > s->host_budget_mw) d = SFP_DENY_HOST_POWER;
+        s->power_denied = d != SFP_DENY_NONE;
+    }
+    if (s->deny == SFP_DENY_HOST_POWER && d == SFP_DENY_NONE && s->state == SFP_ST_READY) {
+        s->tx_hold = true;
+        s->tx_hold_until = s->now + SFP_T_INIT_MS;
+    }
+    s->deny = d;
+}
+
 static void apply_tx(sfp_mgmt_t *s) {
-    bool dis = s->user_tx_disable || s->power_denied || s->state != SFP_ST_READY ||
+    update_deny(s);
+    if (s->tx_hold && due(s->now, s->tx_hold_until)) s->tx_hold = false;
+    bool dis = s->user_tx_disable || s->power_denied || s->state != SFP_ST_READY || s->tx_hold ||
+               s->deny != SFP_DENY_NONE ||
                (s->fault_hold && !due(s->now, s->fault_hold_until));
     if (dis != s->tx_disabled) {
         s->tx_disabled = dis;
@@ -49,6 +77,7 @@ static void apply_rate(sfp_mgmt_t *s) {
 static void forget(sfp_mgmt_t *s) {
     s->have_info = s->have_ddm = s->have_thresholds = s->a2_ok = false;
     s->power_denied = false;
+    s->tx_hold = false;
     s->fault_retries = 0;
     s->fault_hold = false;
     memset(&s->info, 0, sizeof(s->info));
@@ -59,6 +88,8 @@ void sfp_mgmt_init(sfp_mgmt_t *s, const sfp_mgmt_ops_t *ops, uint32_t now_ms) {
     memset(s, 0, sizeof(*s));
     s->ops = *ops;
     s->power_budget_mw = 1500;
+    s->host_budget_mw = 0xFFFFu;
+    s->rails_good = true;
     s->tx_disabled = true;
     s->ops.set_tx_disable(s->ops.ctx, true);
     s->ops.set_rate_select(s->ops.ctx, false, false);
@@ -101,7 +132,7 @@ static bool identify(sfp_mgmt_t *s) {
             s->a2_ok = false;
         }
     }
-    s->power_denied = s->info.max_power_mw > s->power_budget_mw;
+    s->power_denied = s->info.max_power_mw > effective_budget(s);
     request_power_level(s);
     return true;
 }
@@ -123,6 +154,16 @@ void sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now) {
     s->pin_tx_fault = s->ops.tx_fault(s->ops.ctx);
     s->pin_rx_los = s->ops.rx_los(s->ops.ctx);
 
+    if (!s->rails_good && s->state != SFP_ST_ABSENT) {
+        /* FPGA rails dropped: cage power off, forget the module, re-detect once rails return */
+        if (s->ops.set_power) s->ops.set_power(s->ops.ctx, false);
+        forget(s);
+        enter(s, SFP_ST_ABSENT, now);
+        s->ops.set_rate_select(s->ops.ctx, false, false);
+        apply_tx(s);
+        return;
+    }
+
     if (absent && s->state != SFP_ST_ABSENT) {
         /* removal (or bounce during debounce): fail safe immediately */
         if (s->ops.set_power) s->ops.set_power(s->ops.ctx, false);
@@ -135,7 +176,7 @@ void sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now) {
 
     switch (s->state) {
     case SFP_ST_ABSENT:
-        if (!absent) enter(s, SFP_ST_DEBOUNCE, now);
+        if (!absent && s->rails_good) enter(s, SFP_ST_DEBOUNCE, now);
         break;
     case SFP_ST_DEBOUNCE:
         if (due(now, s->t_state + SFP_DEBOUNCE_MS)) {
@@ -204,13 +245,34 @@ void sfp_mgmt_set_rate_policy(sfp_mgmt_t *s, sfp_rate_policy_t p) {
     apply_rate(s);
 }
 
-void sfp_mgmt_set_power_budget(sfp_mgmt_t *s, uint16_t mw) {
-    s->power_budget_mw = mw;
+static void budget_changed(sfp_mgmt_t *s) {
     if (s->have_info) {
-        s->power_denied = s->info.max_power_mw > mw;
+        s->power_denied = s->info.max_power_mw > effective_budget(s);
         request_power_level(s);
     }
     apply_tx(s);
+}
+
+void sfp_mgmt_set_power_budget(sfp_mgmt_t *s, uint16_t mw) {
+    s->power_budget_mw = mw;
+    budget_changed(s);
+}
+
+void sfp_mgmt_set_host_budget(sfp_mgmt_t *s, uint16_t mw) {
+    s->host_budget_mw = mw;
+    budget_changed(s);
+}
+
+void sfp_mgmt_set_rails_good(sfp_mgmt_t *s, bool good) { s->rails_good = good; }
+
+bool sfp_power_allowed(bool rails_good, const sfp_mgmt_t *s) {
+    (void)s;
+    return rails_good;
+}
+
+const char *sfp_deny_name(sfp_deny_t d) {
+    static const char *const n[] = { "none", "module-power", "host-power", "module-unreadable", "rails-down" };
+    return (unsigned)d < sizeof(n) / sizeof(n[0]) ? n[d] : "?";
 }
 
 const char *sfp_state_name(sfp_state_t st) {

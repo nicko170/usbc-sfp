@@ -43,6 +43,15 @@ typedef enum {
     SFP_ST_ERROR,
 } sfp_state_t;
 
+/* Why TX is withheld (host-visible via MGMT_CMD_POWER_STATUS / SFP status). */
+typedef enum {
+    SFP_DENY_NONE = 0,
+    SFP_DENY_MODULE_POWER,        /* module declares more than the static budget */
+    SFP_DENY_HOST_POWER,          /* module declares more than the USB-C derived budget */
+    SFP_DENY_MODULE_UNREADABLE,   /* EEPROM unreadable / bad checksum after SFP_ID_RETRIES */
+    SFP_DENY_RAILS_DOWN,          /* FPGA rails not good: cage power held off (C3) */
+} sfp_deny_t;
+
 typedef enum { SFP_RATE_AUTO = 0, SFP_RATE_LOW = 1, SFP_RATE_HIGH = 2 } sfp_rate_policy_t;
 
 typedef struct {
@@ -60,7 +69,12 @@ typedef struct {
     bool              power_denied;     /* module declares more power than the budget */
     bool              rate_high;        /* current RS0/RS1 */
     sfp_rate_policy_t rate_policy;
-    uint16_t          power_budget_mw;
+    uint16_t          power_budget_mw;  /* static / console budget (default 1500) */
+    uint16_t          host_budget_mw;   /* USB-C derived budget (default: unlimited) */
+    bool              rails_good;       /* default true; false holds cage power off */
+    sfp_deny_t        deny;
+    uint32_t          tx_hold_until;    /* TX stays off until here after a deny clears (t_init) */
+    bool              tx_hold;
     /* module data, valid when have_info / have_ddm */
     bool              have_info, have_ddm, have_thresholds, a2_ok;
     uint8_t           a0[128];
@@ -79,6 +93,11 @@ void        sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now_ms);
 void        sfp_mgmt_set_tx_disable(sfp_mgmt_t *s, bool disable);
 void        sfp_mgmt_set_rate_policy(sfp_mgmt_t *s, sfp_rate_policy_t p);
 void        sfp_mgmt_set_power_budget(sfp_mgmt_t *s, uint16_t mw);   /* default 1500 (Level 2) */
+void        sfp_mgmt_set_host_budget(sfp_mgmt_t *s, uint16_t mw);    /* effective = min(static, host) */
+void        sfp_mgmt_set_rails_good(sfp_mgmt_t *s, bool good);
+/* Policy gate for the cage load switch (C3): the FPGA rails must be good. */
+bool        sfp_power_allowed(bool rails_good, const sfp_mgmt_t *s);
+const char *sfp_deny_name(sfp_deny_t d);
 const char *sfp_state_name(sfp_state_t st);
 
 #endif

@@ -1,7 +1,7 @@
 /* OpenSFP-USB rev2 — RP2040 management MCU firmware.
  *
  * Single cooperative main loop (no RTOS). USB (TinyUSB) composite device:
- *   DirtyJTAG probe for the GW5AT-15 (openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x5347),
+ *   DirtyJTAG probe for the GW5AT-15 (openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad),
  *   CDC console/log, CDC <-> FPGA UART bridge (LiteX UARTBone), management vendor interface
  *   (FPGA config-flash update, FPGA/SFP control + status), pico-sdk reset interface (picotool).
  * Subsystems: sfp_mgmt (SFF-8472), fpga_ctrl (power sequencing, RECONFIG_N/READY/DONE, flash
@@ -13,16 +13,21 @@
 #include "djtag.h"
 #include "flash_update.h"
 #include "fpga_ctrl.h"
+#include "fpga_heartbeat.h"
 #include "fpga_link.h"
 #include "fw_config.h"
 #include "hal_rp2040.h"
+#include "led_policy.h"
 #include "log.h"
 #include "mgmt_if.h"
+#include "recovery.h"
 #include "sfp_mgmt.h"
 #include "usb_descriptors.h"
+#include "usbc_power.h"
 
 #include "pico/binary_info.h"
 #include "pico/stdlib.h"
+#include "pico/unique_id.h"
 #include "tusb.h"
 #include <string.h>
 
@@ -30,13 +35,8 @@
 #define MGMT_BUILD_ID "dev"
 #endif
 
-/* LiteX CSR placement of the gateware "ctrl" block (scratch register resets to 0x12345678).
- * PLACEHOLDER until fpga/rev2 fixes its CSR map; used only as a link heartbeat. */
-#ifndef FPGA_CSR_CTRL_SCRATCH
-#define FPGA_CSR_CTRL_SCRATCH 0x00000004u
-#endif
-#define FPGA_SCRATCH_RESET    0x12345678u
 #define LINK_POLL_MS          1000u
+#define POWER_POLL_MS         100u
 
 static struct {
     jtag_core_t    jtag;
@@ -46,8 +46,17 @@ static struct {
     fpga_link_t    link;
     flash_update_t flash;
     mgmt_if_t      mgmt;
+    usbc_power_t   power;
+    uint32_t       power_next;
+    bool           lane_sel;
+    bool           safe_mode;     /* BOOT_SAFE: repeated watchdog resets; FPGA + SFP stay off */
+    uint32_t       run_base_s;    /* persisted runtime clock (watchdog scratch[2]) */
+    uint32_t       run_next_ms;
+    sfp_deny_t     last_deny;
     console_t      con;
-    bool           link_up;
+    fpga_heartbeat_t hb;
+    hb_state_t     hb_logged;
+    uint8_t        uid[8];
     uint32_t       link_next;
     bool           console_was_connected;
     bool           bridge_open;
@@ -105,6 +114,23 @@ static void djtag_bootloader(void *ctx) {
 static bool link_available(void *ctx) {
     (void)ctx;
     return !g.bridge_open;
+}
+
+/* ---------------------------------------------------------------- USB-C power policy */
+/* Every POWER_POLL_MS: sample CC1/CC2, derive the SFP budget, hand it to the SFP state machine and
+ * gate the cage load switch on the FPGA rails (C3). A budget drop disables TX within one poll. */
+static void service_power(uint32_t now) {
+    if ((int32_t)(now - g.power_next) < 0) return;
+    g.power_next = now + POWER_POLL_MS;
+    usbc_power_sample(&g.power, hal_cc_mV(PIN_USB_CC1_SENSE), hal_cc_mV(PIN_USB_CC2_SENSE));
+    bool lane = usbc_lane_sel(&g.power, g.lane_sel);
+    if (lane != g.lane_sel) {                        /* re-attach in the other orientation */
+        g.lane_sel = lane;
+        hal_set_lane_sel(lane);
+        LOGI("usb-c: orientation %s, USB_LANE_SEL=%d", lane ? "CC2" : "CC1", lane);
+    }
+    sfp_mgmt_set_host_budget(&g.sfp, usbc_power_sfp_budget_mw(&g.power));
+    sfp_mgmt_set_rails_good(&g.sfp, sfp_power_allowed(fpga_ctrl_rails_good(&g.fpga), &g.sfp));
 }
 
 /* ---------------------------------------------------------------- services */
@@ -180,6 +206,8 @@ static void service_uart_bridge(void) {
     uint32_t n;
     while ((n = tud_cdc_n_read(CDC_IDX_UART, buf, sizeof(buf))) > 0)
         hal_link_ops.write(NULL, buf, n);
+    /* a heartbeat response still in flight must not reach the host's session */
+    if (fpga_heartbeat_bridge_busy(&g.hb, &g.link)) return;
     size_t room = tud_cdc_n_write_available(CDC_IDX_UART);
     if (room > sizeof(buf)) room = sizeof(buf);
     size_t k = room ? hal_link_ops.read(NULL, buf, room) : 0;
@@ -192,40 +220,26 @@ static void service_uart_bridge(void) {
 static void service_link(uint32_t now) {
     if ((int32_t)(now - g.link_next) < 0) return;
     g.link_next = now + LINK_POLL_MS;
-    bool up = false;
-    if (!g.bridge_open && g.fpga.state == FPGA_ST_RUNNING) {
-        uint32_t v;
-        up = fpga_link_read(&g.link, FPGA_CSR_CTRL_SCRATCH, &v, 1) == 0 && v == FPGA_SCRATCH_RESET;
-        if (!up) g.link_next = now + FPGA_LINK_RESYNC_MS + LINK_POLL_MS;
-    } else if (g.bridge_open) {
-        up = g.link_up;   /* host owns the link: keep last known */
-    }
-    if (up != g.link_up) {
-        g.link_up = up;
-        LOGI("fpga uartbone link %s", up ? "up" : "down");
+    hb_state_t st = fpga_heartbeat_poll(&g.hb, &g.link, g.fpga.state == FPGA_ST_RUNNING, g.bridge_open, g.uid);
+    if (g.hb.misses && st != HB_UP) g.link_next = now + FPGA_LINK_RESYNC_MS + LINK_POLL_MS;
+    if (st != g.hb_logged) {
+        g.hb_logged = st;
+        LOGI("fpga heartbeat: %s (ctrl_id %08lx)", st == HB_UP ? "up" : st == HB_WRONG_ID ? "WRONG ID" : "down",
+             (unsigned long)g.hb.last_id);
     }
 }
 
 static void service_leds(uint32_t now) {
-    bool on;
-    switch (g.fpga.state) {
-    case FPGA_ST_FAULT:         on = (now / 62u) & 1u; break;    /* 8 Hz */
-    case FPGA_ST_HOLD:          on = (now / 125u) & 1u; break;   /* 4 Hz: flash update */
-    case FPGA_ST_CONFIG_FAILED: on = (now / 250u) & 1u; break;   /* 2 Hz */
-    case FPGA_ST_RUNNING:       on = true; break;
-    case FPGA_ST_OFF:           on = (now % 2000u) < 50u; break; /* heartbeat blip */
-    default:                    on = (now / 500u) & 1u; break;   /* 1 Hz: powering/configuring */
-    }
-    hal_led(0, on);
-    bool link;
-    if (g.sfp.state == SFP_ST_READY && !g.sfp.pin_rx_los) link = true;
-    else if (g.sfp.state == SFP_ST_READY) link = (now / 1000u) & 1u;   /* module, no light */
-    else if (g.sfp.state == SFP_ST_ERROR || g.sfp.power_denied) link = (now / 125u) & 1u;
-    else link = false;
-    hal_led(1, link);
+    led_out_t o = led_policy(g.fpga.state, g.sfp.state, g.sfp.pin_rx_los, g.sfp.deny, g.hb.state, now);
+    hal_led(0, g.safe_mode ? led_status_safe(now) : o.status);
+    hal_led(1, o.link);          /* no-op while PIN_LED_LINK is BOARD_PIN_NONE */
 }
 
 static void log_state_changes(void) {
+    if (g.sfp.deny != g.last_deny) {
+        g.last_deny = g.sfp.deny;
+        LOGI("sfp: deny reason: %s", sfp_deny_name(g.last_deny));
+    }
     static fpga_state_t fs = (fpga_state_t)-1;
     static sfp_state_t ss = (sfp_state_t)-1;
     if (g.fpga.state != fs) {
@@ -248,19 +262,28 @@ static void log_state_changes(void) {
 static void service_nested(void *ctx) {
     (void)ctx;
     uint32_t now = hal_millis();
+    hal_watchdog_feed();                      /* long flash erases/UARTBone waits stay alive */
     tud_task();
+    flash_update_touch(&g.flash, now);        /* a long erase is host-driven progress, not silence */
     fpga_ctrl_poll(&g.fpga, now);
     service_leds(now);
 }
 
 static void service(void) {
     uint32_t now = hal_millis();
+    hal_watchdog_feed();
+    if ((int32_t)(now - g.run_next_ms) >= 0) {        /* runtime clock that survives watchdog resets */
+        g.run_next_ms = now + 1000u;
+        hal_scratch_write(2, g.run_base_s + now / 1000u);
+    }
     tud_task();
     service_jtag(now);
     service_mgmt(now);
     service_console_input();
     service_uart_bridge();
     fpga_ctrl_poll(&g.fpga, now);
+    flash_update_tick(&g.flash, now);          /* host vanished mid-update: release the FPGA */
+    service_power(now);
     sfp_mgmt_poll(&g.sfp, now);
     service_link(now);
     log_state_changes();
@@ -315,6 +338,16 @@ int main(void) {
                                 PIN_PWR_EN_SFP, "PWR EN SFP", PIN_PWR_PG, "PWR PGOOD"));
     hal_init();
     log_init(hal_millis);
+
+    /* Boot-time recovery decision (scratch regs survive a watchdog reset): C: 3 resets in 60 s */
+    reset_reason_t rr = hal_reset_reason();
+    if (rr == RST_POWER_ON) hal_scratch_write(2, 0);
+    g.run_base_s = hal_scratch_read(2);
+    uint32_t wd_count = rr == RST_POWER_ON ? 0 : hal_scratch_read(0);
+    uint32_t wd_win = hal_scratch_read(1);
+    g.safe_mode = recovery_decide(rr, &wd_count, &wd_win, g.run_base_s) == BOOT_SAFE;
+    hal_scratch_write(0, wd_count);
+    hal_scratch_write(1, wd_win);
     uint32_t now = hal_millis();
 
     jtag_core_init(&g.jtag, DJTAG_DEFAULT_KHZ);
@@ -323,10 +356,16 @@ int main(void) {
 
     fpga_ctrl_init(&g.fpga, &hal_fpga_ops, HAL_FPGA_RAILS, hal_fpga_rail_settle_ms, now);
     sfp_mgmt_init(&g.sfp, &hal_sfp_ops, now);
+    usbc_power_init(&g.power);
+    sfp_mgmt_set_rails_good(&g.sfp, false);   /* until the FPGA rails are up (C3) */
 
     fpga_link_ops_t lops = hal_link_ops;
     lops.yield = service_nested;
     fpga_link_init(&g.link, &lops);
+    fpga_heartbeat_init(&g.hb);
+    pico_unique_board_id_t uid;
+    pico_get_unique_board_id(&uid);
+    memcpy(g.uid, uid.id, sizeof g.uid);
 
     spi_nor_ops_t nops = hal_nor_ops;
     nops.yield = service_nested;
@@ -340,10 +379,12 @@ int main(void) {
     g.mgmt.fpga_done = hal_fpga_done;
     g.mgmt.fpga_ready = hal_fpga_ready;
     g.mgmt.sfp = &g.sfp;
+    g.mgmt.power = &g.power;
     g.mgmt.link = &g.link;
     g.mgmt.link_available = link_available;
     g.mgmt.build_id = MGMT_BUILD_ID;
     g.mgmt.djtag_version = DJTAG_PROTO_VERSION;
+    g.mgmt.safe_mode = g.safe_mode;
 
     console_init(&g.con);
     g.con.write = console_write;
@@ -357,12 +398,25 @@ int main(void) {
     g.con.fpga_ready = hal_fpga_ready;
     g.con.power_good = hal_power_good;
     g.con.build_id = MGMT_BUILD_ID;
+    g.con.safe_mode = g.safe_mode;
 
     tusb_init();
+    hal_watchdog_start(WATCHDOG_TIMEOUT_MS);   /* after USB init; fed in service() and every yield */
 
     LOGI("OpenSFP-USB rev2 mgmt %d.%d (%s), VBUS %lu mV", MGMT_FW_VERSION_MAJOR, MGMT_FW_VERSION_MINOR,
          MGMT_BUILD_ID, (unsigned long)hal_vbus_mv());
-    fpga_ctrl_power(&g.fpga, true);
+    /* Orientation must be known before RECONFIG_N is released (C1/C3): sample CC now. */
+    for (unsigned i = 0; i < USBC_STABLE_SAMPLES; i++) {
+        usbc_power_sample(&g.power, hal_cc_mV(PIN_USB_CC1_SENSE), hal_cc_mV(PIN_USB_CC2_SENSE));
+        sleep_ms(1);
+    }
+    g.lane_sel = usbc_lane_sel(&g.power, false);
+    hal_set_lane_sel(g.lane_sel);
+    if (g.safe_mode)
+        LOGW("SAFE MODE after %lu watchdog resets: FPGA and SFP power stay off; REBOOT 0 to leave",
+             (unsigned long)wd_count);
+    else
+        fpga_ctrl_power(&g.fpga, true);
 
     for (;;) service();
 }

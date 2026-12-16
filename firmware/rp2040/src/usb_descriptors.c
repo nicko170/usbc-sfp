@@ -124,8 +124,8 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, const tusb_contro
 /* ---- strings ---- */
 static char serial_str[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];
 static const char *const strings[STR_COUNT] = {
-    [STR_MANUF]   = "OpenSFP-USB",
-    [STR_PRODUCT] = "OpenSFP-USB rev2 management",
+    [STR_MANUF]   = MGMT_USB_MANUFACTURER,
+    [STR_PRODUCT] = MGMT_USB_PRODUCT,
     [STR_SERIAL]  = serial_str,
     [STR_JTAG]    = "OpenSFP JTAG (DirtyJTAG)",
     [STR_CONSOLE] = "OpenSFP console",

@@ -3,6 +3,7 @@
  */
 #include "mgmt_if.h"
 #include "fw_config.h"
+#include "flash_layout.h"
 #include "mgmt_proto.h"
 #include <string.h>
 
@@ -35,6 +36,8 @@ static uint8_t do_info(mgmt_if_t *m, uint16_t *len) {
     info.proto_version = MGMT_PROTO_VERSION;
     info.max_payload = FRAME_MAX_PAYLOAD;
     info.djtag_version = m->djtag_version;
+    /* reserved: bit 0 = safe mode (Task 8), bit 1 = multiboot layout (golden @0, update @0x800000) */
+    info.reserved = (uint8_t)((m->safe_mode ? 1u : 0u) | (FLASH_LAYOUT.update_addr != 0 ? 2u : 0u));
     copy_str(info.build, m->build_id, sizeof(info.build));
     memcpy(RESP(m), &info, sizeof(info));
     *len = sizeof(info);
@@ -97,10 +100,48 @@ static uint8_t do_sfp_status(mgmt_if_t *m, uint16_t *len) {
     return MGMT_ST_OK;
 }
 
+static uint8_t do_power_status(mgmt_if_t *m, uint16_t *len) {
+    if (!m->power) return MGMT_ST_UNSUPPORTED;
+    mgmt_power_status_t s;
+    memset(&s, 0, sizeof(s));
+    s.cc1_mV = m->power->cc1_mV;
+    s.cc2_mV = m->power->cc2_mV;
+    s.advert = (uint8_t)m->power->advert;
+    s.orient = (uint8_t)m->power->orient;
+    s.host_budget_mw = m->power->host_budget_mw;
+    s.sfp_budget_mw = m->power->sfp_budget_mw;
+    if (m->sfp) {
+        s.sfp_deny = (uint8_t)m->sfp->deny;
+        s.module_max_mw = m->sfp->have_info ? m->sfp->info.max_power_mw : 0;
+    }
+    wr_le16(RESP(m) + 0, s.cc1_mV);
+    wr_le16(RESP(m) + 2, s.cc2_mV);
+    RESP(m)[4] = s.advert; RESP(m)[5] = s.orient; RESP(m)[6] = s.sfp_deny; RESP(m)[7] = 0;
+    wr_le16(RESP(m) + 8, s.host_budget_mw);
+    wr_le16(RESP(m) + 10, s.sfp_budget_mw);
+    wr_le16(RESP(m) + 12, s.module_max_mw);
+    wr_le16(RESP(m) + 14, 0);
+    *len = sizeof(s);
+    return MGMT_ST_OK;
+}
+
 static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
     const uint8_t *p = f->payload;
     const uint16_t n = f->len;
     *len = 0;
+    if (m->safe_mode) {                       /* watchdog safe mode: nothing may power anything up */
+        switch (f->cmd) {
+        case MGMT_CMD_FLASH_ACQUIRE:
+        case MGMT_CMD_FPGA_RECONFIG:
+        case MGMT_CMD_SFP_CTRL:
+            return MGMT_ST_BUSY;
+        case MGMT_CMD_FPGA_POWER:
+            if (n == 1 && p[0]) return MGMT_ST_BUSY;
+            break;
+        default:
+            break;
+        }
+    }
     switch (f->cmd) {
     case MGMT_CMD_INFO:
         return do_info(m, len);
@@ -112,9 +153,9 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
 
     case MGMT_CMD_FLASH_ACQUIRE: {
         if (!m->flash) return MGMT_ST_UNSUPPORTED;
-        if (n) return MGMT_ST_BAD_LEN;
+        if (n > 1) return MGMT_ST_BAD_LEN;     /* flags are optional (absent = 0) */
         mgmt_flash_info_t fi;
-        uint8_t st = flash_update_acquire(m->flash, fi.jedec, &fi.sr1, &fi.size);
+        uint8_t st = flash_update_acquire2(m->flash, n ? p[0] : 0, fi.jedec, &fi.sr1, &fi.size);
         if (st == MGMT_ST_OK) { memcpy(RESP(m), &fi, sizeof(fi)); *len = sizeof(fi); }
         return st;
     }
@@ -145,6 +186,24 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
         uint32_t crc = 0;
         uint8_t st = flash_update_crc32(m->flash, rd_le32(p), rd_le32(p + 4), &crc);
         if (st == MGMT_ST_OK) { wr_le32(RESP(m), crc); *len = 4; }
+        return st;
+    }
+
+    case MGMT_CMD_IMAGE_COMMIT:
+        if (!m->flash) return MGMT_ST_UNSUPPORTED;
+        if (n != 16) return MGMT_ST_BAD_LEN;
+        return flash_update_commit(m->flash, rd_le32(p), rd_le32(p + 4), rd_le32(p + 8), rd_le32(p + 12));
+    case MGMT_CMD_IMAGE_INFO: {
+        if (!m->flash) return MGMT_ST_UNSUPPORTED;
+        if (n) return MGMT_ST_BAD_LEN;
+        image_header_t h;
+        bool valid = false;
+        uint8_t st = flash_update_read_header(m->flash, &h, &valid);
+        if (st == MGMT_ST_OK) {
+            memcpy(RESP(m), &h, sizeof(h));
+            RESP(m)[sizeof(h)] = valid ? 1 : 0;
+            *len = sizeof(h) + 1;
+        }
         return st;
     }
 
@@ -185,6 +244,10 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
         if (p[0] != 0xFF) sfp_mgmt_set_tx_disable(m->sfp, p[0] != 0);
         return MGMT_ST_OK;
 
+    case MGMT_CMD_POWER_STATUS:
+        if (n) return MGMT_ST_BAD_LEN;
+        return do_power_status(m, len);
+
     case MGMT_CMD_FPGA_REG_READ: {
         if (!m->link) return MGMT_ST_UNSUPPORTED;
         if (n != 5) return MGMT_ST_BAD_LEN;
@@ -215,6 +278,7 @@ static void on_frame(const frame_t *f, void *ctx) {
     mgmt_if_t *m = (mgmt_if_t *)ctx;
     if (f->cmd & FRAME_RESP_FLAG) return;   /* ignore echoed responses */
     m->requests++;
+    if (m->flash) flash_update_touch(m->flash, m->now_ms);   /* any mgmt traffic keeps the hold alive */
     uint16_t len = 0;
     uint8_t st = dispatch(m, f, &len);
     send(m, f, st, len);
@@ -223,6 +287,7 @@ static void on_frame(const frame_t *f, void *ctx) {
 void mgmt_if_feed(mgmt_if_t *m, const uint8_t *data, size_t len, uint32_t now_ms) {
     if (m->busy) return;   /* re-entered from a yield() inside a long flash operation */
     m->busy = true;
+    m->now_ms = now_ms;
     frame_rx_feed(&m->rx, data, len, now_ms, on_frame, m);
     m->busy = false;
 }

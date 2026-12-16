@@ -19,6 +19,8 @@ void nor_sim_init(nor_sim_t *s, uint32_t size) {
 
 void nor_sim_free(nor_sim_t *s) { free(s->mem); s->mem = NULL; }
 
+static void stuck(nor_sim_t *s) { if (s->stuck_en) s->mem[s->stuck_addr] &= (uint8_t)~s->stuck_mask; }
+
 static bool may_write(nor_sim_t *s) {
     if (s->busy) { s->ops_while_busy++; return false; }
     if (!(s->sr1 & WEL)) { s->ops_without_wel++; return false; }
@@ -43,6 +45,7 @@ static void cs(void *ctx, bool asserted) {
             if (!(s->sr1 & BP)) {
                 uint32_t base = s->addr & ~0xFFu;
                 for (int i = 0; i < 256; i++) s->mem[base + (uint32_t)i] &= s->page[i];
+                stuck(s);
             }
             s->page_programs++;
             s->busy = 3;
@@ -54,7 +57,7 @@ static void cs(void *ctx, bool asserted) {
         if (s->nbytes == 4 && may_write(s)) {
             uint32_t len = s->cmd == 0x20 ? 4096u : 65536u;
             uint32_t base = s->addr & ~(len - 1u);
-            if (!(s->sr1 & BP)) memset(s->mem + base, 0xFF, len);
+            if (!(s->sr1 & BP)) { memset(s->mem + base, 0xFF, len); stuck(s); }
             if (s->cmd == 0x20) s->sector_erases++; else s->block_erases++;
             s->busy = s->cmd == 0x20 ? 10 : 40;
         }

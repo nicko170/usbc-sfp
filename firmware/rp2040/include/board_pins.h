@@ -1,6 +1,9 @@
 /* OpenSFP-USB rev2 — RP2040 management MCU: the ONLY place GPIO numbers live.
  *
- * STATUS: PLACEHOLDERS. The rev2 PCB is not designed yet. The numbers below are a consistent,
+ * STATUS: PLACEHOLDERS (reconciled with Plan 02's allocation: CC1/CC2/VBUS sense on GPIO26/27/28,
+ * PWR_PG on 29, no flash bus switch, no RP2040 link LED). When the schematic-generated
+ * board_pins_generated.h (C1, written by Plan 02's export_pinmap.py) exists it wins and the
+ * placeholders below are not compiled. The numbers below are a consistent,
  * buildable allocation that respects RP2040 pin-function constraints (marked [fixed-fn]); the PCB
  * designer may move anything not marked [fixed-fn] freely, and [fixed-fn] pins to any other GPIO
  * offering the same peripheral function (RP2040 datasheet §1.4.3 / §2.19.2).
@@ -16,13 +19,16 @@
 
 #define BOARD_PIN_NONE              (-1)
 
+#if !defined(BOARD_PINS_FORCE_PLACEHOLDER) && __has_include("board_pins_generated.h")
+#include "board_pins_generated.h"
+#else
+
 /* ---- FPGA side channel: UART carrying LiteX UARTBone (Wishbone bridge) ---------------------
  * RP2040 UART0. [fixed-fn] UART0 TX ∈ {0,12,16,28}, RX ∈ {1,13,17,29}.
  * Also bridged 1:1 to the second CDC-ACM port so the host can run `litex_server --uart`.   */
 #define PIN_FPGA_UART_TX            0   /* -> FPGA user I/O (UARTBone rx)                      */
 #define PIN_FPGA_UART_RX            1   /* <- FPGA user I/O (UARTBone tx); 10k pull-up on PCB  */
 #define PIN_FPGA_IRQ_N              2   /* <- FPGA user I/O, active-low event/attention         */
-#define FPGA_UART_BAUD              3000000u
 
 /* ---- FPGA configuration control (GW5AT-15, UG720/UG984) ------------------------------------ */
 #define PIN_FPGA_DONE               3   /* <- DONE (open-drain, ext 4.7k pull-up to VCCIO3)      */
@@ -48,9 +54,6 @@
 #define PIN_FLASH_CS_N              9   /* -> flash /CS (FPGA MCS_N); 10k pull-up on the flash side */
 #define PIN_FLASH_SCK               10  /* -> flash CLK (FPGA CCLK)                              */
 #define PIN_FLASH_MOSI              11  /* -> flash DI/IO0 (FPGA MOSI)                           */
-#define PIN_FLASH_MUX_OE            29  /* optional analog bus switch OE (BOARD_PIN_NONE if absent;
-                                         *    active-high = RP2040 side connected)               */
-#define FLASH_SPI_HZ                20000000u
 
 /* ---- SFP+ cage management (SFF-8431 / SFF-8472). Host-side pull-ups 4.7k-10k to 3.3 V on
  *      MOD_ABS, TX_FAULT, RX_LOS, SDA, SCL. [fixed-fn] I2C0 SDA ∈ {0,4,8,...}, SCL ∈ {1,5,9,...}. */
@@ -62,18 +65,37 @@
 #define PIN_SFP_TX_DISABLE          13  /* -> high = laser off (module has its own pull-up)      */
 #define PIN_SFP_RS0                 14  /* -> rate select 0 (Rx)                                 */
 #define PIN_SFP_RS1                 15  /* -> rate select 1 (Tx)                                 */
-#define SFP_I2C_HZ                  100000u  /* SFF-8431: 100 kHz max for A0h/A2h              */
 
 /* ---- Power sequencing (UG984 §2.3: VCCX before VCC) -------------------------------------- */
 #define PIN_PWR_EN_SFP              22  /* -> SFP+ VccT/VccR load switch (soft-start, >=1 A)     */
 #define PIN_PWR_EN_AUX              23  /* -> FPGA VCCX/VCCIO 3V3 + VDDHAQ/VCCLDO 1V8 regulators */
 #define PIN_PWR_EN_CORE             24  /* -> FPGA VCC 0V9 + VDDAQ/VDDTQ 0V9 regulators          */
-#define PIN_PWR_PG                  27  /* <- wired-AND open-drain PGOOD of all FPGA regulators,
+#define PIN_PWR_PG                  29  /* <- wired-AND open-drain PGOOD of all FPGA regulators,
                                          *    10k pull-up to 3V3 (always-on RP2040 rail)          */
-#define PIN_VBUS_SENSE_ADC          26  /* ADC0: VBUS via 100k/47k divider (optional)            */
+
+/* ---- USB-C sensing (ADC, RP2040 datasheet §4.9: GPIO26..29 = ADC0..3). CC lines are <= 2.04 V
+ *      with Rd = 5.1k so no divider; VBUS through 100k/47k (droop / brown-out detection).    */
+#define PIN_USB_CC1_SENSE           26  /* ADC0: CC1 (Type-C Rp advert + orientation)            */
+#define PIN_USB_CC2_SENSE           27  /* ADC1: CC2                                             */
+#define PIN_VBUS_SENSE              BOARD_PIN_NONE  /* optional ADC2 VBUS divider: GPIO28 was needed for
+                                         *    USB_LANE_SEL (all 30 GPIOs taken); move it to any ADC
+                                         *    pin if the schematic finds one                      */
+
+/* ---- USB lane select (C1, added 2026-12-16): RP2040 -> FPGA. 0 = SuperSpeed lane0 (CC1
+ *      orientation), 1 = lane1 (CC2). Driven from the CC1/CC2 ADC readings before RECONFIG_N is
+ *      released and updated on a re-attach with a different orientation (the FPGA resets its PHY).
+ *      Placeholder GPIO: every GPIO was already allocated, so the optional VBUS sense gave it up. */
+#define PIN_USB_LANE_SEL            28
 
 /* ---- Status LEDs (active-high, 1k to GND) -------------------------------------------------- */
 #define PIN_LED_STATUS              25
-#define PIN_LED_LINK                28
+#define PIN_LED_LINK                BOARD_PIN_NONE  /* link LED is FPGA-driven (LED_LINK_FPGA) */
+
+#endif /* board_pins_generated.h */
+
+/* Electrical parameters are not pins: shared by the placeholder and the generated allocation. */
+#define FPGA_UART_BAUD              3000000u   /* C2: UARTBone 8N1 */
+#define FLASH_SPI_HZ                20000000u
+#define SFP_I2C_HZ                  100000u    /* SFF-8431: 100 kHz max for A0h/A2h */
 
 #endif /* OPENSFP_BOARD_PINS_H */

@@ -72,7 +72,6 @@ void hal_init(void) {
     in_init(PIN_FLASH_SCK, false);
     in_init(PIN_FLASH_MOSI, false);
     in_init(PIN_FLASH_MISO, false);
-    out_init(PIN_FLASH_MUX_OE, false);
     spi_init(FLASH_SPI, FLASH_SPI_HZ);
     spi_set_format(FLASH_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
 
@@ -85,18 +84,32 @@ void hal_init(void) {
 
     out_init(PIN_LED_STATUS, false);
     out_init(PIN_LED_LINK, false);
+    out_init(PIN_USB_LANE_SEL, false);
 
-    if (PIN_VBUS_SENSE_ADC >= 26) {
-        adc_init();
-        adc_gpio_init(PIN_VBUS_SENSE_ADC);
-    }
+    adc_init();
+    adc_gpio_init(PIN_USB_CC1_SENSE);
+    adc_gpio_init(PIN_USB_CC2_SENSE);
+    if (PIN_VBUS_SENSE >= 26) adc_gpio_init(PIN_VBUS_SENSE);
 }
 
+static bool lane_sel_level;
+void hal_set_lane_sel(bool lane1) {
+    lane_sel_level = lane1;
+    if (PIN_USB_LANE_SEL >= 0) gpio_put((uint)PIN_USB_LANE_SEL, lane1);
+}
+static void fpga_pre_release(void *ctx) { (void)ctx; hal_set_lane_sel(lane_sel_level); }   /* re-assert */
+
 uint32_t hal_vbus_mv(void) {
-    if (PIN_VBUS_SENSE_ADC < 26) return 0;
-    adc_select_input(PIN_VBUS_SENSE_ADC - 26);
+    if (PIN_VBUS_SENSE < 26) return 0;
+    adc_select_input(PIN_VBUS_SENSE - 26);
     uint32_t raw = adc_read();                    /* 12 bit, 3.3 V ref */
     return raw * 3300u / 4096u * 147u / 47u;      /* 100k/47k divider */
+}
+
+uint16_t hal_cc_mV(int pin) {
+    if (pin < 26 || pin > 29) return 0;
+    adc_select_input((uint)(pin - 26));
+    return (uint16_t)((uint32_t)adc_read() * 3300u / 4096u);   /* CC <= 2.04 V: no divider */
 }
 
 void hal_led(unsigned which, bool on) {
@@ -109,6 +122,16 @@ void hal_reboot(bool bootsel) {
     watchdog_reboot(0, 0, 10);
     for (;;) tight_loop_contents();
 }
+
+reset_reason_t hal_reset_reason(void) {
+    if (watchdog_enable_caused_reboot()) return RST_WATCHDOG;   /* timer expired: the loop hung */
+    if (watchdog_caused_reboot()) return RST_SOFT;              /* watchdog_reboot(): REBOOT 0 etc. */
+    return RST_POWER_ON;
+}
+void hal_watchdog_start(uint32_t timeout_ms) { watchdog_enable(timeout_ms, true); }
+void hal_watchdog_feed(void) { watchdog_update(); }
+uint32_t hal_scratch_read(unsigned idx) { return watchdog_hw->scratch[idx]; }
+void hal_scratch_write(unsigned idx, uint32_t v) { watchdog_hw->scratch[idx] = v; }
 
 void hal_fpga_uart_set_baud(uint32_t baud) { uart_set_baudrate(FPGA_UART, baud); }
 
@@ -170,9 +193,7 @@ static void fpga_flash_bus(void *ctx, bool own) {
         gpio_set_function(PIN_FLASH_SCK, GPIO_FUNC_SPI);
         gpio_set_function(PIN_FLASH_MOSI, GPIO_FUNC_SPI);
         gpio_set_function(PIN_FLASH_MISO, GPIO_FUNC_SPI);
-        if (PIN_FLASH_MUX_OE >= 0) gpio_put(PIN_FLASH_MUX_OE, 1);
     } else {
-        if (PIN_FLASH_MUX_OE >= 0) gpio_put(PIN_FLASH_MUX_OE, 0);
         in_init(PIN_FLASH_SCK, false);
         in_init(PIN_FLASH_MOSI, false);
         in_init(PIN_FLASH_MISO, false);
@@ -185,7 +206,7 @@ const uint16_t hal_fpga_rail_settle_ms[HAL_FPGA_RAILS] = { 5, 5 };
 const fpga_ctrl_ops_t hal_fpga_ops = {
     .ctx = NULL, .set_rail = fpga_rail, .power_good = (PIN_PWR_PG >= 0) ? hal_power_good : NULL,
     .reconfig_n_low = fpga_reconfig_low, .ready_low = fpga_ready_low, .done = hal_fpga_done,
-    .ready = hal_fpga_ready, .flash_bus = fpga_flash_bus,
+    .ready = hal_fpga_ready, .flash_bus = fpga_flash_bus, .pre_release = fpga_pre_release,
 };
 
 /* ---- config flash SPI ---- */

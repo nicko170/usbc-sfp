@@ -222,7 +222,7 @@ static void test_fpga_power_sequence(void) {
     CHECK(!B.rail[1]);                                  /* AUX settle (5 ms) not over */
     run_fpga(3);
     CHECK(B.rail[1]);
-    CHECK(strcmp(B.log, "R0+ R1+ ") == 0);
+    CHECK(strcmp(B.log, "RN- R0+ R1+ ") == 0);
     run_fpga(10);
     CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
     B.done = true;
@@ -232,16 +232,17 @@ static void test_fpga_power_sequence(void) {
 
     B.log[0] = 0;
     B.pg_ok = false;                                    /* brown-out */
-    run_fpga(1);
+    run_fpga(FPGA_PG_DEBOUNCE_MS + 1);
     CHECK_EQ(F.state, FPGA_ST_FAULT);
     CHECK(strcmp(B.log, "R1- R0- ") == 0);              /* reverse order */
     CHECK_EQ(F.power_faults, 1);
     run_fpga(100);
     CHECK_EQ(F.state, FPGA_ST_FAULT);                   /* latched */
     B.pg_ok = true;
-    fpga_ctrl_power(&F, true);
+    fpga_ctrl_power(&F, true);                          /* RECONFIG_N low: fake clears DONE */
+    B.done = true;
     run_fpga(30);
-    CHECK_EQ(F.state, FPGA_ST_RUNNING);                 /* B.done still true */
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
 }
 
 static void test_fpga_pg_timeout_and_config_timeout(void) {
@@ -314,6 +315,108 @@ static void test_fpga_flash_hold_order(void) {
     B.log[0] = 0;
     fpga_ctrl_power(&F, false);
     CHECK(strncmp(B.log, "BUS-FPGA ", 9) == 0);
+}
+
+/* ---- Task 3: C3 sequencing hardening ---- */
+static void test_reconfig_held_low_until_pg(void) {
+    fpga_setup();
+    B.pg_ok = false;
+    fpga_ctrl_power(&F, true);
+    CHECK(B.reconfig_low);                                /* low before any rail moves */
+    CHECK(strncmp(B.log, "RN- ", 4) == 0);
+    run_fpga(40);                                         /* rails up, PG still low */
+    CHECK(B.rail[0] && B.rail[1] && B.reconfig_low);
+    CHECK_EQ(F.state, FPGA_ST_POWERING);
+    B.pg_ok = true;
+    uint32_t t_pg = T;
+    run_fpga(FPGA_PG_DEBOUNCE_MS - 1);
+    CHECK(B.reconfig_low);                                /* not yet debounced */
+    run_fpga(2);
+    CHECK(!B.reconfig_low);
+    CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+    CHECK(T - t_pg >= FPGA_PG_DEBOUNCE_MS);
+    run_fpga(50);
+    int n = 0;
+    for (const char *p = B.log; (p = strstr(p, "RN+")) != NULL; p++) n++;
+    CHECK_EQ(n, 1);                                       /* released exactly once */
+    CHECK(strcmp(B.log, "RN- R0+ R1+ RN+ ") == 0);
+}
+
+static struct { uint32_t t; unsigned rail; bool on; } rl[8];
+static unsigned rln;
+static void rl_rail(void *c, unsigned r, bool on) { (void)c; B.rail[r] = on; if (rln < 8) { rl[rln].t = T; rl[rln].rail = r; rl[rln].on = on; rln++; } }
+
+static void b_prerelease(void *c) { (void)c; ev("LS "); }
+static void test_lane_sel_before_reconfig_release(void) {
+    static const fpga_ctrl_ops_t ops = {
+        .ctx = NULL, .set_rail = b_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
+        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus,
+        .pre_release = b_prerelease };
+    memset(&B, 0, sizeof B); B.pg_ok = true; T = 0;
+    static const uint16_t settle[2] = { 5, 7 };
+    fpga_ctrl_init(&F, &ops, 2, settle, T);
+    B.log[0] = 0;
+    fpga_ctrl_power(&F, true);
+    run_fpga(40);
+    CHECK(strcmp(B.log, "RN- R0+ R1+ LS RN+ ") == 0);      /* USB_LANE_SEL driven, THEN RECONFIG_N released */
+}
+
+static void test_rail_order_and_settle(void) {
+    static const fpga_ctrl_ops_t ops = {
+        .ctx = NULL, .set_rail = rl_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
+        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
+    memset(&B, 0, sizeof B); B.pg_ok = true; T = 0; rln = 0;
+    static const uint16_t settle[2] = { 5, 5 };
+    fpga_ctrl_init(&F, &ops, 2, settle, T);
+    rln = 0;                                              /* ignore the init-time all-off */
+    fpga_ctrl_power(&F, true);
+    fpga_ctrl_poll(&F, T);                                /* t = 0 */
+    run_fpga(20);
+    CHECK_EQ(rln, 2);
+    CHECK(rl[0].t == 0 && rl[0].rail == 0 && rl[0].on);   /* AUX */
+    CHECK(rl[1].t == 5 && rl[1].rail == 1 && rl[1].on);   /* CORE after 5 ms settle */
+    fpga_ctrl_power(&F, false);
+    CHECK_EQ(rln, 4);
+    CHECK(rl[2].rail == 1 && !rl[2].on);                  /* reverse order */
+    CHECK(rl[3].rail == 0 && !rl[3].on);
+}
+
+static void test_pg_glitch_debounced(void) {
+    fpga_setup();
+    fpga_ctrl_power(&F, true);
+    B.done = true;
+    run_fpga(30);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    B.pg_ok = false; run_fpga(1); B.pg_ok = true;          /* 1 ms glitch */
+    run_fpga(5);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    CHECK_EQ(F.power_faults, 0);
+    B.log[0] = 0;
+    B.pg_ok = false; run_fpga(3);                          /* 3 ms: real fault */
+    CHECK_EQ(F.state, FPGA_ST_FAULT);
+    CHECK_EQ(F.power_faults, 1);
+    CHECK(strstr(B.log, "R1- R0- ") != NULL);
+}
+
+static void test_rails_good_gate(void) {
+    fpga_setup();
+    CHECK(!fpga_ctrl_rails_good(&F));                      /* OFF */
+    fpga_ctrl_power(&F, true);
+    run_fpga(2);
+    CHECK_EQ(F.state, FPGA_ST_POWERING);
+    CHECK(!fpga_ctrl_rails_good(&F));
+    B.done = true;
+    run_fpga(30);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    CHECK(fpga_ctrl_rails_good(&F));
+    fpga_ctrl_hold(&F);
+    CHECK(fpga_ctrl_rails_good(&F));                       /* HOLD */
+    fpga_ctrl_release(&F, false);
+    CHECK(fpga_ctrl_rails_good(&F));                       /* UNCONFIGURED */
+    B.pg_ok = false;
+    run_fpga(5);
+    CHECK_EQ(F.state, FPGA_ST_FAULT);
+    CHECK(!fpga_ctrl_rails_good(&F));
 }
 
 /* ------------------------------------------------------------------ UARTBone */
@@ -470,6 +573,11 @@ int main(void) {
     RUN(test_fpga_pg_timeout_and_config_timeout);
     RUN(test_fpga_reconfig_pulse);
     RUN(test_fpga_flash_hold_order);
+    RUN(test_reconfig_held_low_until_pg);
+    RUN(test_lane_sel_before_reconfig_release);
+    RUN(test_rail_order_and_settle);
+    RUN(test_pg_glitch_debounced);
+    RUN(test_rails_good_gate);
     RUN(test_uartbone);
     RUN(test_console_and_log);
     RUN(test_mgmt_status_layouts);

@@ -20,8 +20,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 pico_sdk_init()
 
 set(DJTAG_PROTO_VERSION 3 CACHE STRING "DirtyJTAG protocol advertised to openFPGALoader (2 or 3)")
-set(MGMT_USB_PID 0x5347 CACHE STRING "USB PID (pid.codes VID 0x1209); placeholder until registered")
-set(PICO_FLASH_SIZE_BYTES 2097152 CACHE STRING "RP2040 boot flash size (W25Q16 = 2 MiB)")
+set(MGMT_USB_PID 0x10AD CACHE STRING "USB PID (pid.codes VID 0x1209); pid.codes allocation, C6")
+set(PICO_FLASH_SIZE_BYTES 16777216 CACHE STRING "RP2040 boot flash size (W25Q128JVSIQ = 16 MiB)")
 
 execute_process(COMMAND git describe --always --dirty --abbrev=10
                 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
@@ -31,12 +31,22 @@ if(NOT MGMT_BUILD_ID)
 endif()
 
 set(PORTABLE_SOURCES
-    src/console.c src/crc32.c src/djtag.c src/flash_update.c src/fpga_ctrl.c src/fpga_link.c
-    src/frame.c src/jtag_core.c src/log.c src/mgmt_if.c src/sfp_ddm.c src/sfp_mgmt.c src/spi_nor.c)
+    src/console.c src/crc32.c src/djtag.c src/flash_update.c src/fpga_ctrl.c src/fpga_heartbeat.c src/fpga_link.c
+    src/frame.c src/jtag_core.c src/led_policy.c src/log.c src/mgmt_if.c src/sfp_ddm.c src/recovery.c src/sfp_mgmt.c src/spi_nor.c src/usbc_power.c src/image_header.c)
 set(TARGET_SOURCES src/main.c src/hal_rp2040.c src/usb_descriptors.c)
 
 add_executable(opensfp_mgmt ${PORTABLE_SOURCES} ${TARGET_SOURCES})
-target_include_directories(opensfp_mgmt PRIVATE src include src/port/rp2040)
+# C4: Plan 01's generated CSR header, if present (or an override for testing: EXTRA_CSR_DIR=...).
+set(EXTRA_CSR_DIR "" CACHE PATH "extra directory containing csr.h (tests: tests/fixtures)")
+set(GEN_CSR_DIR ${CMAKE_CURRENT_LIST_DIR}/../../fpga/rev2/generated)
+set(CSR_INCLUDES "")
+if(EXTRA_CSR_DIR)
+    list(APPEND CSR_INCLUDES ${EXTRA_CSR_DIR})
+elseif(EXISTS ${GEN_CSR_DIR}/csr.h)
+    list(APPEND CSR_INCLUDES ${GEN_CSR_DIR})
+endif()
+message(STATUS "csr.h include dirs: [${CSR_INCLUDES}] (empty = fallback ctrl_id @ 0x0, no serial hand-off)")
+target_include_directories(opensfp_mgmt PRIVATE src include src/port/rp2040 ${CSR_INCLUDES})
 target_compile_definitions(opensfp_mgmt PRIVATE
     DJTAG_PROTO_VERSION=${DJTAG_PROTO_VERSION}
     MGMT_USB_PID=${MGMT_USB_PID}
