@@ -318,6 +318,10 @@ class NCMInBuilder(LiteXModule):
         seq     = Signal(16)
         self.comb += fifo.rd_index.eq(i)
 
+        # FIFO level, registered (timings: gray decode; a one cycle old level is never too high).
+        level = Signal(len(fifo.level))
+        self.sync += level.eq(fifo.level)
+
         # Candidate NTB length with one more datagram (+8: padding word reserve).
         W1 = Signal(14)
         n1 = Signal(5)
@@ -382,7 +386,7 @@ class NCMInBuilder(LiteXModule):
             NextValue(i, 0),
             NextValue(n, 0),
             NextValue(W, 2),
-            If(fifo.level != 0,
+            If(level != 0,
                 If(self.enable,
                     NextState("PLAN")
                 ).Else(
@@ -396,12 +400,15 @@ class NCMInBuilder(LiteXModule):
                 NextValue(rel, ent.start + ent.words),
                 fifo.commit.eq(1),
                 fifo.commit_n.eq(1),
-                NextState("IDLE")
+                NextState("SETTLE0")
             )
         )
+        # SETTLE: the registered level follows the commit before the next decision.
+        fsm.act("SETTLE0", NextState("SETTLE1"))
+        fsm.act("SETTLE1", NextState("IDLE"))
         # PLAN: descriptors while available, fitting, up to max_datagrams.
         fsm.act("PLAN",
-            If((i == fifo.level) | (i == max_datagrams) | (ready(3) & ent.ok & ~fits),
+            If((i == level) | (i == max_datagrams) | (ready(3) & ent.ok & ~fits),
                 NextValue(ncons, i),
                 NextValue(nbytes, (W + 1 + ((n + 2) >> 1)) << 3),
                 If(n == 0,
@@ -538,6 +545,6 @@ class NCMInBuilder(LiteXModule):
                 NextValue(seq, seq + 1),
                 self.ev_ntb.eq(1),
             ),
-            NextState("IDLE")
+            NextState("SETTLE0")
         )
         self.comb += self.ev_frame.eq(fsm.ongoing("COPY") & adv & (rcnt == 1))

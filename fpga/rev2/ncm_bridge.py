@@ -63,7 +63,7 @@ class NCMBridgeConfig:
     ntb_in_max     : int = 16384  # dwNtbInMaxSize.
     max_datagrams  : int = 15     # Datagrams per IN NTB.
     pipe_rx_depth  : int = None   # USB3PHY pipe_rx_depth (None: upstream 256 word pairs).
-    crc32_cascade  : bool = True  # USB3DeviceCore crc32_cascade.
+    crc32_cascade  : bool = False # USB3DeviceCore crc32_cascade (cascade: less logic, too deep at 125 MHz).
     lane_select    : bool = True  # USB-C orientation: GTR12 lane 0/1 select (ip/lane_select.py).
 
 REVA    = NCMBridgeConfig()
@@ -197,7 +197,9 @@ class NCMBridge(SoCMini):
         self.usb = usb = USBCSR(sys_clk_freq, core.ready, core.configured, ncm.active, lane_sel, ncm.ev)
         self.eth = ETHCSR(ncm.pcs_rx.rx_block_lock, ncm.link_up, ncm.ev, speed=0)
         add_runtime_serial(self, core.ep0, descriptors, usb._serial0.storage, usb._serial1.storage)
-        self.comb += phy.reset_sys.eq(Reduce("OR", phy_reset + [~usb.enabled]))
+        phy_rst = Signal()
+        self.sync += phy_rst.eq(Reduce("OR", phy_reset + [~usb.enabled])) # Registered (fanout).
+        self.comb += phy.reset_sys.eq(phy_rst)
         if cfg.lane_select:
             self.comb += ls.force.eq(usb.lane_force)
         activity = Signal()

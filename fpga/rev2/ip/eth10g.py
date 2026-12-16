@@ -206,9 +206,15 @@ class NTBTXFramer(LiteXModule):
                 NextState("NDP")
             )
         )
-        # NDP: check the NDP16 index, read its header (two words when at byte 4 of a word).
+        # NDP: check the NDP16 index (registered first), read its header (two words when at
+        # byte 4 of a word).
+        ndp_bad = Signal()
         fsm.act("NDP",
-            If((ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > blen) | (ndp_cnt == 7),
+            NextValue(ndp_bad, (ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > blen) | (ndp_cnt == 7)),
+            NextState("NDPC")
+        )
+        fsm.act("NDPC",
+            If(ndp_bad,
                 NextState("BAD")
             ).Else(
                 NextValue(radr, ndp[3:]),

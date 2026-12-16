@@ -73,8 +73,9 @@ class USBCSR(LiteXModule):
         delay = int(connect_delay*sys_clk_freq)
         count = Signal(max=delay + 1)
         self.sync += If(count != delay, count.eq(count + 1))
+        self.sync += self.enabled.eq(self._ctrl.fields.enable | (count == delay)) # Registered: PHY reset.
         self.comb += [
-            self.enabled.eq(self._ctrl.fields.enable | (count == delay)),
+
             self._status.fields.u0.eq(self.stable.o),
             self._status.fields.lane.eq(lane),
             self._status.fields.gen.eq(1),
