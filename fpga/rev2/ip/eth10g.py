@@ -98,7 +98,6 @@ class NTBTXFramer(LiteXModule):
         self.comb += self.rd_adr.eq(base | radr)
 
         blen     = Signal(16)
-        limit    = Signal(16)    # min(wBlockLength, bytes received).
         ndp      = Signal(16)
         ndp_end  = Signal(17)
         ndp_next = Signal(16)
@@ -189,7 +188,6 @@ class NTBTXFramer(LiteXModule):
         )
         fsm.act("NTH2", # rd_dat: word 1.
             NextValue(blen, w[0:16]),
-            NextValue(limit, Mux(w[0:16] < self.bank_len, w[0:16], self.bank_len)),
             NextValue(ndp, w[16:32]),
             If(bad_nth | (w[0:16] > self.bank_len) | (w[0:16] > bank_bytes),
                 NextState("BAD")
@@ -200,7 +198,7 @@ class NTBTXFramer(LiteXModule):
         )
         # NDP: check the NDP16 index, read its header.
         fsm.act("NDP",
-            If((ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > limit) | (ndp_cnt == 7),
+            If((ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > blen) | (ndp_cnt == 7),
                 NextState("BAD")
             ).Else(
                 NextValue(radr, ndp[3:]),
@@ -231,7 +229,7 @@ class NTBTXFramer(LiteXModule):
             NextValue(ndp_end, ndp + hdr_len),
             NextValue(ent, ndp + 8),
             NextValue(ndp_cnt, ndp_cnt + 1),
-            If((hdr_len < 16) | (hdr_len[0:2] != 0) | ((ndp + hdr_len) > limit),
+            If((hdr_len < 16) | (hdr_len[0:2] != 0) | ((ndp + hdr_len) > blen),
                 NextState("BAD")
             ).Else(
                 NextState("ENT")
@@ -271,7 +269,7 @@ class NTBTXFramer(LiteXModule):
         padlen = Signal(11)
         self.comb += padlen.eq(Mux(dlen < ETH_MIN_LEN, ETH_MIN_LEN, dlen))
         dg_ok = Signal()
-        self.comb += dg_ok.eq((idx >= 12) & (idx[0:2] == 0) & ((idx + dlen) <= limit) &
+        self.comb += dg_ok.eq((idx >= 12) & (idx[0:2] == 0) & ((idx + dlen) <= blen) &
             (dlen >= 14) & (dlen <= ETH_MAX_DLEN))
         fsm.act("DG",
             NextValue(s4, idx[2]),

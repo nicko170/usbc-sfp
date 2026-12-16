@@ -63,10 +63,10 @@ class LoopbackPMA(LiteXModule):
         ]
 
 class DUT(LiteXModule):
-    def __init__(self, bank_words=256, ring_words=512, ntb_in=4096):
+    def __init__(self, bank_words=256, ring_words=512, ntb_in=4096, dw=64):
         self.ep0 = EP0Stub()
-        self.bin = EPStub(64)
-        self.bout = EPStub(64)
+        self.bin = EPStub(dw)
+        self.bout = EPStub(dw)
         self.notif = EPStub(32)
         self.pma = pma = LoopbackPMA()
         self.dp = NCM10GDatapath(self.ep0, self.bin, self.bout, self.notif, pma,
@@ -75,9 +75,10 @@ class DUT(LiteXModule):
 def pad60(d):
     return list(d) + [0]*max(0, 60 - len(d))
 
-def run_dp(ntbs, nframes, dut=None, in_ready=1.0, seed=0, timeout=60000, extra=None):
+def run_dp(ntbs, nframes, dut=None, in_ready=1.0, seed=0, timeout=60000, extra=None, dw=64):
     rng = random.Random(seed)
-    dut = dut or DUT()
+    dut = dut or DUT(dw=dw)
+    wb = dw//8
     res = {"ntbs": [], "link": 0, "notif": []}
     def host_out():
         yield dut.ep0.configured.eq(1)
@@ -97,10 +98,10 @@ def run_dp(ntbs, nframes, dut=None, in_ready=1.0, seed=0, timeout=60000, extra=N
             pk = [ntb[i:i+1024] for i in range(0, len(ntb), 1024)]
             zlp = (len(ntb) % 1024 == 0) and len(ntb) < 256*8*4 # (bank size test param)
             for p in pk:
-                words = [p[i:i+8] for i in range(0, len(p), 8)]
+                words = [p[i:i+wb] for i in range(0, len(p), wb)]
                 for j, w in enumerate(words):
                     yield src.valid.eq(1)
-                    yield src.data.eq(int.from_bytes(bytes(w) + bytes(8 - len(w)), "little"))
+                    yield src.data.eq(int.from_bytes(bytes(w) + bytes(wb - len(w)), "little"))
                     yield src.be.eq((1 << len(w)) - 1)
                     yield src.last.eq(j == len(words) - 1)
                     yield
@@ -122,7 +123,7 @@ def run_dp(ntbs, nframes, dut=None, in_ready=1.0, seed=0, timeout=60000, extra=N
                 d = (yield sink.data)
                 be = (yield sink.be)
                 n = bin(be).count("1")
-                cur += list(d.to_bytes(8, "little")[:n])
+                cur += list(d.to_bytes(wb, "little")[:n])
                 if (yield sink.last):
                     res["ntbs"].append(cur)
                     cur = []
@@ -139,12 +140,13 @@ def run_dp(ntbs, nframes, dut=None, in_ready=1.0, seed=0, timeout=60000, extra=N
     return res
 
 class TestDatapath10G(unittest.TestCase):
+    dw = 64
     def test_round_trip(self):
         rng = random.Random(11)
         frames = [[rng.randrange(256) for _ in range(n)] for n in [100, 42, 61, 300, 64, 65, 1514]]
         bad = ntb16(frames[1:2]); bad[0] ^= 0xff
         ntbs = [bad, ntb16_linux(frames[:4], pad_to=2048), ntb16(frames[4:], split=2)]
-        res = run_dp(ntbs, len(frames))
+        res = run_dp(ntbs, len(frames), dw=self.dw)
         self.assertEqual(res["link"], 1)
         got = [d for n in res["ntbs"] for d in parse_ntb16(n)]
         self.assertEqual(got, [pad60(f) for f in frames])
@@ -157,10 +159,13 @@ class TestDatapath10G(unittest.TestCase):
         rng = random.Random(12)
         frames = [[rng.randrange(256) for _ in range(rng.randrange(60, 400))] for _ in range(10)]
         ntbs = [ntb16_linux(frames[i:i+5]) for i in range(0, 10, 5)]
-        res = run_dp(ntbs, len(frames), in_ready=0.3)
+        res = run_dp(ntbs, len(frames), in_ready=0.3, dw=self.dw)
         got = [d for n in res["ntbs"] for d in parse_ntb16(n)]
         self.assertEqual(got, [pad60(f) for f in frames])
         self.assertTrue(any(len(parse_ntb16(n)) > 1 for n in res["ntbs"]))
+
+class TestDatapath10G32(TestDatapath10G):
+    dw = 32
 
 if __name__ == "__main__":
     unittest.main()

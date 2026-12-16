@@ -154,15 +154,18 @@ class NCMControl(LiteXModule):
 # OUT: Bulk OUT transfers -> NTB banks -------------------------------------------------------------
 
 class NCMOutWriter(LiteXModule):
-    """Bulk OUT stream (64-bit, with_zlp marker words) -> NTB transfers in banks (one transfer per
-    bank, ended by a short packet, a zero-length packet or dwNtbOutMaxSize bytes). wr_*: bank
-    memory write port. Handover: wr_count (banks written, mod 4) / rd_count (banks released, mod
-    4, synchronized by the caller), bank_len[i]."""
+    """Bulk OUT stream (32 or 64-bit, with_zlp marker words) -> NTB transfers in banks (one transfer
+    per bank, ended by a short packet, a zero-length packet or dwNtbOutMaxSize bytes). wr_*: bank
+    memory write port (64-bit, wr_we per 32-bit half). Handover: wr_count (banks written, mod 4) /
+    rd_count (banks released, mod 4, synchronized by the caller), bank_len[i]."""
     def __init__(self, sink, bank_words=1024, ntb_out_max=8192, max_packet=1024):
+        dw = len(sink.data)
+        assert dw in [32, 64]
         bw = log2_int(bank_words)
+        sw = bw + (dw == 32)      # Sink words address bits per bank.
         self.wr_adr   = Signal(bw + 1)
         self.wr_dat   = Signal(64)
-        self.wr_we    = Signal()
+        self.wr_we    = Signal(2)
         self.wr_count = Signal(2)
         self.rd_count = Signal(2)
         self.bank_len = [Signal(bw + 4) for _ in range(2)]
@@ -173,7 +176,7 @@ class NCMOutWriter(LiteXModule):
 
         # # #
 
-        word  = Signal(bw + 1)       # Words written (bank_words: overflow).
+        word  = Signal(sw + 1)       # Sink words written (bank full: overflow).
         total = Signal(bw + 5)
         pkt   = Signal(max=max_packet + 1)
         n     = Signal(4)
@@ -188,19 +191,32 @@ class NCMOutWriter(LiteXModule):
         short = Signal()
         full  = Signal()
         end   = Signal()
+        we    = Signal()
         self.comb += [
             zlp.eq(sink.last & (sink.be == 0)),
             short.eq(sink.last & ((pkt + n) < max_packet)),
             full.eq((total + n) >= ntb_out_max),
             end.eq(zlp | short | full),
             sink.ready.eq(free | ~self.enable),
-            self.wr_adr.eq(Cat(word[:bw], bank)),
-            self.wr_dat.eq(sink.data),
-            self.wr_we.eq(sink.valid & sink.ready & self.enable & ~zlp & ~word[bw]),
+            we.eq(sink.valid & sink.ready & self.enable & ~zlp & ~word[sw]),
         ]
+        if dw == 64:
+            self.comb += [
+                self.wr_adr.eq(Cat(word[:bw], bank)),
+                self.wr_dat.eq(sink.data),
+                self.wr_we.eq(Replicate(we, 2)),
+            ]
+        else:
+            self.comb += [
+                self.wr_adr.eq(Cat(word[1:sw], bank)),
+                self.wr_dat.eq(Cat(sink.data, sink.data)),
+                self.wr_we.eq(Mux(word[0], Cat(0, we), Cat(we, 0))),
+            ]
         ntotal = Signal(bw + 5)
         self.comb += ntotal.eq(total + n)
         self.sync += [
+            self.ev_ntb.eq(0),
+            self.ev_overflow.eq(0),
             If(sink.valid & sink.ready,
                 If(~zlp, word.eq(word + 1)),
                 pkt.eq(Mux(sink.last, 0, pkt + n)),
@@ -226,7 +242,19 @@ class NCMOutWriter(LiteXModule):
         ]
         for i in range(2):
             self.sync += If(sink.valid & sink.ready & end & (bank == i), self.bank_len[i].eq(ntotal))
-        self.sync += If(~(sink.valid & sink.ready & end), self.ev_ntb.eq(0), self.ev_overflow.eq(0))
+
+class _Down64to32(LiteXModule):
+    """64-bit full words (be ignored) -> 32-bit words (low half first), last on the high half."""
+    def __init__(self, sink, source):
+        hi = Signal()
+        self.comb += [
+            source.valid.eq(sink.valid),
+            source.data.eq(Mux(hi, sink.data[32:], sink.data[:32])),
+            source.be.eq(0b1111),
+            source.last.eq(sink.last & hi),
+            sink.ready.eq(source.ready & hi),
+        ]
+        self.sync += If(source.valid & source.ready, hi.eq(~hi))
 
 # IN: ring frames -> NTB16 transfers ---------------------------------------------------------------
 
@@ -236,6 +264,12 @@ class NCMInBuilder(LiteXModule):
     the last consumed frame)."""
     def __init__(self, fifo, source, ring_words=2048, max_datagrams=15, ntb_in_size=None):
         aw = log2_int(ring_words)
+        odw = len(source.data)
+        assert odw in [32, 64]
+        if odw == 32:
+            out = source
+            source = stream.Endpoint(endpoint_layout(64))
+            self.add_module("down", _Down64to32(source, out))
         fields = rx_descriptor_layout(aw)
         self.ring_adr = Signal(aw)
         self.ring_dat = Signal(64)

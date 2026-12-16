@@ -54,12 +54,14 @@ class LoopbackPMA(LiteXModule):
         ]
 
 class DUT(LiteXModule):
-    def __init__(self, cfg):
+    def __init__(self, cfg, link_words=1):
         self.phy = phy = PHYStandIn()
-        self.core = core = USB3DeviceCore(PairsPHY(phy, self, 2), 62.5e6, ncm_descriptors(cfg),
+        dw = 32*link_words
+        self.core = core = USB3DeviceCore(phy if link_words == 1 else PairsPHY(phy, self, 2),
+            125e6/link_words, ncm_descriptors(cfg),
             endpoints=[
-                USB3BulkIN(ept=1,  max_burst=cfg.max_burst, data_width=64),
-                USB3BulkOUT(ept=2, max_burst=cfg.max_burst, data_width=64, with_zlp=True),
+                USB3BulkIN(ept=1,  max_burst=cfg.max_burst, data_width=dw),
+                USB3BulkOUT(ept=2, max_burst=cfg.max_burst, data_width=dw, with_zlp=True),
                 USB3BulkIN(ept=3,  max_burst=2),
             ])
         eps = core.endpoints
@@ -97,9 +99,10 @@ def read_ntbs(host, nframes, seq, res, max_packets=64):
     return seq
 
 class TestE2ENCM10G(unittest.TestCase):
+    link_words = 1
     def run_e2e(self, scenario_fn, cfg=None):
         cfg = cfg or NCMBridgeConfig(bank_words=1024, ring_words=1024, max_burst=4)
-        dut  = DUT(cfg)
+        dut  = DUT(cfg, self.link_words)
         host = PyHost(dut.phy)
         res  = {"ntbs": []}
         def scenario():
@@ -153,6 +156,9 @@ class TestE2ENCM10G(unittest.TestCase):
         self.assertEqual(seqs, list(range(len(res["ntbs"]))))
         for n in res["ntbs"]:
             self.assertTrue(len(n) <= 16384 and len(n) % 1024 != 0)
+
+class TestE2ENCM10GWide(TestE2ENCM10G):
+    link_words = 2
 
 if __name__ == "__main__":
     unittest.main()

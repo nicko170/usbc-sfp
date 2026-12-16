@@ -54,7 +54,7 @@ class NCM10GDatapath(LiteXModule):
 
         # Memories ---------------------------------------------------------------------------------
         obuf = Memory(64, 2*bank_words, name="ncm_out_banks")
-        ow   = obuf.get_port(write_capable=True)
+        ow   = obuf.get_port(write_capable=True, we_granularity=32)
         orp  = obuf.get_port(has_re=True, clock_domain="eth_tx")
         ring = Memory(64, ring_words, name="ncm_rx_ring")
         rw   = ring.get_port(write_capable=True, clock_domain="eth_rx")
