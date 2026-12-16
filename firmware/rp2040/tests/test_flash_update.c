@@ -4,6 +4,7 @@
  */
 #include "crc32.h"
 #include "flash_update.h"
+#include "fpga_ctrl.h"
 #include "image_header.h"
 #include "frame.h"
 #include "mgmt_if.h"
@@ -267,6 +268,10 @@ static void test_mgmt_flash_update_e2e(void) {
     uint16_t n = 0;
     CHECK_EQ(request(MGMT_CMD_FLASH_ACQUIRE, NULL, 0, out, &n), MGMT_ST_OK);
     CHECK_EQ(n, sizeof(mgmt_flash_info_t));
+    uint8_t er0[8] = { 0, 0, 0, 0, 0, 0x10, 0, 0 };       /* single layout: slot 0 is golden, flag required */
+    CHECK_EQ(request(MGMT_CMD_FLASH_ERASE, er0, 8, NULL, NULL), MGMT_ST_PROTECTED);
+    uint8_t gold = MGMT_FLASH_F_GOLDEN;
+    CHECK_EQ(request(MGMT_CMD_FLASH_ACQUIRE, &gold, 1, out, &n), MGMT_ST_OK);
     mgmt_flash_info_t fi;
     memcpy(&fi, out, sizeof fi);
     CHECK(fi.jedec[0] == 0xEF && fi.jedec[1] == 0x40 && fi.jedec[2] == 0x18);
@@ -360,6 +365,56 @@ static void test_mgmt_acquire_refused(void) {
     nor_sim_free(&sim);
 }
 
+/* ---- bus loss through fpga_ctrl (console `fpga power off|reconfig`, PG fault) must clear `acquired` */
+static flash_update_t *bl_fu;
+static fpga_ctrl_t bl_f;
+static uint32_t bl_t;
+static void bl_rail(void *c, unsigned r, bool on) { (void)c; (void)r; (void)on; }
+static bool bl_true(void *c) { (void)c; return true; }
+static void bl_rc(void *c, bool low) { (void)c; (void)low; }
+static void bl_bus(void *c, bool rp) { (void)c; sim.owned = rp; }
+static void bl_lost(void *c) { (void)c; flash_update_bus_lost(bl_fu); }
+static bool bl_hold(void *c) { (void)c; return fpga_ctrl_hold(&bl_f); }
+static void bl_rel(void *c, bool r) { (void)c; fpga_ctrl_release(&bl_f, r); }
+static void bl_yield(void *c) { (void)c; fpga_ctrl_poll(&bl_f, ++bl_t); }
+
+static void bl_setup(flash_update_t *fu, bool with_cb) {
+    nor_sim_init(&sim, 16u << 20);
+    bl_fu = fu;
+    bl_t = 0;
+    fpga_ctrl_ops_t o = { .set_rail = bl_rail, .power_good = bl_true, .reconfig_n_low = bl_rc, .ready_low = bl_rc,
+                          .done = bl_true, .ready = bl_true, .flash_bus = bl_bus,
+                          .bus_lost = with_cb ? bl_lost : NULL };
+    static const uint16_t settle[2] = { 1, 1 };
+    fpga_ctrl_init(&bl_f, &o, 2, settle, 0);
+    fpga_ctrl_power(&bl_f, true);
+    for (int i = 0; i < 30; i++) fpga_ctrl_poll(&bl_f, ++bl_t);
+    spi_nor_ops_t nops = nor_sim_ops(&sim);
+    nops.yield = bl_yield;
+    flash_update_ops_t fo = { .ctx = NULL, .hold = bl_hold, .release = bl_rel };
+    flash_update_init(fu, &fo, &nops);
+}
+
+static void test_bus_loss_clears_acquired(void) {
+    for (int how = 0; how < 3; how++) {     /* 0 power off, 1 reconfigure, 2 PG fault is covered by 0's path */
+        flash_update_t fu;
+        bl_setup(&fu, true);
+        uint8_t j[3], sr; uint32_t sz;
+        CHECK_EQ(flash_update_acquire2(&fu, MGMT_FLASH_F_GOLDEN, j, &sr, &sz), MGMT_ST_OK);
+        CHECK(fu.acquired && fpga_ctrl_flash_owned(&bl_f));
+        if (how == 0) fpga_ctrl_power(&bl_f, false);
+        if (how == 1) fpga_ctrl_reconfigure(&bl_f);
+        if (how == 2) fpga_ctrl_release(&bl_f, true);
+        CHECK(!fu.acquired);
+        uint8_t b[4];
+        CHECK_EQ(flash_update_read(&fu, 0, b, 4), MGMT_ST_NOT_OWNER);
+        CHECK_EQ(flash_update_erase(&fu, 0, 4096), MGMT_ST_NOT_OWNER);
+        CHECK_EQ(flash_update_write(&fu, 0, b, 4), MGMT_ST_NOT_OWNER);
+        CHECK_EQ(sim.access_without_ownership, 0);
+        nor_sim_free(&sim);
+    }
+}
+
 int main(void) {
     printf("=== CRC-32, framing, SPI NOR, flash update ===\n");
     RUN(test_crc32);
@@ -370,5 +425,6 @@ int main(void) {
     RUN(test_mgmt_info_and_errors);
     RUN(test_mgmt_flash_update_e2e);
     RUN(test_mgmt_acquire_refused);
+    RUN(test_bus_loss_clears_acquired);
     UNIT_END("test_flash_update");
 }

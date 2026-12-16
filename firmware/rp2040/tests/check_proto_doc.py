@@ -131,7 +131,7 @@ if "OpenSFP-USB Mgmt" not in doc or "1209:10ad" not in doc:
 if 'ATTRS{idVendor}=="1209", ATTRS{idProduct}=="10ad"' not in doc:
     err("udev rule missing in doc")
 fu = rd("src/flash_update.c")
-m = re.search(r"#if FLASH_MULTIBOOT\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};\n#else\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), false \};", fu)
+m = re.search(r"#if FLASH_MULTIBOOT\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};\n#else\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};", fu)
 if not m:
     err("FLASH_LAYOUT initialisers not parseable")
 else:

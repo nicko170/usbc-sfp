@@ -42,6 +42,9 @@ static uint8_t acquire(uint8_t flags) {
     return st;
 }
 
+/* flags needed to touch the update slot: in the single-image layout it IS the golden image */
+#define UPD_FLAGS (FLASH_LAYOUT.update_addr == FLASH_LAYOUT.golden_addr ? MGMT_FLASH_F_GOLDEN : 0)
+
 static uint8_t *rand_buf(uint32_t n, unsigned seed) {
     uint8_t *b = malloc(n);
     srand(seed);
@@ -64,12 +67,11 @@ static void test_layout_constants(void) {
 #if FLASH_MULTIBOOT
     CHECK_EQ(FLASH_LAYOUT.update_addr, 0x800000);
     CHECK_EQ(FLASH_LAYOUT.slot_size, 0x7FF000);
-    CHECK(FLASH_LAYOUT.protect_golden);
 #else
     CHECK_EQ(FLASH_LAYOUT.update_addr, 0);
     CHECK_EQ(FLASH_LAYOUT.slot_size, 0xFFF000);
-    CHECK(!FLASH_LAYOUT.protect_golden);
 #endif
+    CHECK(FLASH_LAYOUT.protect_golden);                   /* both layouts: 0x000000 needs the GOLDEN flag */
 }
 
 static void test_header_crc(void) {
@@ -90,7 +92,7 @@ static void test_header_crc(void) {
 
 static void test_update_slot_write_commit(void) {
     setup(false);
-    CHECK_EQ(acquire(0), MGMT_ST_OK);
+    CHECK_EQ(acquire(UPD_FLAGS), MGMT_ST_OK);
     const uint32_t len = 600000, base = FLASH_LAYOUT.update_addr;
     uint8_t *img = rand_buf(len, 3);
     CHECK_EQ(flash_update_erase(&fu, base, (len + 4095u) & ~4095u), MGMT_ST_OK);
@@ -115,7 +117,7 @@ static void test_update_slot_write_commit(void) {
 
 static void test_commit_bad_crc_leaves_header(void) {
     setup(false);
-    acquire(0);
+    acquire(UPD_FLAGS);
     const uint32_t len = 20000, base = FLASH_LAYOUT.update_addr;
     uint8_t *img = rand_buf(len, 4);
     flash_update_erase(&fu, base, (len + 4095u) & ~4095u);
@@ -149,7 +151,7 @@ static void test_header_sector_only_via_commit(void) {
 static void test_verify_after_write_detects_stuck_bit(void) {
     setup(false);
     const uint32_t base = FLASH_LAYOUT.update_addr, bad = base + 0x123;
-    acquire(0);
+    acquire(UPD_FLAGS);
     uint8_t *img = rand_buf(4096, 5);
     img[0x123] |= 0x40;                                   /* the stuck bit must want to be 1 */
     flash_update_erase(&fu, base, 4096);
@@ -227,8 +229,18 @@ static void test_single_image_layout(void) {
     setup(false);
     CHECK_EQ(acquire(0), MGMT_ST_OK);
     CHECK_EQ(FLASH_LAYOUT.update_addr, 0);
-    CHECK_EQ(flash_update_erase(&fu, 0, 4096), MGMT_ST_OK);     /* no GOLDEN flag needed */
+    uint8_t b = 0x55;
     uint8_t *img = rand_buf(4096, 8);
+    /* the single image is the golden image: nothing overlapping 0x000000 without GOLDEN */
+    CHECK_EQ(flash_update_erase(&fu, 0, 4096), MGMT_ST_PROTECTED);
+    CHECK_EQ(flash_update_write(&fu, 0, &b, 1), MGMT_ST_PROTECTED);
+    CHECK_EQ(flash_update_write(&fu, 0x10, &b, 1), MGMT_ST_PROTECTED);
+    CHECK_EQ(flash_update_commit(&fu, 0, 4096, crc32_calc(img, 4096), 3), MGMT_ST_PROTECTED);
+    CHECK_EQ(sim.sector_erases + sim.block_erases, 0);
+    CHECK_EQ(sim.page_programs, 0);
+    CHECK_EQ(flash_update_release(&fu, false), MGMT_ST_OK);
+    CHECK_EQ(acquire(MGMT_FLASH_F_GOLDEN), MGMT_ST_OK);
+    CHECK_EQ(flash_update_erase(&fu, 0, 4096), MGMT_ST_OK);
     CHECK_EQ(flash_update_write(&fu, 0, img, 4096), MGMT_ST_OK);
     CHECK_EQ(flash_update_commit(&fu, 0, 4096, crc32_calc(img, 4096), 3), MGMT_ST_OK);
     image_header_t h; memcpy(&h, sim.mem + FLASH_LAYOUT.header_addr, sizeof h);
@@ -239,6 +251,69 @@ static void test_single_image_layout(void) {
 }
 #endif
 
+static bool header_valid_in_flash(void) {
+    image_header_t h;
+    memcpy(&h, sim.mem + FLASH_LAYOUT.header_addr, sizeof h);
+    return image_header_valid(&h);
+}
+
+/* An interrupted update must not leave a header that still vouches for the half-written slot. */
+static void test_interrupted_update_leaves_no_valid_header(void) {
+    for (int phase = 0; phase < 2; phase++) {     /* 0: pull after erase only, 1: pull mid-write */
+        setup(false);
+        const uint32_t base = FLASH_LAYOUT.update_addr, len = 40000;
+        uint8_t *img = rand_buf(len, 11);
+        CHECK_EQ(acquire(UPD_FLAGS), MGMT_ST_OK);
+        CHECK_EQ(flash_update_erase(&fu, base, (len + 4095u) & ~4095u), MGMT_ST_OK);
+        CHECK_EQ(write_all(base, img, len), MGMT_ST_OK);
+        CHECK_EQ(flash_update_commit(&fu, base, len, crc32_calc(img, len), 1), MGMT_ST_OK);
+        CHECK(header_valid_in_flash());
+        CHECK_EQ(flash_update_release(&fu, true), MGMT_ST_OK);
+
+        /* second update: erase, (maybe write some), then the USB cable is pulled */
+        CHECK_EQ(acquire(UPD_FLAGS), MGMT_ST_OK);
+        CHECK_EQ(flash_update_erase(&fu, base, 8192), MGMT_ST_OK);
+        CHECK(!header_valid_in_flash());
+        if (phase) CHECK_EQ(flash_update_write(&fu, base, img, 5000), MGMT_ST_OK);
+        flash_update_tick(&fu, 30000);                /* host silent -> auto release, no commit */
+        CHECK(!fu.acquired);
+        CHECK(!header_valid_in_flash());
+        free(img);
+        teardown();
+    }
+    /* a write without a preceding erase also invalidates (first touch of the slot) */
+    setup(false);
+    uint8_t *img = rand_buf(4096, 12);
+    acquire(UPD_FLAGS);
+    flash_update_erase(&fu, FLASH_LAYOUT.update_addr, 4096);
+    flash_update_write(&fu, FLASH_LAYOUT.update_addr, img, 4096);
+    CHECK_EQ(flash_update_commit(&fu, FLASH_LAYOUT.update_addr, 4096, crc32_calc(img, 4096), 1), MGMT_ST_OK);
+    CHECK(header_valid_in_flash());
+    flash_update_release(&fu, false);
+    acquire(UPD_FLAGS);
+    uint8_t b = 0;
+    CHECK_EQ(flash_update_write(&fu, FLASH_LAYOUT.update_addr + 0x100000, &b, 1), MGMT_ST_OK);
+    CHECK(!header_valid_in_flash());
+    free(img);
+    teardown();
+}
+
+static void test_bus_lost_clears_acquired(void) {
+    setup(false);
+    CHECK_EQ(acquire(UPD_FLAGS), MGMT_ST_OK);
+    flash_update_bus_lost(&fu);
+    CHECK(!fu.acquired);
+    CHECK(!fu.golden_ok);
+    uint8_t b[4];
+    CHECK_EQ(flash_update_read(&fu, 0, b, 4), MGMT_ST_NOT_OWNER);
+    CHECK_EQ(flash_update_erase(&fu, FLASH_LAYOUT.update_addr, 4096), MGMT_ST_NOT_OWNER);
+    CHECK_EQ(flash_update_write(&fu, FLASH_LAYOUT.update_addr, b, 4), MGMT_ST_NOT_OWNER);
+    CHECK_EQ(flash_update_crc32(&fu, 0, 4, (uint32_t[1]){0}), MGMT_ST_NOT_OWNER);
+    CHECK_EQ(flash_update_commit(&fu, FLASH_LAYOUT.update_addr, 4, 0, 0), MGMT_ST_NOT_OWNER);
+    CHECK_EQ(sim.access_without_ownership, 0);
+    teardown();
+}
+
 int main(void) {
     RUN(test_layout_constants);
     RUN(test_header_crc);
@@ -248,6 +323,8 @@ int main(void) {
     RUN(test_verify_after_write_detects_stuck_bit);
     RUN(test_hold_auto_release_on_host_silence);
     RUN(test_yield_during_long_erase);
+    RUN(test_interrupted_update_leaves_no_valid_header);
+    RUN(test_bus_lost_clears_acquired);
 #if FLASH_MULTIBOOT
     RUN(test_golden_protected);
     UNIT_END("test_flash_layout_mb1");

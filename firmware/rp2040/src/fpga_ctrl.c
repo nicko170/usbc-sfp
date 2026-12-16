@@ -15,6 +15,7 @@ static void give_flash(fpga_ctrl_t *f) {
     if (f->flash_owned) {
         f->ops.flash_bus(f->ops.ctx, false);
         f->flash_owned = false;
+        if (f->ops.bus_lost) f->ops.bus_lost(f->ops.ctx);
     }
 }
 

@@ -300,6 +300,7 @@ static void service(void) {
 /* ---------------------------------------------------------------- flash ownership glue */
 static bool fu_hold(void *ctx) { (void)ctx; return fpga_ctrl_hold(&g.fpga); }
 static void fu_release(void *ctx, bool reconfigure) { (void)ctx; fpga_ctrl_release(&g.fpga, reconfigure); }
+static void fu_bus_lost(void *ctx) { (void)ctx; flash_update_bus_lost(&g.flash); }
 
 /* ---------------------------------------------------------------- TinyUSB callbacks */
 void tud_umount_cb(void) { jtag_core_enable(&g.jtag, false); }
@@ -354,7 +355,9 @@ int main(void) {
     djtag_init(&g.dj, &g.jtag, DJTAG_PROTO_VERSION, djtag_out, NULL);
     g.dj.bootloader = djtag_bootloader;
 
-    fpga_ctrl_init(&g.fpga, &hal_fpga_ops, HAL_FPGA_RAILS, hal_fpga_rail_settle_ms, now);
+    fpga_ctrl_ops_t fops_hw = hal_fpga_ops;
+    fops_hw.bus_lost = fu_bus_lost;    /* console `fpga power off|reconfig` must not leave a stale acquire */
+    fpga_ctrl_init(&g.fpga, &fops_hw, HAL_FPGA_RAILS, hal_fpga_rail_settle_ms, now);
     sfp_mgmt_init(&g.sfp, &hal_sfp_ops, now);
     usbc_power_init(&g.power);
     sfp_mgmt_set_rails_good(&g.sfp, false);   /* until the FPGA rails are up (C3) */

@@ -43,6 +43,8 @@ typedef struct {
     void (*pre_release)(void *ctx);   /* optional: runs right before RECONFIG_N is released after
                                        * power-up (drives USB_LANE_SEL, C1) */
     void (*flash_bus)(void *ctx, bool rp2040_owns);  /* enable RP2040 SPI pins / bus switch */
+    void (*bus_lost)(void *ctx);      /* optional: the RP2040 lost the flash bus (power off, reconfigure,
+                                       * fault, release): the updater must forget its ownership */
 } fpga_ctrl_ops_t;
 
 typedef enum {

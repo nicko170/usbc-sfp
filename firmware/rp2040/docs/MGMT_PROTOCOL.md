@@ -238,7 +238,7 @@ reconfiguration (RECONFIG_N and READY low).
 
 | region | `FLASH_MULTIBOOT=1` | `FLASH_MULTIBOOT=0` (default until Plan 01 confirms multiboot) |
 |---|---|---|
-| golden | 0x000000, protected | (same image slot) |
+| golden | 0x000000, protected | (same image slot), also protected |
 | update image | 0x800000, slot 0x7FF000 bytes | 0x000000, slot 0xFFF000 bytes |
 | header sector | 0xFFF000 | 0xFFF000 |
 
@@ -249,8 +249,10 @@ valid header.
 
 Sequence (what `opensfp_mgmt.py flash-write` does):
 
-1. `INFO` (bit 1 of `reserved` selects the update address), `FLASH_ACQUIRE [flags]`.
-2. `FLASH_ERASE` the image range, rounded up to 4 KiB.
+1. `INFO` (bit 1 of `reserved` selects the layout and so the update address), `FLASH_ACQUIRE [flags]`.
+2. `FLASH_ERASE` the image range, rounded up to 4 KiB. The first erase or write that touches an image slot
+   also erases the header sector (if it holds a valid header), so an interrupted update never leaves a valid
+   header pointing at a half-written image.
 3. `FLASH_WRITE` in chunks of at most 1020 data bytes. Every write is read back and compared;
    a mismatch returns `MGMT_ST_IO`.
 4. `FLASH_CRC32` over the image and compare with the host's CRC.
@@ -259,13 +261,27 @@ Sequence (what `opensfp_mgmt.py flash-write` does):
    leaves the header untouched.
 6. `FLASH_RELEASE reconfigure=1`: the FPGA boots from the new image.
 
-`--golden` (host) = acquire with `MGMT_FLASH_F_GOLDEN`, target address 0x000000. With multiboot on, erase or
-write that overlaps [0, 0x7FF000) without the flag returns `MGMT_ST_PROTECTED`; the header sector 0xFFF000
-is writable only through `IMAGE_COMMIT` in both layouts.
+`--golden` (host) = acquire with `MGMT_FLASH_F_GOLDEN`, target address 0x000000. In both layouts an erase,
+write or `IMAGE_COMMIT` overlapping the golden region without the flag returns `MGMT_ST_PROTECTED`: with
+multiboot on that is [0, 0x7FF000); in the single-image layout it is the whole image area [0, 0xFFF000), so
+every update of the single image must be acquired with `MGMT_FLASH_F_GOLDEN` (the CLI and host tool do this
+automatically and print a warning). The header sector 0xFFF000 is writable only through `IMAGE_COMMIT` in
+both layouts.
+
+Single-image layout risk: there is no second image, so a failed or interrupted update (USB pull, power loss)
+leaves the FPGA without a bitstream. Recovery is over the RP2040 JTAG path, which works with no bitstream:
+`openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad design.fs` loads the FPGA SRAM (add `-f` to write
+the config flash through the SPI-over-JTAG bridge once the FPGA is running a bridge design), then repeat the
+update. If the RP2040 firmware itself is damaged, use BOOTSEL (section 7) and copy a UF2.
+
+A flash command arriving after the RP2040 lost the bus (FPGA power off, `FPGA_RECONFIG`, a power fault, or
+the console `fpga power off|reconfig` commands) returns `MGMT_ST_NOT_OWNER`: ownership is dropped whenever the
+bus is handed back.
 
 Hold idle timeout: `FLASH_HOLD_IDLE_TIMEOUT_MS` = 30000. If the host sends no management frame for 30 s
 while the flash is acquired (USB unplugged mid-update), the firmware releases the FPGA with reconfigure
-(no header written, so the golden image still boots).
+(no header is written, and the old header was already erased by the first erase/write, so `IMAGE_INFO`
+reports no valid header; with multiboot the golden image still boots).
 
 ## 6. Deny reasons and LED meaning
 
@@ -317,6 +333,9 @@ Watchdog: `WATCHDOG_TIMEOUT_MS` = 2000, fed by the main loop and every long-oper
 USB (management, console, DirtyJTAG) stays up, FPGA and SFP power stay off, and `FLASH_ACQUIRE`,
 `FPGA_RECONFIG`, `FPGA_POWER on` and `SFP_CTRL` answer `MGMT_ST_BUSY` (the console refuses the same). Leave
 safe mode with `REBOOT 0` (or a power cycle).
+
+Recovering a bricked single-image board: see the "Single-image layout risk" paragraph in section 5
+(JTAG SRAM load with openFPGALoader through the DirtyJTAG interface, then reflash).
 
 Ways into the UF2 bootloader (BOOTSEL), five paths:
 

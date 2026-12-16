@@ -22,9 +22,11 @@ static uint8_t map_nor(int rc) {
 #if FLASH_MULTIBOOT
 const flash_layout_t FLASH_LAYOUT = { 0x000000u, 0x800000u, 0x7FF000u, 0xFFF000u, true };
 #else
-const flash_layout_t FLASH_LAYOUT = { 0x000000u, 0x000000u, 0xFFF000u, 0xFFF000u, false };
+const flash_layout_t FLASH_LAYOUT = { 0x000000u, 0x000000u, 0xFFF000u, 0xFFF000u, true };
 #endif
 
+/* Single-image layout: the only image is the golden image, so it is protected too and a failed
+ * update needs JTAG/BOOTSEL recovery (MGMT_PROTOCOL.md section 7). */
 static bool overlaps(uint32_t a, uint32_t alen, uint32_t b, uint32_t blen) {
     return (uint64_t)a < (uint64_t)b + blen && (uint64_t)b < (uint64_t)a + alen;
 }
@@ -38,6 +40,22 @@ static uint8_t check_access(const flash_update_t *fu, uint32_t addr, uint32_t le
     if (FLASH_LAYOUT.protect_golden && !fu->golden_ok &&
         overlaps(addr, len, FLASH_LAYOUT.golden_addr, FLASH_LAYOUT.slot_size))
         return MGMT_ST_PROTECTED;
+    return MGMT_ST_OK;
+}
+
+/* First erase/write that touches an image slot: drop the header so an interrupted update (USB pull,
+ * host crash) cannot leave a valid header vouching for a half-written image. */
+static uint8_t invalidate_header(flash_update_t *fu, uint32_t addr, uint32_t len) {
+    if (fu->header_dropped || len == 0) return MGMT_ST_OK;
+    bool slot = overlaps(addr, len, FLASH_LAYOUT.golden_addr, FLASH_LAYOUT.slot_size) ||
+                overlaps(addr, len, FLASH_LAYOUT.update_addr, FLASH_LAYOUT.slot_size);
+    if (!slot) return MGMT_ST_OK;
+    image_header_t h;
+    int rc = spi_nor_read(&fu->nor, FLASH_LAYOUT.header_addr, (uint8_t *)&h, sizeof(h));
+    if (rc == NOR_OK && image_header_valid(&h))
+        rc = spi_nor_erase(&fu->nor, FLASH_LAYOUT.header_addr, NOR_SECTOR_SIZE);
+    if (rc != NOR_OK) return map_nor(rc);
+    fu->header_dropped = true;
     return MGMT_ST_OK;
 }
 
@@ -64,6 +82,7 @@ uint8_t flash_update_acquire2(flash_update_t *fu, uint8_t flags, uint8_t jedec[3
             if (o->yield) o->yield(o->ctx);
         }
         fu->acquired = true;
+        fu->header_dropped = false;
     }
     fu->golden_ok = (flags & MGMT_FLASH_F_GOLDEN) != 0;
     int rc = spi_nor_probe(&fu->nor);
@@ -79,6 +98,12 @@ uint8_t flash_update_acquire2(flash_update_t *fu, uint8_t flags, uint8_t jedec[3
     return map_nor(rc);
 }
 
+void flash_update_bus_lost(flash_update_t *fu) {
+    fu->acquired = false;
+    fu->golden_ok = false;
+    fu->header_dropped = false;
+}
+
 uint8_t flash_update_release(flash_update_t *fu, bool reconfigure) {
     if (!fu->acquired) return MGMT_ST_NOT_OWNER;
     fu->ops.release(fu->ops.ctx, reconfigure);
@@ -90,6 +115,8 @@ uint8_t flash_update_release(flash_update_t *fu, bool reconfigure) {
 uint8_t flash_update_erase(flash_update_t *fu, uint32_t addr, uint32_t len) {
     if (!fu->acquired) return MGMT_ST_NOT_OWNER;
     uint8_t st = check_access(fu, addr, len);
+    if (st) return st;
+    st = invalidate_header(fu, addr, len);
     if (st) return st;
     st = map_nor(spi_nor_erase(&fu->nor, addr, len));
     if (st == MGMT_ST_OK) fu->sectors_erased += len / NOR_SECTOR_SIZE;
@@ -115,6 +142,8 @@ uint8_t flash_update_write(flash_update_t *fu, uint32_t addr, const uint8_t *dat
     if (!fu->acquired) return MGMT_ST_NOT_OWNER;
     uint8_t st = check_access(fu, addr, len);
     if (st) return st;
+    st = invalidate_header(fu, addr, len);
+    if (st) return st;
     st = map_nor(spi_nor_program(&fu->nor, addr, data, len));
     if (st == MGMT_ST_OK) st = verify(fu, addr, data, len);
     if (st == MGMT_ST_OK) fu->bytes_written += len;
@@ -133,7 +162,7 @@ uint8_t flash_update_crc32(flash_update_t *fu, uint32_t addr, uint32_t len, uint
 
 uint8_t flash_update_commit(flash_update_t *fu, uint32_t addr, uint32_t len, uint32_t crc, uint32_t version) {
     if (!fu->acquired) return MGMT_ST_NOT_OWNER;
-    bool is_golden = FLASH_LAYOUT.golden_addr != FLASH_LAYOUT.update_addr && addr == FLASH_LAYOUT.golden_addr;
+    bool is_golden = addr == FLASH_LAYOUT.golden_addr;   /* also the single image (golden == update) */
     bool is_update = addr == FLASH_LAYOUT.update_addr;
     if (!is_golden && !is_update) return MGMT_ST_BAD_ARG;
     if (len == 0 || len > FLASH_LAYOUT.slot_size) return MGMT_ST_BAD_ARG;
@@ -150,7 +179,9 @@ uint8_t flash_update_commit(flash_update_t *fu, uint32_t addr, uint32_t len, uin
     if (rc) return map_nor(rc);
     rc = spi_nor_program(&fu->nor, FLASH_LAYOUT.header_addr, (const uint8_t *)&h, sizeof(h));
     if (rc) return map_nor(rc);
-    return verify(fu, FLASH_LAYOUT.header_addr, (const uint8_t *)&h, sizeof(h));
+    uint8_t st = verify(fu, FLASH_LAYOUT.header_addr, (const uint8_t *)&h, sizeof(h));
+    if (st == MGMT_ST_OK) fu->header_dropped = false;   /* a later erase must drop the new header too */
+    return st;
 }
 
 uint8_t flash_update_read_header(flash_update_t *fu, image_header_t *h, bool *valid) {
