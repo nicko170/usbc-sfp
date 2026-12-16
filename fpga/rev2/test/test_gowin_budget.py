@@ -11,7 +11,7 @@ from dataclasses import replace
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 
-from gowin_budget import parse_gowin_reports, check_budget
+from gowin_budget import parse_gowin_reports, check_budget, check_margin
 
 FIXTURES = os.path.join(HERE, "fixtures", "gowin")
 
@@ -48,6 +48,19 @@ class TestGowinBudget(unittest.TestCase):
         r = parse_gowin_reports(FIXTURES)
         self.assertTrue(check_budget(with_clock_slack(r, -0.001)))
         self.assertTrue(check_budget(with_clock_slack(r, -0.001, hold=True)))
+
+    def test_margin_needs_slack_or_fmax_headroom(self):
+        # tx_clk in the fixture: 125.985 MHz on 125 MHz = +0.063 ns, 0.8 % headroom -> fails the
+        # robust-timing margin (>= 0.3 ns or >= 3 % fmax headroom).
+        r = parse_gowin_reports(FIXTURES)
+        self.assertTrue(any("tx_clk" in v for v in check_margin(r)))
+        ok = replace(r, clocks=[replace(c, fmax_mhz=c.constraint_mhz*1.031, setup_slack_ns=0.2)
+            for c in r.clocks])
+        self.assertEqual(check_margin(ok), [])                         # 3.1 % headroom, 0.2 ns
+        ok = replace(r, clocks=[replace(c, fmax_mhz=c.constraint_mhz*1.01, setup_slack_ns=0.31)
+            for c in r.clocks])
+        self.assertEqual(check_margin(ok), [])                         # 0.31 ns slack
+        self.assertEqual(check_margin(r, clocks=["sys_clk", "clk50"]), [])  # only the listed clocks
 
 if __name__ == "__main__":
     unittest.main()
