@@ -4,7 +4,7 @@ PY ?= $(firstword $(wildcard ../.venv/bin/python /root/dev/tid/usbc-sfp/.venv/bi
 
 .PHONY: test kernel-test
 test:
-	@set -o pipefail; $(PY) -m pytest -q -m "not kernel" tests && echo "[sim] PASS"
+	@set -o pipefail; $(PY) -m pytest -q -m "not kernel" tests
 
 kernel-test:
 	@set -o pipefail; $(PY) -m pytest -q -m kernel tests && echo "[sim-kernel] PASS"
