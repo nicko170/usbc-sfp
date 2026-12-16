@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""jlc_stock.py <bom_jlc.csv> --qty 5,10,20 [--md docs/PRICING.md] [--json build/stock.json]
+
+Live JLCPCB parts lookup for every BOM line: stock, basic/extended, unit price at each board
+quantity, totals, plus JLC fee lines. Exit 1 if any line has stock < boards x per-board x 1.2 at
+the largest qty, or no LCSC number. MIT licence. Logic ported from the research script that queried
+the public endpoint below.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime
+import json
+import sys
+import time
+import urllib.request
+
+URL = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
+STOCK_MARGIN = 1.2
+
+# JLC fee constants. Source: https://jlcpcb.com/help/article/pcb-assembly-service-fees (pricing page).
+# UNVERIFIED: not re-checked against the live page when this file was written (2026-12-16, offline
+# from the fee page). Re-verify before trusting any total, then set verified=True with the date.
+FEES = {
+    "setup":    {"label": "SMT assembly setup fee (one-off)",          "usd": 8.00, "per": "order"},
+    "stencil":  {"label": "SMT stencil",                               "usd": 1.50, "per": "order"},
+    "extended": {"label": "Extended part loading fee",                 "usd": 3.00, "per": "unique extended part"},
+    "xray":     {"label": "X-ray inspection (BGA)",                    "usd": 0.00, "per": "order"},
+    "verified": False,
+    "verified_on": None,
+}
+
+
+def price_at(tiers, qty):
+    """Unit price of the tier containing qty (endNumber -1 = open ended)."""
+    for t in tiers or []:
+        if t["startNumber"] <= qty and (t["endNumber"] >= qty or t["endNumber"] == -1):
+            return t["productPrice"]
+    return None
+
+
+def live_fetch(code):
+    body = json.dumps({"keyword": code, "currentPage": 1, "pageSize": 25}).encode()
+    req = urllib.request.Request(URL, data=body, headers={
+        "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/131"})
+    data = json.load(urllib.request.urlopen(req, timeout=30))
+    for it in (data.get("data") or {}).get("componentPageInfo", {}).get("list") or []:
+        if it.get("componentCode") == code:
+            time.sleep(0.5)
+            return it
+    time.sleep(0.5)
+    return None
+
+
+def read_bom(path):
+    rows = []
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            low = {k.strip().lower(): (v or "").strip() for k, v in r.items()}
+            des = [d.strip() for d in low.get("designator", "").replace(";", ",").split(",") if d.strip()]
+            code = low.get("lcsc part #") or low.get("lcsc") or low.get("lcsc part") or ""
+            rows.append({"comment": low.get("comment", ""), "designators": des, "per_board": len(des), "lcsc": code})
+    return rows
+
+
+def analyse(rows, qtys, fetch):
+    lines, problems = [], []
+    maxq = max(qtys)
+    for r in rows:
+        line = dict(r, stock=None, library_type=None, unit_price={}, ok=True, note="")
+        if not r["lcsc"]:
+            line["ok"] = False
+            line["note"] = "no LCSC number"
+            problems.append(f"{','.join(r['designators'])}: no LCSC number")
+            lines.append(line)
+            continue
+        it = fetch(r["lcsc"])
+        if it is None:
+            line["ok"] = False
+            line["note"] = "not found at JLC"
+            problems.append(f"{r['lcsc']}: not found at JLC")
+            lines.append(line)
+            continue
+        line["stock"] = it.get("stockCount") or 0
+        line["library_type"] = it.get("componentLibraryType")
+        line["preferred"] = bool(it.get("preferredComponentFlag"))
+        line["model"] = it.get("componentModelEn")
+        for q in qtys:
+            line["unit_price"][str(q)] = price_at(it.get("componentPrices"), q * r["per_board"])
+        need = maxq * r["per_board"] * STOCK_MARGIN
+        if line["stock"] < need:
+            line["ok"] = False
+            line["note"] = f"stock {line['stock']} < {need:.0f} needed"
+            problems.append(f"{r['lcsc']} ({r['comment']}): stock {line['stock']} < {need:.0f} (qty {maxq} x {r['per_board']} x {STOCK_MARGIN})")
+        lines.append(line)
+    totals = {}
+    ext = sum(1 for l in lines if l["library_type"] == "expand" and not l.get("preferred"))
+    for q in qtys:
+        parts = sum((l["unit_price"].get(str(q)) or 0) * q * l["per_board"] for l in lines)
+        fees = FEES["setup"]["usd"] + FEES["stencil"]["usd"] + FEES["extended"]["usd"] * ext + FEES["xray"]["usd"]
+        totals[str(q)] = {"parts": parts, "fees": fees, "total": parts + fees, "boards": q}
+    return {"date": datetime.date.today().isoformat(), "lines": lines, "totals": totals,
+            "extended_unique": ext, "problems": problems, "fees_verified": FEES["verified"]}
+
+
+def render_md(res, qtys):
+    o = [f"# Assembly parts pricing (generated {res['date']})", "",
+         "Generated by `tools/jlc_stock.py` from live JLCPCB data. Do not edit by hand.", ""]
+    if not res["fees_verified"]:
+        o += ["> **UNVERIFIED fee constants.** The fee lines below are constants in `tools/jlc_stock.py` whose source page "
+              "has not been re-checked; treat totals as estimates until they are.", ""]
+    o += ["| LCSC | Part | Per board | Type | Stock | " + " | ".join(f"unit @{q} boards" for q in qtys) + " | Status |",
+          "|---|---|---|---|---|" + "---|" * len(qtys) + "---|"]
+    for l in res["lines"]:
+        o.append("| {} | {} | {} | {} | {} | {} | {} |".format(
+            l["lcsc"] or "-", l.get("model") or l["comment"], l["per_board"], l["library_type"] or "-",
+            l["stock"] if l["stock"] is not None else "-",
+            " | ".join("-" if l["unit_price"].get(str(q)) is None else f"${l['unit_price'][str(q)]:.4f}" for q in qtys),
+            "ok" if l["ok"] else "FAIL: " + l["note"]))
+    o += ["", "## Fees", ""]
+    for k in ("setup", "stencil", "extended", "xray"):
+        f = FEES[k]
+        o.append(f"- {f['label']}: ${f['usd']:.2f} per {f['per']}")
+    o += [f"- Unique extended parts in this BOM: {res['extended_unique']}", "", "## Totals", "",
+          "| Boards | Parts | Fees | Total |", "|---|---|---|---|"]
+    for q in qtys:
+        t = res["totals"][str(q)]
+        o.append(f"| {q} | ${t['parts']:.2f} | ${t['fees']:.2f} | ${t['total']:.2f} |")
+    o += ["", "Excludes PCB fabrication, shipping, duty and the SFP+ module."]
+    return "\n".join(o) + "\n"
+
+
+def main(argv=None, fetch=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("bom")
+    ap.add_argument("--qty", default="5,10,20")
+    ap.add_argument("--md")
+    ap.add_argument("--json")
+    a = ap.parse_args(argv)
+    qtys = [int(x) for x in a.qty.split(",")]
+    res = analyse(read_bom(a.bom), qtys, fetch or live_fetch)
+    if a.md:
+        open(a.md, "w").write(render_md(res, qtys))
+    if a.json:
+        json.dump(res, open(a.json, "w"), indent=1)
+    for p in res["problems"]:
+        print("STOCK/BOM PROBLEM:", p)
+    return 1 if res["problems"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
