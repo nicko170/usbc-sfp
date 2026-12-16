@@ -34,3 +34,6 @@ fpga/rev2/build/
 fpga/gowin_smoke/impl/
 fpga/gowin_smoke/*.gprj*
 .venv-kicadlib/
+
+# test fixtures are data, not build output
+!software/opensfp-ctl/tests/fixtures/*.bin
