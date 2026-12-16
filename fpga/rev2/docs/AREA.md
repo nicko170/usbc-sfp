@@ -15,8 +15,9 @@ netlist: cells named after the Migen signals they drive, anonymous cells follow 
 | + UARTBone + C4 CSRs + counters + lane select + LEDs + runtime serial | 13,030 syn / 12,978 P&R | 23 | |
 | + timing work (pipelining, registered control/event paths, crc32 non-cascade), DPP prefetch / descriptor FIFOs in BSRAM | 13,202 P&R | 31 | sys 120.25 MHz (b4) |
 | + TX framer compares split, events registered; P&R place_option 3 / route_option 2 (gate) | 13,414 P&R | 31 | all clocks met (b5a) |
-| + GET_NTB_INPUT_SIZE readback, TX framer two-stage block output + registered FSM flags, RX CRC input mux registered, registered CSR bridge, link HP sequence match registered (t4, **current**) | **13,366 P&R** | **31** | all clocks met on p2r2 and p3r2, thin margins (docs/TIMING.md) |
+| + GET_NTB_INPUT_SIZE readback, TX framer two-stage block output + registered FSM flags, RX CRC input mux registered, registered CSR bridge, link HP sequence match registered (t4) | 13,366 P&R | 31 | all clocks met on p2r2 and p3r2, thin margins (docs/TIMING.md) |
 | (tried, reverted) 32-bit skid buffer before Bulk IN / link reset registered | +700 each | | sys 112-113 MHz |
+| Timing round 2 (docs/TIMING.md): link RX DPP CRC-32 residue check (one equation set, RX CRC 585 → ~220), TX DPP CRC-32 retimed (4-byte loop), registered dispatch/arbitration/ready paths in the usb3_pipe link/protocol/endpoints (srcpatches), NCM/eth pipeline registers; P&R target 1.04 x | **13,116 P&R** (12,850-13,120 across rebuilds) | **31** | every clock ≥ 3 % (130 MHz sys, ≥ 167.6 MHz eth) on all 5 sweep option sets |
 
 Current timing and the P&R sweep: docs/TIMING.md. 1000BASE-X image: docs/1000BASEX.md (11,495 logic).
 

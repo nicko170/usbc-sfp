@@ -54,10 +54,16 @@ def overconstrain_gateware(gateware_dir, factor=PNR_OVERCONSTRAIN):
     if factor > 1:
         overconstrain_sdc(glob.glob(os.path.join(gateware_dir, "*.sdc"))[0], factor)
 
-def overconstrain_sdc(sdc_path, factor, clocks=("sys_clk", "eth_tx_clk", "eth_rx_clk")):
+# Fabric clocks given the P&R target: sys and the Ethernet lane clocks (eth_tx/eth_rx; eth2_/eth3_
+# in the PRBS bring-up image). The USB lane clocks (tx/rx) and clk_fabric keep large margins.
+OVERCONSTRAIN_CLOCKS = r"sys_clk|eth\d*_(tx|rx)_clk"
+
+def overconstrain_sdc(sdc_path, factor, clocks=OVERCONSTRAIN_CLOCKS):
     """P&R target above the nominal clocks: periods of the listed clocks / factor (generated
     clocks: nearest multiply_by/divide_by <= 64). Writes timing_nominal.json (clock -> nominal MHz)
     next to the SDC, used by gowin_budget to judge fmax against the nominal clocks. Idempotent."""
+    if not isinstance(clocks, str): # Clock names list, or a regex.
+        clocks = "|".join(re.escape(c) for c in clocks)
     import json
     from fractions import Fraction
     jpath = os.path.join(os.path.dirname(sdc_path), "timing_nominal.json")
@@ -67,7 +73,7 @@ def overconstrain_sdc(sdc_path, factor, clocks=("sys_clk", "eth_tx_clk", "eth_rx
     nominal = {}
     def per(m):
         name, period = m.group(1), float(m.group(2))
-        if name not in clocks:
+        if not re.fullmatch(clocks, name):
             return m.group(0)
         nominal[name] = round(1e3/period, 3)
         return m.group(0).replace(f"-period {m.group(2)}", f"-period {period/factor:.3f}")
@@ -75,7 +81,7 @@ def overconstrain_sdc(sdc_path, factor, clocks=("sys_clk", "eth_tx_clk", "eth_rx
     def gen(m):
         name, src = m.group(1), m.group(2)
         d, mul = int(m.group(3)), int(m.group(4))
-        if name not in clocks:
+        if not re.fullmatch(clocks, name):
             return m.group(0)
         sp = re.search(rf"create_clock -name \S+ -period ([\d.]+) {re.escape(src)}", s)
         nominal[name] = round(1e3/float(sp.group(1))*mul/d, 3)
