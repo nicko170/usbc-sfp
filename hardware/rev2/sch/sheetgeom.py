@@ -79,6 +79,7 @@ def items(path):
     libs = {str(s[1]): s for s in sexp.kids(sexp.kid(tree, "lib_symbols") or [], "symbol")}
     texts, bodies, wires, grid, bad, graphics = [], [], [], [], [], []
     pinpts = {}
+    lines = []
     for s in sexp.kids(tree, "symbol"):
         lib_id = str(sexp.kid(s, "lib_id")[1])
         at = sexp.kid(s, "at")
@@ -136,6 +137,7 @@ def items(path):
         pts = [(_f(p, 1), _f(p, 2)) for p in sexp.kids(sexp.kid(pl, "pts"), "xy")]
         graphics.append(((min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts),
                           max(p[1] for p in pts)), "polyline"))
+        lines += [(a, b) for a, b in zip(pts, pts[1:]) if a[0] == b[0] or a[1] == b[1]]
     for sh in sexp.kids(tree, "sheet"):
         at, sz = sexp.kid(sh, "at"), sexp.kid(sh, "size")
         bodies.append(((_f(at, 1), _f(at, 2), _f(at, 1) + _f(sz, 1), _f(at, 2) + _f(sz, 2)), "sheet"))
@@ -148,7 +150,7 @@ def items(path):
             at = sexp.kid(j, "at")
             grid.append(((_f(at, 1), _f(at, 2)), kind))
     return dict(frame=frame, tb=tb, texts=texts, bodies=bodies, wires=wires, grid=grid, bad=bad,
-                graphics=graphics, pinpts=pinpts)
+                graphics=graphics, pinpts=pinpts, lines=lines)
 
 
 def check(path):
@@ -177,9 +179,12 @@ def check(path):
             if geom.overlap(T[i][0], T[j][0]):
                 out.append(f"text overlap: {T[i][1]} / {T[j][1]}")
         for b, what in B:
+            t = T[i][0]
+            if what == "sheet" and b[0] < t[0] and b[1] < t[1] and t[2] < b[2] and t[3] < b[3]:
+                continue      # a description written inside a hierarchical sheet box
             if geom.overlap(T[i][0], b):
                 out.append(f"text on symbol: {T[i][1]} / {what}")
-        for a, b in it["wires"]:
+        for a, b in it["wires"] + it["lines"]:
             if geom.seg_hits_box((a, b), T[i][0], eps=0.15):
                 out.append(f"wire through text: {T[i][1]} {a}->{b}")
     R = [b for b, what in it["graphics"] if what == "rectangle"]

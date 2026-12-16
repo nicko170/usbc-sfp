@@ -272,8 +272,8 @@
 		)
 	)
 	(sheet
-		(at 297.18 190.5)
-		(size 66.04 33.02)
+		(at 342.9 190.5)
+		(size 58.42 33.02)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -288,7 +288,7 @@
 		)
 		(uuid "830ff091-c410-0d4b-d397-3dc95a6b9bdd")
 		(property "Sheetname" "bringup"
-			(at 297.18 189.7 0)
+			(at 342.9 189.7 0)
 			(effects
 				(font
 					(size 1.8 1.8)
@@ -298,7 +298,7 @@
 			)
 		)
 		(property "Sheetfile" "bringup.kicad_sch"
-			(at 297.18 224.32 0)
+			(at 342.9 224.32 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -347,6 +347,17 @@
 		)
 		(uuid "a7fcd53f-df5e-e5cd-3d3c-f582a719affc")
 	)
+	(text "PWR_EN_AUX / PWR_EN_CORE from the RP2040, wired-AND PWR_PG back (sequence C3)"
+		(exclude_from_sim no)
+		(at 40.64 44.45 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "f8abe426-d086-1b4c-8d66-0408425e4f6c")
+	)
 	(text "USB-C receptacle (Molex 105450)"
 		(exclude_from_sim no)
 		(at 40.64 107.95 0)
@@ -356,7 +367,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "f8abe426-d086-1b4c-8d66-0408425e4f6c")
+		(uuid "c6b017a9-ff92-4b93-d004-9c11d08cd959")
 	)
 	(text "Rd 5.1k + CC sense, VBUS TVS + 2 A bead"
 		(exclude_from_sim no)
@@ -367,7 +378,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "c6b017a9-ff92-4b93-d004-9c11d08cd959")
+		(uuid "60d04dd5-6975-5e8b-e05f-44afe0682aeb")
 	)
 	(text "USB 2.0 ESD + 27R, SS ESD (both lanes)"
 		(exclude_from_sim no)
@@ -378,7 +389,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "60d04dd5-6975-5e8b-e05f-44afe0682aeb")
+		(uuid "0567034c-39b3-b1d6-d335-3664070a299c")
 	)
 	(text "GW5AT-15 SerDes quad 0"
 		(exclude_from_sim no)
@@ -389,7 +400,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "0567034c-39b3-b1d6-d335-3664070a299c")
+		(uuid "c6a62d92-eac0-f9f3-6bf3-970aa060ed9e")
 	)
 	(text "lane0/1 = USB SS A/B, lane2 = SFP+"
 		(exclude_from_sim no)
@@ -400,7 +411,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "c6a62d92-eac0-f9f3-6bf3-970aa060ed9e")
+		(uuid "f1b9dbda-3e02-8c33-a1ad-f90f324df7fe")
 	)
 	(text "lane3 = loopback pads"
 		(exclude_from_sim no)
@@ -411,7 +422,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "f1b9dbda-3e02-8c33-a1ad-f90f324df7fe")
+		(uuid "27b2de58-27ce-5113-b6c9-6430d687b4d2")
 	)
 	(text "REFCLK0 125 MHz, REFCLK1 156.25 (DNP)"
 		(exclude_from_sim no)
@@ -422,7 +433,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "27b2de58-27ce-5113-b6c9-6430d687b4d2")
+		(uuid "00946201-c689-e589-9df4-b463fade6b5d")
 	)
 	(text "CLK_FABRIC 25 MHz"
 		(exclude_from_sim no)
@@ -433,7 +444,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "00946201-c689-e589-9df4-b463fade6b5d")
+		(uuid "4e388118-3f75-0796-ff9e-6729695fd4fc")
 	)
 	(text "SFP+ host (SFF-8431 rev 4.1)"
 		(exclude_from_sim no)
@@ -444,7 +455,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "4e388118-3f75-0796-ff9e-6729695fd4fc")
+		(uuid "751f52fb-b796-8a66-9860-ef1db2700456")
 	)
 	(text "Molex 74441 + TE 2007194 cage"
 		(exclude_from_sim no)
@@ -455,7 +466,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "751f52fb-b796-8a66-9860-ef1db2700456")
+		(uuid "d85ba78f-e799-9577-e626-f8767bac4bfa")
 	)
 	(text "VccT/VccR switch + Fig 56 filters"
 		(exclude_from_sim no)
@@ -466,7 +477,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "d85ba78f-e799-9577-e626-f8767bac4bfa")
+		(uuid "d41d3723-ed23-ed92-2271-9374f3bf5fdb")
 	)
 	(text "sideband pull-ups, RS0/RS1 1k"
 		(exclude_from_sim no)
@@ -477,7 +488,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "d41d3723-ed23-ed92-2271-9374f3bf5fdb")
+		(uuid "e25d8fd7-dc27-fc77-9716-6a173ceb944d")
 	)
 	(text "MSPI config flash (shared), straps"
 		(exclude_from_sim no)
@@ -488,7 +499,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "e25d8fd7-dc27-fc77-9716-6a173ceb944d")
+		(uuid "a180cca2-caa2-9053-f8aa-84f0acbc3731")
 	)
 	(text "JTAG, bank-1 IO, MIPI (unused)"
 		(exclude_from_sim no)
@@ -499,7 +510,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "a180cca2-caa2-9053-f8aa-84f0acbc3731")
+		(uuid "6f30b853-122a-461c-5c3e-809b65874a48")
 	)
 	(text "RP2040 management MCU"
 		(exclude_from_sim no)
@@ -510,7 +521,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "6f30b853-122a-461c-5c3e-809b65874a48")
+		(uuid "a19b2ba8-b39e-e1d1-a568-3bed319da85a")
 	)
 	(text "12 MHz crystal, QSPI boot flash"
 		(exclude_from_sim no)
@@ -521,7 +532,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "a19b2ba8-b39e-e1d1-a568-3bed319da85a")
+		(uuid "503e0c7b-4609-5e18-60bd-674bc83f6e56")
 	)
 	(text "SWD (TC2050) + FPGA JTAG (TC2030)"
 		(exclude_from_sim no)
@@ -532,7 +543,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "503e0c7b-4609-5e18-60bd-674bc83f6e56")
+		(uuid "51a3a1d2-4fab-21b5-fd4b-b5180ad487c4")
 	)
 	(text "sequencing, SFP I2C, CC sense"
 		(exclude_from_sim no)
@@ -543,22 +554,11 @@
 			)
 			(justify left top)
 		)
-		(uuid "51a3a1d2-4fab-21b5-fd4b-b5180ad487c4")
+		(uuid "4b1caa9d-09bf-0f01-675d-d25eac2b2a5f")
 	)
 	(text "Test points on every rail (both"
 		(exclude_from_sim no)
-		(at 299.72 194.31 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "4b1caa9d-09bf-0f01-675d-d25eac2b2a5f")
-	)
-	(text "sides of each 0R link) and signal;"
-		(exclude_from_sim no)
-		(at 299.72 196.85 0)
+		(at 345.44 194.31 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -567,9 +567,9 @@
 		)
 		(uuid "b86e93e4-603c-b763-825d-12756ffa8350")
 	)
-	(text "LEDs, M2 mounting holes"
+	(text "sides of each 0R link) and signal;"
 		(exclude_from_sim no)
-		(at 299.72 199.39 0)
+		(at 345.44 196.85 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -577,6 +577,17 @@
 			(justify left top)
 		)
 		(uuid "41df41ee-59e5-7f81-7206-a7ce3128e96b")
+	)
+	(text "LEDs, M2 mounting holes"
+		(exclude_from_sim no)
+		(at 345.44 199.39 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "9138ff8f-fbbe-7bfb-0613-ed8934d1d2b7")
 	)
 	(text "USB SS TX (lane0 = CC1, lane1 = CC2)"
 		(exclude_from_sim no)
@@ -587,7 +598,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "9138ff8f-fbbe-7bfb-0613-ed8934d1d2b7")
+		(uuid "ba8ec4d2-e60a-af2a-db14-5906149468f9")
 	)
 	(text "USB SS RX"
 		(exclude_from_sim no)
@@ -598,7 +609,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "ba8ec4d2-e60a-af2a-db14-5906149468f9")
+		(uuid "0d9f3b11-5ca3-3114-6fa8-bc9042c9ae9e")
 	)
 	(text "SFP_TD (lane2)"
 		(exclude_from_sim no)
@@ -609,7 +620,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "0d9f3b11-5ca3-3114-6fa8-bc9042c9ae9e")
+		(uuid "647fb841-c649-c1d2-3763-fe62df9bc738")
 	)
 	(text "SFP_RD (lane2)"
 		(exclude_from_sim no)
@@ -620,18 +631,18 @@
 			)
 			(justify left top)
 		)
-		(uuid "647fb841-c649-c1d2-3763-fe62df9bc738")
+		(uuid "8bee02a8-015a-353f-9d97-1bac0e471415")
 	)
 	(text "USB 2.0 D+/D-, CC1/CC2 sense"
 		(exclude_from_sim no)
-		(at 53.34 163.83 0)
+		(at 93.98 166.37 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
 			(justify left top)
 		)
-		(uuid "8bee02a8-015a-353f-9d97-1bac0e471415")
+		(uuid "a01b364f-b11c-e5b9-d46d-156b3b7b8972")
 	)
 	(text "JTAG, shared config flash, RECONFIG_N"
 		(exclude_from_sim no)
@@ -642,7 +653,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "a01b364f-b11c-e5b9-d46d-156b3b7b8972")
+		(uuid "6759e901-7d81-2a6e-a4fc-46be82ad3228")
 	)
 	(text "UART, IRQ, DONE / READY, LANE_SEL"
 		(exclude_from_sim no)
@@ -653,7 +664,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "6759e901-7d81-2a6e-a4fc-46be82ad3228")
+		(uuid "dc148c6b-8507-add6-c395-ad1e0ff55993")
 	)
 	(text "CLK_FABRIC, LEDs"
 		(exclude_from_sim no)
@@ -664,7 +675,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "dc148c6b-8507-add6-c395-ad1e0ff55993")
+		(uuid "f8e6b204-1d37-6322-69b0-9c3942550ecd")
 	)
 	(text "SFP I2C, MOD_ABS, TX_FAULT, RX_LOS, TX_DISABLE, RS0/RS1, PWR_EN_SFP"
 		(exclude_from_sim no)
@@ -675,9 +686,9 @@
 			)
 			(justify left top)
 		)
-		(uuid "f8e6b204-1d37-6322-69b0-9c3942550ecd")
+		(uuid "6c284214-e808-9e4a-6594-c0ccd01d4e4b")
 	)
-	(text "VBUS in"
+	(text "VBUS (5 V) from the receptacle"
 		(exclude_from_sim no)
 		(at 73.66 67.31 0)
 		(effects
@@ -686,7 +697,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "6c284214-e808-9e4a-6594-c0ccd01d4e4b")
+		(uuid "4c159447-c1ff-066d-8cb6-9bc5020f254c")
 	)
 	(text "0V9 / 1V8 / 3V3 FPGA rails"
 		(exclude_from_sim no)
@@ -697,22 +708,11 @@
 			)
 			(justify left top)
 		)
-		(uuid "4c159447-c1ff-066d-8cb6-9bc5020f254c")
+		(uuid "531bac6f-4543-0c0e-7d65-088fa695b540")
 	)
 	(text "3V3 -> 3V3_SFP switch"
 		(exclude_from_sim no)
 		(at 332.74 67.31 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "531bac6f-4543-0c0e-7d65-088fa695b540")
-	)
-	(text "PWR_EN_AUX / PWR_EN_CORE / PWR_PG (sequencing by the RP2040, sheet power note C3)"
-		(exclude_from_sim no)
-		(at 40.64 77.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -845,8 +845,8 @@
 	)
 	(polyline
 		(pts
-			(xy 50.8 160.02)
-			(xy 50.8 190.5)
+			(xy 91.44 160.02)
+			(xy 91.44 190.5)
 		)
 		(stroke
 			(width 0.4)
@@ -857,9 +857,9 @@
 	)
 	(polyline
 		(pts
-			(xy 49.53 187.96)
-			(xy 50.8 190.5)
-			(xy 52.07 187.96)
+			(xy 90.17 187.96)
+			(xy 91.44 190.5)
+			(xy 92.71 187.96)
 		)
 		(stroke
 			(width 0.4)
@@ -957,19 +957,6 @@
 	)
 	(polyline
 		(pts
-			(xy 327.66 234.95)
-			(xy 330.2 236.22)
-			(xy 327.66 237.49)
-		)
-		(stroke
-			(width 0.4)
-			(type solid)
-			(color 0 80 132 1)
-		)
-		(uuid "f2154fdd-fa06-e855-54ce-8f69c155ded0")
-	)
-	(polyline
-		(pts
 			(xy 330.2 236.22)
 			(xy 330.2 160.02)
 		)
@@ -978,7 +965,7 @@
 			(type solid)
 			(color 0 80 132 1)
 		)
-		(uuid "521bc6fe-dac3-4266-67a6-6967099d65c1")
+		(uuid "f2154fdd-fa06-e855-54ce-8f69c155ded0")
 	)
 	(polyline
 		(pts
@@ -991,12 +978,25 @@
 			(type solid)
 			(color 0 80 132 1)
 		)
+		(uuid "521bc6fe-dac3-4266-67a6-6967099d65c1")
+	)
+	(polyline
+		(pts
+			(xy 71.12 104.14)
+			(xy 71.12 63.5)
+		)
+		(stroke
+			(width 0.4)
+			(type solid)
+			(color 0 80 132 1)
+		)
 		(uuid "45543b25-02bc-de55-85dc-226705dd1f7f")
 	)
 	(polyline
 		(pts
+			(xy 69.85 66.04)
 			(xy 71.12 63.5)
-			(xy 71.12 104.14)
+			(xy 72.39 66.04)
 		)
 		(stroke
 			(width 0.4)
@@ -1004,19 +1004,6 @@
 			(color 0 80 132 1)
 		)
 		(uuid "67f0aa07-fc58-90e4-1028-3e21d1c492e7")
-	)
-	(polyline
-		(pts
-			(xy 69.85 101.6)
-			(xy 71.12 104.14)
-			(xy 72.39 101.6)
-		)
-		(stroke
-			(width 0.4)
-			(type solid)
-			(color 0 80 132 1)
-		)
-		(uuid "113da3f2-e88e-b520-25b9-20d29a973085")
 	)
 	(polyline
 		(pts
@@ -1028,7 +1015,7 @@
 			(type solid)
 			(color 0 80 132 1)
 		)
-		(uuid "6ea66be0-a4da-2645-953c-9641df0a56d6")
+		(uuid "113da3f2-e88e-b520-25b9-20d29a973085")
 	)
 	(polyline
 		(pts
@@ -1041,7 +1028,7 @@
 			(type solid)
 			(color 0 80 132 1)
 		)
-		(uuid "c660e1fc-1068-e81d-d305-d7d7adb5734b")
+		(uuid "6ea66be0-a4da-2645-953c-9641df0a56d6")
 	)
 	(polyline
 		(pts
@@ -1053,7 +1040,7 @@
 			(type solid)
 			(color 0 80 132 1)
 		)
-		(uuid "37e4c1ee-2b96-4278-0da1-4f92cdb6b82c")
+		(uuid "c660e1fc-1068-e81d-d305-d7d7adb5734b")
 	)
 	(polyline
 		(pts
@@ -1066,7 +1053,7 @@
 			(type solid)
 			(color 0 80 132 1)
 		)
-		(uuid "1ae7fe40-4f31-af66-0ab5-757acaadf76b")
+		(uuid "37e4c1ee-2b96-4278-0da1-4f92cdb6b82c")
 	)
 	(sheet_instances
 		(path "/"

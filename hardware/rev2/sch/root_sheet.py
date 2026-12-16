@@ -17,13 +17,14 @@ BOXES = {
     "sfp":             (297.18, 104.14, 66.04, 55.88),
     "fpga_core":       (162.56, 190.5, 76.2, 33.02),
     "mgmt":            (38.1, 190.5, 66.04, 55.88),
-    "bringup":         (297.18, 190.5, 66.04, 33.02),
+    "bringup":         (342.9, 190.5, 58.42, 33.02),
 }
 
 BLURB = {
     "power": ["VBUS -> TPS22918 inrush limiter -> 3 x TLV62569 bucks (3V3, 1V8, 0V9_CORE)",
               "LDOs: 1V8_SDS (TPS7A20), 0V9_AQ / 0V9_TQ / 1V2 (TLV758P); XC6206 always-on 3V3_AON",
-              "0R isolation link on every rail; ferrite-isolated FPGA analog rails; BGA decoupling"],
+              "0R isolation link on every rail; ferrite-isolated FPGA analog rails; BGA decoupling",
+              "PWR_EN_AUX / PWR_EN_CORE from the RP2040, wired-AND PWR_PG back (sequence C3)"],
     "usbc": ["USB-C receptacle (Molex 105450)", "Rd 5.1k + CC sense, VBUS TVS + 2 A bead",
              "USB 2.0 ESD + 27R, SS ESD (both lanes)"],
     "fpga_serdes_clk": ["GW5AT-15 SerDes quad 0", "lane0/1 = USB SS A/B, lane2 = SFP+", "lane3 = loopback pads",
@@ -81,8 +82,8 @@ def page(boxes):
     # management
     mx, my, mw, mh = b["mgmt"]
     cx, cy, cw, ch = b["fpga_core"]
-    _arrow(pg, ux + 12.7, uy + uh, ux + 12.7, my)
-    pg.text("USB 2.0 D+/D-, CC1/CC2 sense", ux + 15.24, uy + uh + 3.81)
+    _arrow(pg, ux + uw - 12.7, uy + uh, ux + uw - 12.7, my)
+    pg.text("USB 2.0 D+/D-, CC1/CC2 sense", ux + uw - 10.16, uy + uh + 6.35)
     _arrow(pg, mx + mw, my + 12.7, cx, cy + 12.7)
     _arrow(pg, cx, cy + 22.86, mx + mw, my + 22.86)
     pg.text("JTAG, shared config flash, RECONFIG_N", mx + mw + 2.54, my + 8.89)
@@ -90,19 +91,18 @@ def page(boxes):
     _arrow(pg, cx + cw / 2, cy, cx + cw / 2, sy + sh)
     pg.text("CLK_FABRIC, LEDs", cx + cw / 2 + 2.54, sy + sh + 6.35)
     # mgmt -> SFP sideband (under the core box)
-    _arrow(pg, mx + mw, my + 45.72, fx + fw / 2, my + 45.72)
+    pg.line((mx + mw, my + 45.72), (fx + fw / 2, my + 45.72), width=0.4)
     _arrow(pg, fx + fw / 2, my + 45.72, fx + fw / 2, fy + fh)
     pg.text("SFP I2C, MOD_ABS, TX_FAULT, RX_LOS, TX_DISABLE, RS0/RS1, PWR_EN_SFP", mx + mw + 2.54, my + 41.91)
     # power
     px, py, pw, ph = b["power"]
-    for name in ("usbc", "fpga_serdes_clk", "sfp"):
+    _arrow(pg, ux + uw / 2, uy, ux + uw / 2, py + ph)
+    for name in ("fpga_serdes_clk", "sfp"):
         x, y, w, h = b[name]
         _arrow(pg, x + w / 2, py + ph, x + w / 2, y)
-    pg.text("VBUS in", ux + uw / 2 + 2.54, py + ph + 3.81)
+    pg.text("VBUS (5 V) from the receptacle", ux + uw / 2 + 2.54, py + ph + 3.81)
     pg.text("0V9 / 1V8 / 3V3 FPGA rails", sx + sw / 2 + 2.54, py + ph + 3.81)
     pg.text("3V3 -> 3V3_SFP switch", fx + fw / 2 + 2.54, py + ph + 3.81)
-    pg.text("PWR_EN_AUX / PWR_EN_CORE / PWR_PG (sequencing by the RP2040, sheet power note C3)",
-            px + 2.54, py + ph + 13.97)
     # legend / notes
     nx, ny = 38.1, 254.0
     y = pg.text("OpenSFP-USB rev2: USB-C (USB 3.2 Gen 1, both orientations, no mux) to SFP+ (10GBASE-R) "
