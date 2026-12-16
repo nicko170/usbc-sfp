@@ -8,14 +8,14 @@
 #define MGMT_FW_VERSION_MINOR   1
 #define MGMT_FW_VERSION         ((MGMT_FW_VERSION_MAJOR << 8) | MGMT_FW_VERSION_MINOR)
 
-/* USB identity (C6). 0x1209 = pid.codes; 0x10AD is the RP2040 management PID allocated for this
+/* USB identity (C6). 0x1209 = pid.codes; 0xF1A5 is the RP2040 management PID allocated for this
  * project via pid.codes (PR #1467; the FPGA NCM device uses 0xF1BE).
- * openFPGALoader usage: `-c dirtyJtag --vid 0x1209 --pid 0x10ad`. */
+ * openFPGALoader usage: `-c dirtyJtag --vid 0x1209 --pid 0xf1a5`. */
 #ifndef MGMT_USB_VID
 #define MGMT_USB_VID            0x1209
 #endif
 #ifndef MGMT_USB_PID
-#define MGMT_USB_PID            0x10AD
+#define MGMT_USB_PID            0xF1A5
 #endif
 
 /* DirtyJTAG protocol revision advertised by CMD_INFO ("DJTAG2\n" / "DJTAG3\n").

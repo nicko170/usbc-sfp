@@ -42,7 +42,7 @@ impl From<CtlError> for UpdateError {
 
 pub const SINGLE_IMAGE_WARNING: &str = "warning: single-image flash layout: this overwrites the only (golden) bitstream. \
 If the update fails or USB is unplugged the FPGA will not boot; recover over JTAG \
-(openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad <file.fs>) or BOOTSEL, see MGMT_PROTOCOL.md section 7";
+(openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5 <file.fs>) or BOOTSEL, see MGMT_PROTOCOL.md section 7";
 
 /// Flash layout advertised by the firmware (INFO.reserved bit 1).
 pub fn layout_from_info(info: &MgmtInfo) -> Layout {

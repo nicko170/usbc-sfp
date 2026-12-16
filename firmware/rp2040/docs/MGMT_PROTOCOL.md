@@ -9,7 +9,7 @@ All multi-byte integers are little-endian; structs are packed.
 
 | item | value |
 |---|---|
-| USB device | VID/PID `1209:10ad` (`MGMT_USB_VID` 0x1209, `MGMT_USB_PID` 0x10AD, pid.codes allocation) |
+| USB device | VID/PID `1209:f1a5` (`MGMT_USB_VID` 0x1209, `MGMT_USB_PID` 0xF1A5, pid.codes allocation) |
 | manufacturer / product | "OpenSFP" / "OpenSFP-USB Mgmt" |
 | serial | RP2040 flash unique ID, 16 hex characters |
 | speed | USB 2.0 full speed, on the Type-C D+/D- pair (independent of the FPGA's SuperSpeed NCM device) |
@@ -23,7 +23,7 @@ exactly once; unknown commands get `MGMT_ST_BAD_CMD`.
 Linux udev rule (`host/99-opensfp-mgmt.rules`):
 
 ```
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="10ad", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="f1a5", MODE="0660", TAG+="uaccess"
 ```
 
 ## 2. Framing
@@ -273,7 +273,7 @@ both layouts.
 
 Single-image layout risk: there is no second image, so a failed or interrupted update (USB pull, power loss)
 leaves the FPGA without a bitstream. Recovery is over the RP2040 JTAG path, which works with no bitstream:
-`openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad design.fs` loads the FPGA SRAM (add `-f` to write
+`openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5 design.fs` loads the FPGA SRAM (add `-f` to write
 the config flash through the SPI-over-JTAG bridge once the FPGA is running a bridge design), then repeat the
 update. If the RP2040 firmware itself is damaged, use BOOTSEL (section 7) and copy a UF2.
 
@@ -356,14 +356,14 @@ Ways into the UF2 bootloader (BOOTSEL), five paths:
 2. `MGMT_CMD_REBOOT` with `mode = 1` (console command `bootsel`);
 3. a 1200 baud line-coding touch on the console CDC port;
 4. DirtyJTAG `DJ_CMD_GOTOBOOTLOADER` (0x08);
-5. the pico-sdk reset interface: `picotool reboot -f -u --vid 0x1209 --pid 0x10ad`.
+5. the pico-sdk reset interface: `picotool reboot -f -u --vid 0x1209 --pid 0xf1a5`.
 
 ## 8. Using the other interfaces
 
 JTAG / FPGA programming goes through openFPGALoader against the DirtyJTAG interface:
 
 ```
-openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad --detect
+openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5 --detect
 ```
 
 The FPGA register bus (C2) is bridged 1:1 to the second CDC-ACM port while the host holds DTR:

@@ -15,9 +15,9 @@ def define(txt, name):
 def test_vid_pid():
     c = rd("src/fw_config.h")
     assert int(define(c, "MGMT_USB_VID"), 0) == 0x1209
-    assert int(define(c, "MGMT_USB_PID"), 0) == 0x10AD
+    assert int(define(c, "MGMT_USB_PID"), 0) == 0xF1A5
     m = re.search(r"set\(MGMT_USB_PID\s+(\S+)", rd("CMakeLists.txt"))
-    assert m and int(m.group(1), 0) == 0x10AD
+    assert m and int(m.group(1), 0) == 0xF1A5
 
 def test_strings():
     c = rd("src/fw_config.h")
@@ -30,16 +30,16 @@ def test_strings():
 def test_host_tool_matches():
     h = rd("host/opensfp_mgmt.py")
     m = re.search(r"^VID, PID = (0x\w+), (0x\w+)", h, re.M)
-    assert m and int(m.group(1), 16) == 0x1209 and int(m.group(2), 16) == 0x10AD
+    assert m and int(m.group(1), 16) == 0x1209 and int(m.group(2), 16) == 0xF1A5
     m = re.search(r"^PROTO_VERSION\s*=\s*(\d+)", h, re.M)
     assert m and int(m.group(1)) == 2
     assert define(rd("src/mgmt_proto.h"), "MGMT_PROTO_VERSION") == "2u"
 
 def test_udev_rule():
-    assert 'ATTRS{idVendor}=="1209", ATTRS{idProduct}=="10ad"' in rd("host/99-opensfp-mgmt.rules")
+    assert 'ATTRS{idVendor}=="1209", ATTRS{idProduct}=="f1a5"' in rd("host/99-opensfp-mgmt.rules")
 
 def test_no_stale_test_pid():
-    # 0x0002 was the pid.codes TEST PID before the owner's real allocation (0x10AD)
+    # 0x0002 was the pid.codes TEST PID before the owner's real allocation (0xF1A5)
     for d in ("src", "host", "include"):
         for dp, _, fs in os.walk(os.path.join(ROOT, d)):
             for fn in fs:

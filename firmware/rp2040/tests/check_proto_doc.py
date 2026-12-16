@@ -123,12 +123,12 @@ for header, rx in (("src/sfp_mgmt.h", r"typedef enum \{([^{}]*)\} sfp_deny_t;"),
 
 # ---- identity, layout, image header, timeouts
 cfg = rd("src/fw_config.h")
-for name, val in (("MGMT_USB_VID", 0x1209), ("MGMT_USB_PID", 0x10AD)):
+for name, val in (("MGMT_USB_VID", 0x1209), ("MGMT_USB_PID", 0xF1A5)):
     if not re.search(r"#define %s\s+0x%04x" % (name, val), cfg, re.I) or not doc_has_value(name, val):
         err("%s identity mismatch" % name)
-if "OpenSFP-USB Mgmt" not in doc or "1209:10ad" not in doc:
-    err("doc lacks product string / 1209:10ad")
-if 'ATTRS{idVendor}=="1209", ATTRS{idProduct}=="10ad"' not in doc:
+if "OpenSFP-USB Mgmt" not in doc or "1209:f1a5" not in doc:
+    err("doc lacks product string / 1209:f1a5")
+if 'ATTRS{idVendor}=="1209", ATTRS{idProduct}=="f1a5"' not in doc:
     err("udev rule missing in doc")
 fu = rd("src/flash_update.c")
 m = re.search(r"#if FLASH_MULTIBOOT\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};\n#else\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};", fu)
@@ -165,7 +165,7 @@ elif g.group(1) not in doc:
 ud = rd("src/usb_descriptors.h")
 if not re.search(r"ITF_NUM_MGMT", ud) or "interface 5" not in doc.lower():
     err("mgmt interface number not documented")
-for needle in ("litex_server --uart", "openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad",
+for needle in ("litex_server --uart", "openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5",
                "REBOOT", "GOTOBOOTLOADER", "1200", "picotool", "BOOTSEL", "safe mode"):
     if needle not in doc:
         err("doc lacks %r" % needle)

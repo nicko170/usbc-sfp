@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 pub const VID: u16 = 0x1209;
-pub const MGMT_PID: u16 = 0x10AD; // pid.codes 1209:10AD ("load"), C6
+pub const MGMT_PID: u16 = 0xF1A5; // pid.codes 1209:F1A5 ("flash"), C6
 pub const IF_CLASS: u8 = 0xFF;
 pub const IF_SUBCLASS: u8 = 0x53;
 pub const IF_PROTOCOL: u8 = 0x01;

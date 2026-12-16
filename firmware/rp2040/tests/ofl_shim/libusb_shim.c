@@ -1,4 +1,4 @@
-/* LD_PRELOAD libusb-1.0 shim: presents ONE fake USB device (VID 0x1209 / PID 0x10AD) to the real
+/* LD_PRELOAD libusb-1.0 shim: presents ONE fake USB device (VID 0x1209 / PID 0xF1A5) to the real
  * openFPGALoader and routes the dirtyJtag bulk endpoints into the firmware's DirtyJTAG engine
  * (djtag -> jtag_core -> tap_sim).
  *
@@ -82,7 +82,7 @@ int libusb_get_device_descriptor(libusb_device *dev, struct libusb_device_descri
     d->bcdUSB = 0x0200;
     d->bMaxPacketSize0 = 64;
     d->idVendor = 0x1209;
-    d->idProduct = 0x10AD;
+    d->idProduct = 0xF1A5;
     d->bcdDevice = 0x0100;
     d->iManufacturer = 1;
     d->iProduct = 2;
