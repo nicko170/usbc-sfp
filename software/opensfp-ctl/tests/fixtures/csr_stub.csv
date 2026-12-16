@@ -1,0 +1,12 @@
+# STUB: exactly the C4 register names, until Plan 01 publishes fpga/rev2/generated/csr.csv
+csr_base,ctrl,0x82000000,,
+csr_register,ctrl_id,0x82000000,1,ro
+csr_register,ctrl_scratch,0x82000004,1,rw
+csr_register,usb_status,0x82000800,1,ro
+csr_register,usb_counters,0x82000804,1,ro
+csr_register,usb_ctrl,0x82000808,1,rw
+csr_register,usb_serial0,0x8200080c,1,rw
+csr_register,usb_serial1,0x82000810,1,rw
+csr_register,eth_status,0x82001000,1,ro
+csr_register,eth_counters,0x82001004,1,ro
+csr_register,leds_override,0x82001800,1,rw

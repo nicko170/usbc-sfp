@@ -1,9 +1,15 @@
 [package]
 name = "opensfp-ctl"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
-description = "Open-source host control, SFF-8472 SFP+ DDM/DOM telemetry, and Clause-45 MDIO CLI for OpenSFP-USB"
+description = "host CLI for OpenSFP-USB rev2"
 license = "MIT"
+build = "build.rs"
+
+[features]
+# C5: GW5A multiboot confirmed by Plan 01 -> update slot at 0x800000, golden protected.
+multiboot = []
 
 [dependencies]
-# Zero external dependencies — builds hermetically and fast on any platform!
+nusb = "0.1.14"
+futures-lite = "2"
