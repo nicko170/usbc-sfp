@@ -298,7 +298,11 @@ class NCMInBuilder(LiteXModule):
         if odw == 32:
             out = source
             source = stream.Endpoint(endpoint_layout(64))
-            self.add_module("down", _Down64to32(source, out))
+            # Registered ready (timings: the Bulk IN writer ready through the 64/32 converter to
+            # the builder pipeline advance, fan-out ~110).
+            self.out_pipe = out_pipe = stream.PipeReady(endpoint_layout(32))
+            self.add_module("down", _Down64to32(source, out_pipe.sink))
+            self.comb += out_pipe.source.connect(out)
         fields = rx_descriptor_layout(aw)
         self.ring_adr = Signal(aw)
         self.ring_dat = Signal(64)

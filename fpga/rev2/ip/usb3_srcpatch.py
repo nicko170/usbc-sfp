@@ -35,11 +35,16 @@ PATCHES = {
         hp_seq_ok   = Signal() # OpenSFP: sequence match registered with the last word.
         self.sync += If(hp_last,
             hp_seq_ok.eq((rx_data[16:16+sw] & seq_mask) == Mux(self.reset, 0, rx_seq)))
+        # OpenSFP: Rx Header Buffers room registered (= rx_buffer.sink.ready, from the next level).
+        rx_buf_room = Signal(reset=1)
+        self.sync += rx_buf_room.eq(self.reset | ((rx_buffer.level +
+            (rx_buffer.sink.valid & rx_buffer.sink.ready) -
+            (rx_buffer.source.valid & rx_buffer.source.ready)) != rx_buffers))
         self.comb += [
             rx_hp_bad.eq(hp_check & ~hp_ok & ~lbad_wait),
             rx_hp_seqer.eq(hp_check & hp_ok & ~lbad_wait &
-                (~hp_seq_ok | ~rx_buffer.sink.ready)),
-            hp_accept.eq(hp_check & hp_ok & ~lbad_wait & hp_seq_ok & rx_buffer.sink.ready),"""),
+                (~hp_seq_ok | ~rx_buf_room)),
+            hp_accept.eq(hp_check & hp_ok & ~lbad_wait & hp_seq_ok & rx_buf_room),"""),
         # TX words: PipeReady before the PipeValid (link_words=1): the TX FSM/DPP ready is a
         # register, not the PHY ready (LTSSM tx_ready decode) through the PipeValid.
         ("""        self.tx_pipe = tx_pipe = stream.PipeValid(
@@ -352,6 +357,31 @@ PATCHES = {
                 ep.hdr_strobe.eq(strobe_r),
                 ep.dpp_ok.eq(ok_r),
                 ep.dpp_landed.eq(landed_r),"""),
+        # TX Header Packets arbitration registered: the grant of a cycle is the highest priority
+        # source valid on the previous cycle (TP responses, then the endpoints in order; held when
+        # none), the sources' ready from the grant register and the registered tx_hp ready (no
+        # priority chain of the other sources' valid). One cycle of arbitration latency.
+        ("""        cases   = None
+        for i, source in reversed(sources):
+            if i is None:
+                grant = [
+                    tx_hp.sink.valid.eq(1),""",
+         """        cases   = {} # OpenSFP: registered grant.
+        arb_grant = Signal(max=max(len(sources), 2))
+        arb_sel   = Signal(max=max(len(sources), 2))
+        self.comb += arb_sel.eq(arb_grant)
+        for k in reversed(range(len(sources))):
+            self.comb += If(sources[k][1].valid, arb_sel.eq(k))
+        self.sync += arb_grant.eq(arb_sel)
+        for k, (i, source) in enumerate(sources):
+            if i is None:
+                grant = [
+                    tx_hp.sink.valid.eq(source.valid),"""),
+        ("""            cases = If(source.valid, *grant) if cases is None else \\
+                If(source.valid, *grant).Else(cases)
+        self.comb += cases""",
+         """            cases[k] = grant
+        self.comb += Case(arb_grant, cases)"""),
         ("""        self.comb += self.pm_busy.eq(rx_hp.valid | status.source.valid | resp.source.valid |""",
          """        self.comb += self.pm_busy.eq(rx_hp.valid | strobe_r | status.source.valid | resp.source.valid |"""),
     ],
