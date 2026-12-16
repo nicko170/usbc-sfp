@@ -267,13 +267,13 @@ def _inside(poly, x, y):
 
 def plane_fanout(board, fps):
     import zones
-    planes = {"GND": None, "0V9_CORE": zones.CORE, "0V9_AQ": zones.AQ}
+    planes = {"GND": None, **{name: poly for name, poly, _ in zones.L4_PLANES}}
     obs = Obstacles(board)
     have = {(round(x, 3), round(y, 3)) for (x, y) in
             (to_board(t.GetPosition()) for t in board.GetTracks() if t.GetClass() == "PCB_VIA")}
     done, failed = 0, []
     for ref, fp in sorted(fps.items()):
-        if ref == "U1" or fp.IsFlipped():
+        if ref == "U1" or (fp.IsFlipped() and not ref.startswith("TP")):
             continue
         for p in fp.Pads():
             net = p.GetNetname()

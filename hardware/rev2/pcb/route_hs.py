@@ -209,6 +209,12 @@ def apply(board, fps, path=YAML):
         track(board, pw["net"], pw["layer"], [tuple(q) for q in pw["pts"]], pw["width"], locked=True)
         if pw.get("via_end"):
             via(board, pw["net"], *pw["pts"][-1], d=0.6, drill=0.3, locked=True)
+        for q in pw.get("vias") or []:
+            via(board, pw["net"], *q, d=0.6, drill=0.3, locked=True)
+    import cells
+    import place
+    import yaml as _yaml
+    cells.lay_tracks(board, _yaml.safe_load(place.YAML.read_text()))
     for name, p in spec["pairs"].items():
         lay_pair(board, name, p, report, dry=True)
         lp, ln = report[name]["length"]["p"], report[name]["length"]["n"]

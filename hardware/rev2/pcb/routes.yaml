@@ -177,8 +177,20 @@ pairs:
 # 0.35 mm 1.1 A, 1.0 mm 2.4 A; tests/test_route_complete.py). F.Cu under the cage stays chassis-GND only.
 power:
   - {net: 3V3_SFP_T, layer: B.Cu, width: 0.35, pts: [[39.5, 7.85], [40.1, 7.85], [40.1, 7.0], [40.6, 6.5]]}
-  - {net: 3V3_SFP_T, layer: B.Cu, width: 1.0, pts: [[40.6, 6.5], [43.5, 6.5], [44.0, 7.0], [44.0, 33.65], [43.0, 34.65], [21.7, 34.65], [20.7, 35.65], [20.7, 36.3]], via_end: true}
-  - {net: 3V3_SFP_T, layer: F.Cu, width: 1.0, pts: [[20.7, 36.3], [20.7, 37.2]]}
+  - {net: 3V3_SFP_T, layer: B.Cu, width: 1.0, pts: [[40.6, 6.5], [43.5, 6.5], [44.0, 7.0], [44.0, 24.42], [43.5, 24.92], [42.6, 24.92]], via_end: true}
+  - {net: 3V3_SFP_T, layer: B.Cu, width: 1.0, pts: [[42.6, 24.92], [41.6, 24.92], [41.1, 25.42], [41.1, 25.82]], via_end: true}
   - {net: 3V3_SFP_R, layer: B.Cu, width: 0.35, pts: [[39.5, 8.65], [40.2, 8.65], [40.2, 10.0], [40.6, 10.4], [42.5, 10.4], [42.85, 10.75], [42.85, 14.6]]}
-  - {net: 3V3_SFP_R, layer: B.Cu, width: 1.0, pts: [[42.85, 14.6], [42.85, 32.5], [41.85, 33.5], [16.1, 33.5], [15.1, 34.5], [15.1, 36.3]], via_end: true}
-  - {net: 3V3_SFP_R, layer: F.Cu, width: 1.0, pts: [[15.1, 36.3], [15.1, 37.2]]}
+  - {net: 3V3_SFP_R, layer: B.Cu, width: 1.0, pts: [[42.85, 14.6], [42.85, 18.87], [42.6, 19.12]], via_end: true}
+  - {net: 3V3_SFP_R, layer: B.Cu, width: 1.0, pts: [[42.6, 19.12], [41.2, 19.12], [41.1, 19.22]], via_end: true}
+  # SFP supply filters: series damping R behind each 22 uF (SFF-8431 Fig 56)
+  - {net: /sfp/SFP_DAMP_R, layer: F.Cu, width: 0.5, pts: [[41.1, 20.78], [41.1, 22.32]]}
+  - {net: /sfp/SFP_DAMP_T, layer: F.Cu, width: 0.5, pts: [[41.1, 27.38], [42.67, 27.38]]}
+  # Input bus on the 1 oz bottom layer along the south and east edges (IPC-2221 external, 10 C: 0.8 mm 2.1 A,
+  # 0.9 mm 2.3 A; worst case 1.03 A, docs/power.md):
+  #   VBUS     input bead FB401 (east edge) -> inrush switch U101 at the head of the buck row (south-west)
+  #   VBUS_SW  U101 -> the three buck input capacitors (3V3: top-layer pour at U101; 1V8, core: risers)
+  - {net: VBUS, layer: B.Cu, width: 0.8, pts: [[77.6, 22.75], [78.65, 22.75], [79.1, 23.2], [79.1, 39.7], [78.65, 40.15], [62.6, 40.15], [61.5, 41.25], [19.65, 41.25], [19.2, 40.8], [19.2, 39.2], [19.7, 38.7], [19.7, 37.8]], via_end: true, vias: [[77.6, 22.75], [78.4, 22.75], [19.7, 38.7]]}
+  - {net: VBUS, layer: F.Cu, width: 0.5, pts: [[20.7, 36.45], [19.7, 36.45], [19.7, 38.35], [20.7, 38.35]]}
+  - {net: VBUS, layer: F.Cu, width: 0.5, pts: [[18.9, 36.12], [19.23, 36.45], [19.7, 36.45]]}
+  - {net: VBUS_SW, layer: B.Cu, width: 0.9, pts: [[23.6, 34.8], [23.6, 39.3], [24.45, 40.15], [60.55, 40.15], [61.0, 39.7], [61.0, 35.05], [60.55, 34.6], [58.18, 34.6]], via_end: true, vias: [[23.6, 34.8], [23.6, 35.6]]}
+  - {net: VBUS_SW, layer: B.Cu, width: 0.9, pts: [[46.82, 40.15], [46.82, 36.1]], via_end: true}

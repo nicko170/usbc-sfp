@@ -35,23 +35,47 @@ PLANE_MIN_W = 0.08        # webs between 0.5 mm-pitch vias: 0.5 - 2 x (0.125 + 0
 # up to its own (smaller) BGA box, so only the plane antipads use the fan-out values around that ring.
 BGA_MARGIN = 0.65
 
-# L4 power regions (board mm polygons); priority: higher wins where they overlap
-# CORE is kept compact (ball field, its decap pockets and the feed arm to R105/R126) so that L4 around the
-# BGA stays free for routing; L4 GND fill takes the rest
+# L4 power regions (board mm polygons, non-overlapping: the layer is a planar partition, GND fill between)
+#   0V9_CORE  ball field, its decap pockets (north, east arm, south) and a 6 mm arm south to the core buck's
+#             rail link (R117) at (42-46, 32): ~20 mm, 6 mm wide, 0.5 oz -> ~3 mOhm
+#   0V9_AQ    strip under ball row A, its decap row, and a tongue east to meet the AQ LDO's output
+#   3V3       west block (3V3 buck R115, SFP load switch, flash, straps) -> lane south of the CORE arm's end
+#             -> column up the arm's east side (SDS LDO, REFCLK0 bead) -> strip south of the SerDes decaps
+#             -> finger north between FPGA and USB-C -> top strip (VCCX / VCCIO / oscillator beads)
+#   1V8       band under the LDO row + riser down to the 1V8 buck's rail link (R116)
+#   3V3_AON   RP2040 corner and the always-on LDO on the east edge
+#   VBUS_C    USB-C VBUS contacts to the TVS and the input bead
+# VBUS / VBUS_SW (1 A) run on the 1 oz bottom layer as two bands along the board edge (pcb/routes.yaml).
 CORE = [(46.9, 0.9), (50.2, 0.9), (50.2, 5.1), (55.1, 5.1), (55.1, 5.6), (62.5, 5.6), (62.5, 4.1), (64.9, 4.1),
-        (64.9, 7.4), (55.1, 7.4), (55.1, 14.0), (55.4, 14.0), (55.4, 18.4), (42.6, 18.4), (42.6, 25.2),
-        (40.4, 25.2), (40.4, 14.0), (46.9, 14.0)]
+        (64.9, 7.4), (55.1, 7.4), (55.1, 14.0), (55.4, 14.0), (55.4, 18.4), (46.4, 18.4), (46.4, 34.4),
+        (40.4, 34.4), (40.4, 14.0), (46.9, 14.0)]
 # AQ's decap leg starts at x 55.45 so the CORE decaps C131/C128 (x 53.95/54.95) stay on the CORE plane
-AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 17.6), (55.45, 17.6), (55.45, 14.0),
-      (47.9, 14.0)]
-# VBUS (<= 1.03 A, docs/power.md) from the USB-C side (FB401 / C401 / C402, east riser) to the inrush switch U101
-# and D101 (west riser) across the board: a 2.6 mm strip under the routing south of the CORE west arm (which ends
-# at y 25.2). An outer-layer 0.35 mm trunk did not fit through the routing (Task 15 router residue); on 0.5 oz
-# inner copper IPC-2221B needs ~1.5 mm for 1 A at 10 C, so the strip has margin for its via antipads.
-VBUS = [(23.6, 19.0), (29.6, 19.0), (29.6, 25.8), (75.2, 25.8), (75.2, 21.0), (79.4, 21.0), (79.4, 28.4),
-        (23.6, 28.4)]
-# (net, polygon, priority) of the L4 power polygons; the router reaches them through vias (pcb/gridroute.py)
-L4_PLANES = [("0V9_CORE", CORE, 2), ("0V9_AQ", AQ, 3), ("VBUS", VBUS, 1)]
+AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 16.4), (65.9, 16.4), (65.9, 21.0),
+      (63.9, 21.0), (63.9, 17.6), (55.45, 17.6), (55.45, 14.0), (47.9, 14.0)]
+P3V3 = [(6.0, 20.6), (40.2, 20.6), (40.2, 35.0), (46.55, 35.0), (46.55, 21.3), (69.8, 21.3), (69.8, 2.75),
+        (57.6, 2.75), (57.6, 4.9), (56.2, 4.9), (56.2, 0.4), (73.6, 0.4), (73.6, 2.75), (71.8, 2.75),
+        (71.8, 22.75), (49.6, 22.75), (49.6, 36.6), (6.0, 36.6)]
+P1V8 = [(51.5, 23.0), (67.3, 23.0), (67.3, 29.2), (61.2, 29.2), (61.2, 40.0), (59.0, 40.0), (59.0, 29.2),
+        (51.5, 29.2)]
+AON = [(72.8, 23.6), (79.4, 23.6), (79.4, 41.4), (62.0, 41.4), (62.0, 29.4), (72.8, 29.4)]
+VBUS_C = [(71.9, 9.1), (77.0, 9.1), (77.0, 17.6), (74.9, 17.6), (74.9, 21.1), (73.4, 21.1), (73.4, 12.9),
+          (71.9, 12.9)]
+# (net, polygon, priority) of the L4 power polygons; plane fan-out drops a via on every pad inside its region
+L4_PLANES = [("0V9_CORE", CORE, 2), ("0V9_AQ", AQ, 3), ("3V3", P3V3, 1), ("1V8", P1V8, 1), ("3V3_AON", AON, 1),
+             ("VBUS_C", VBUS_C, 1)]
+# Top-layer pours that carry a rail between neighbouring parts (anchor = a pad of the net; board mm)
+LOCAL_POURS = [
+    ("F.Cu", (32.3, 21.45), [(31.7, 21.1), (33.3, 21.1), (33.3, 19.9), (36.65, 19.9), (36.65, 27.65), (33.7, 27.65),
+                             (33.7, 22.75), (31.7, 22.75)]),                                  # 3V3_SFP: switch -> filters
+    ("F.Cu", (39.1, 21.0), [(38.55, 18.75), (42.95, 18.75), (42.95, 19.45), (39.65, 19.45), (39.65, 22.85),
+                            (38.55, 22.85)]),                                                 # 3V3_SFP_R filter output
+    ("F.Cu", (39.1, 25.8), [(38.55, 23.95), (39.65, 23.95), (39.65, 24.62), (42.95, 24.62), (42.95, 25.22),
+                            (41.6, 25.22), (41.6, 26.3), (39.65, 26.3), (39.65, 27.65), (38.55, 27.65)]),  # _T
+    ("F.Cu", (24.92, 34.6), [(22.5, 32.4), (23.2, 32.4), (23.2, 34.1), (25.4, 34.1), (25.4, 36.8), (22.75, 36.8),
+                             (22.75, 34.6), (22.5, 34.6)]),                                   # VBUS_SW at the inrush switch
+    ("F.Cu", (74.1, 22.76), [(73.5, 22.35), (76.25, 22.35), (76.25, 20.2), (79.25, 20.2), (79.25, 23.2),
+                             (73.5, 23.2)]),                                                  # VBUS behind the input bead
+]
 
 
 def _zone(board, netname, layer, poly, prio=0, name=None, clr=ZONE_CLR, min_w=MIN_W):
@@ -150,7 +174,23 @@ def bga_area(board, fps):
     board.Add(z)
 
 
+def local_pours(board):
+    """top-layer rail shapes: the regulator cells' output bars (pcb/cells.py) and LOCAL_POURS; solid pad
+    connections, priority above the GND pours"""
+    import yaml
+    import cells
+    import place
+    shapes = [(layer, a, poly) for layer, a, poly in LOCAL_POURS]
+    for cell in yaml.safe_load(place.YAML.read_text()).get("cells") or []:
+        shapes += [("F.Cu", a, poly) for kind, a, poly in cells.copper(cell) if kind == "zone"]
+    for i, (layer, a, poly) in enumerate(shapes):
+        z = _zone(board, cells.pad_net_at(board, *a, layer=layer), layer, poly, 5 + i, f"POUR_{i}", clr=ZONE_CLR, min_w=0.15)
+        z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
+
+
 def apply(board, fps):
     planes(board)
+    local_pours(board)
     bga_area(board, fps)
     ac_cap_voids(board, fps)

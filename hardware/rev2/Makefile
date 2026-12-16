@@ -18,12 +18,12 @@ sch: project
 pcb:
 	$(PY) pcb/build_pcb.py
 
-# low-speed routing (Task 15): board up to the planes -> grid router -> pcb/gridrouted.json (then `make pcb`)
+# low-speed routing (Task 15): board up to the planes -> octilinear router -> pcb/octorouted.json (then `make pcb`)
 route:
 	mkdir -p pcb/freerouting
 	cp opensfp_rev2.kicad_pro pcb/freerouting/pre.kicad_pro; cp opensfp_rev2.kicad_dru pcb/freerouting/pre.kicad_dru
 	$(PY) pcb/build_pcb.py --upto zones --out pcb/freerouting/pre.kicad_pcb
-	$(PY) pcb/gridroute.py pcb/freerouting/pre.kicad_pcb pcb/gridrouted.json
+	$(PY) pcb/octoroute.py pcb/freerouting/pre.kicad_pcb pcb/octorouted.json
 
 pinmap: sch
 	$(PY) scripts/export_pinmap.py
