@@ -4855,16 +4855,26 @@
 		)
 		(uuid "49ba6e13-345a-7e8a-e23f-13925f89af05")
 	)
-	(label "SFP_TDC_P"
+	(global_label "SFP_TDC_P"
+		(shape bidirectional)
 		(at 71.12 163.83 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "fd48e916-8677-f1a3-0869-e5643cec5b46")
+		(uuid "4eb2752c-ccc6-8cb2-8261-c03bcd5d2053")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 163.83 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -4951,16 +4961,26 @@
 			)
 		)
 	)
-	(label "SFP_RDC_P"
+	(global_label "SFP_RDC_P"
+		(shape bidirectional)
 		(at 71.12 176.53 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "861eb950-104d-fe23-935c-196d8f1bcbe8")
+		(uuid "7cb9bfd1-e742-c8e4-3a6e-acfca366084c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 176.53 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "SFP_RD_P"
 		(at 71.12 184.15 270)
@@ -5069,16 +5089,26 @@
 		)
 		(uuid "863b969e-bb72-b053-957c-da3b8f65ab08")
 	)
-	(label "SFP_TDC_N"
+	(global_label "SFP_TDC_N"
+		(shape bidirectional)
 		(at 71.12 204.47 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "80c4bf7d-5840-cd2f-ee78-c412b348979a")
+		(uuid "fbc1efff-825f-457a-607b-dcaad1c3ffa9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 204.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -5165,16 +5195,26 @@
 			)
 		)
 	)
-	(label "SFP_RDC_N"
+	(global_label "SFP_RDC_N"
+		(shape bidirectional)
 		(at 71.12 217.17 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "a93eb782-3d73-067e-6fd8-9a83fa29c8b5")
+		(uuid "b4bf1085-65b4-4bde-c0cc-ff8dfd88e193")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 217.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "SFP_RD_N"
 		(at 71.12 224.79 270)
