@@ -118,7 +118,7 @@ class TestSrcPatch(unittest.TestCase):
         from migen.fhdl.structure import _Assign, If, Case
         from ip import usb3_overlay
         usb3_overlay.install()
-        from ip.usb3_srcpatch import LTSSM_STATE_DECODES
+        from ip.usb3_srcpatch import LTSSM_STATE_DECODES, LTSSM_PIPE_STATE_DECODES
         from usb3_pipe.ltssm import USB3LTSSM
         ltssm = USB3LTSSM(sys_clk_freq=125e6)
 
@@ -134,7 +134,7 @@ class TestSrcPatch(unittest.TestCase):
                 elif isinstance(st, Case):
                     for v in st.cases.values():
                         walk(v, False, out)
-        for name, states in LTSSM_STATE_DECODES.items():
+        for name, states in {**LTSSM_STATE_DECODES, **LTSSM_PIPE_STATE_DECODES}.items():
             sig = getattr(ltssm, name)
             found = {}
             for state, stmts in ltssm.fsm.actions.items():

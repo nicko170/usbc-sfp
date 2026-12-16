@@ -455,9 +455,12 @@ class NTBTXFramer(LiteXModule):
         half  = Signal()
         n     = Signal(4)
         self.comb += n.eq(Mux(rem >= 4, 4, rem))
+        # rem <= 4/8/12 registered with rem (timings, 125 MHz sys in the 1G image).
+        le4, le8, le12 = Signal(), Signal(), Signal()
         fsm.act("S0",
             NextValue(radr, idx[3:]),
             NextValue(rem, dlen),
+            NextValue(le4, dlen <= 4), NextValue(le8, dlen <= 8), NextValue(le12, dlen <= 12),
             NextValue(s4, idx[2]),
             NextValue(first, 1),
             NextState("S1")
@@ -477,14 +480,16 @@ class NTBTXFramer(LiteXModule):
             )
         )
         last_word = Signal()
-        self.comb += last_word.eq(rem <= 4)
+        self.comb += last_word.eq(le4)
         fsm.act("OUT", # Low then high half of cur.
             source.valid.eq(1),
             source.data.eq(Mux(half, cur[32:64], cur[0:32])),
             source.last.eq(last_word),
             source.be.eq(Mux(last_word, (1 << n) - 1, 0b1111)),
             If(source.ready,
-                NextValue(rem, rem - n),
+                # Not the last word: 4 bytes out (rem > 4); the last word ends the datagram.
+                NextValue(rem, rem - 4),
+                NextValue(le4, le8), NextValue(le8, le12), NextValue(le12, rem <= 16),
                 NextValue(half, ~half),
                 If(last_word,
                     NextValue(half, 0),
@@ -492,7 +497,7 @@ class NTBTXFramer(LiteXModule):
                     NextState("ENT")
                 ).Elif(half,
                     # 8 bytes out: next word (datagram at byte 4: the carry has 4 of them).
-                    If(s4 & (rem - n <= 4),
+                    If(s4 & le8, # rem - 4 <= 4
                         NextValue(cur, Cat(carry, C(0, 32))),
                     ).Else(
                         NextState("S1")

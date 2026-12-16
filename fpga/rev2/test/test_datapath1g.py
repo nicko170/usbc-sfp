@@ -51,7 +51,7 @@ class DUT(LiteXModule):
 class TestDatapath1G(unittest.TestCase):
     def test_round_trip(self):
         rng = random.Random(30)
-        frames = [[rng.randrange(256) for _ in range(n)] for n in [100, 42, 61, 300, 64, 65, 1000]]
+        frames = [[rng.randrange(256) for _ in range(n)] for n in [100, 42, 61, 300, 64, 65, 1000, 47, 63, 18]]
         bad = ntb16(frames[1:2]); bad[0] ^= 0xff
         ntbs = [bad, ntb16_linux(frames[:4], pad_to=2048), ntb16(frames[4:], split=2)]
         dut = DUT()

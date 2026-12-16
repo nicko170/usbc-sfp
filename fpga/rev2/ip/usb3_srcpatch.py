@@ -213,12 +213,26 @@ PATCHES = {
         # U0/tx_ready/link reset paths). LTSSM_STATE_DECODES: the states in which each output is
         # asserted, unconditionally, and nowhere else (checked against the LTSSM FSM actions by
         # test_usb3_srcpatch).
+        # Same for the Training Sequences requests to the PIPE (single lane, no pipe_cd/Gen 2):
+        # their state decode was the head of the LTSSM next-state path (requests -> TS generator
+        # selection -> SerDes ready -> TS burst done -> next state).
+        ("""            else:
+                self.comb += connect_ltssm_pipe(ltssm, pipe)""",
+         """            else:
+                self.comb += [connect_ltssm_pipe_signal(ltssm, pipe, name, direction)
+                    for name, width, direction in LTSSM_PIPE_INTERFACE
+                    if name not in LTSSM_PIPE_STATE_DECODES] # OpenSFP: registered below.
+                self._opensfp_pipe = pipe"""),
         ("""        for name in USB3PHY_STATUS:
             setattr(self, name, Signal(name=name))
             if pipe_cd is None:
                 self.comb += getattr(self, name).eq(getattr(ltssm, name))""",
          """        if pipe_cd is None: # OpenSFP: FSM elaborated here (next_state/encoding).
             ltssm.finalize()
+        if hasattr(self, "_opensfp_pipe"):
+            for name, states in LTSSM_PIPE_STATE_DECODES.items():
+                self.sync += getattr(self._opensfp_pipe, name).eq(Reduce("OR", [
+                    ltssm.fsm.next_state == ltssm.fsm.encoding[state] for state in states]))
         for name in USB3PHY_STATUS:
             setattr(self, name, Signal(name=name))
             if pipe_cd is None and name in LTSSM_STATE_DECODES:
@@ -292,6 +306,20 @@ PATCHES = {
             change1.eq(change),
             changed.eq(change | change1),
         ]"""),
+        # Bulk IN DPP jobs FIFO room registered, exactly (next level; reset with the FIFO).
+        # Timings: jobs level -> send -> pointers/flow control state (1G image worst path).
+        ("""            ).Elif(cand_ok & ~changed & jobs.sink.ready,""",
+         """            ).Elif(cand_ok & ~changed & jobs_room,"""),
+        ("""        nrdy_pending = Signal()
+        erdy_pending = Signal()
+""",
+         """        nrdy_pending = Signal()
+        erdy_pending = Signal()
+        jobs_room    = Signal(reset=1) # OpenSFP: = jobs.sink.ready, registered.
+        self.sync += jobs_room.eq(self.link_reset | ((jobs.level +
+            (jobs.sink.valid & jobs.sink.ready) - (jobs.source.valid & jobs.source.ready))
+            != 2*n))
+"""),
         # Bulk OUT reader: words/tail bytes of the slot read registered when the read starts (the
         # slot's length does not change while it is read). Timings: lengths[rd_slot] -> word count
         # compare -> rd_ptr/rd_active.
@@ -432,6 +460,15 @@ LTSSM_STATE_DECODES = {
     "hot_reset"   : ["HotReset.Active", "HotReset.Exit"],
 }
 
+# LTSSM Training Sequences requests to the PIPE that are pure state decodes.
+LTSSM_PIPE_STATE_DECODES = {
+    "ts_tx_enable": ["Polling.RxEQ", "Polling.Active", "Polling.Configuration",
+                     "HotReset.Active", "Recovery.Active", "Recovery.Configuration"],
+    "ts_tx_tseq"  : ["Polling.RxEQ"],
+    "ts_tx_ts1"   : ["Polling.Active", "Recovery.Active"],
+    "ts_tx_ts2"   : ["Polling.Configuration", "HotReset.Active", "Recovery.Configuration"],
+}
+
 def TXDPPCRC32():
     """CRC-32 of DPP words (link_words=1) as they enter a pipe (ce: word accepted, bytes 0-4,
     data[0:8] first, last: last word of its DPP; the other words are full: the Link Layer sends
@@ -517,6 +554,7 @@ def install():
         mod.__dict__["rx_crc_residues"] = rx_crc_residues
         mod.__dict__["TXDPPCRC32"] = TXDPPCRC32
         mod.__dict__["LTSSM_STATE_DECODES"] = LTSSM_STATE_DECODES
+        mod.__dict__["LTSSM_PIPE_STATE_DECODES"] = LTSSM_PIPE_STATE_DECODES
         exec(compile(src, mod.__file__, "exec"), mod.__dict__)
         mod._opensfp_srcpatch = True
         for k, old in before.items():
