@@ -208,9 +208,16 @@ class NTBTXFramer(LiteXModule):
         )
         # NDP: check the NDP16 index (registered first), read its header (two words when at
         # byte 4 of a word).
-        ndp_bad = Signal()
+        ndp_bad  = Signal()
+        ndp_bada = Signal()
+        ndp16    = Signal(17)
         fsm.act("NDP",
-            NextValue(ndp_bad, (ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > blen) | (ndp_cnt == 7)),
+            NextValue(ndp_bada, (ndp[0:2] != 0) | (ndp < 12) | (ndp_cnt == 7)),
+            NextValue(ndp16, ndp + 16),
+            NextState("NDPB")
+        )
+        fsm.act("NDPB",
+            NextValue(ndp_bad, ndp_bada | (ndp16 > blen)),
             NextState("NDPC")
         )
         fsm.act("NDPC",
@@ -254,15 +261,19 @@ class NTBTXFramer(LiteXModule):
             If(ndp_end > blen, NextState("BAD")).Else(NextState("ENT"))
         )
         # ENT: read the entry at ent (end of the NDP16 without terminator: end).
+        ent4 = Signal(17)
         fsm.act("ENT",
             NextValue(radr, ent[3:]),
-            If((ent + 4) > ndp_end,
+            NextValue(ent4, ent + 4),
+            NextState("ENTB")
+        )
+        fsm.act("ENTB",
+            If(ent4 > ndp_end,
                 NextState("NDP-END")
             ).Else(
-                NextState("ENT0")
+                NextState("ENT1")
             )
         )
-        fsm.act("ENT0", NextState("ENT1"))
         fsm.act("ENT1", NextState("ENT2"))
         fsm.act("ENT2", # w: entry word.
             NextValue(idx,  Mux(ent[2], w[32:48], w[0:16])),

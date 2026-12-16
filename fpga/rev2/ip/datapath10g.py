@@ -179,7 +179,7 @@ class NCM10GDatapath(LiteXModule):
             "error": rxf.ev_error,
             "drop" : rxf.ev_drop,
         })
-        self.ev = {
+        ev = {
             "eth_tx_frames"  : self.ev_tx.out["frame"],
             "ncm_bad_ntb"    : self.ev_tx.out["bad_ntb"],
             "ncm_bad_dg"     : self.ev_tx.out["bad_dg"],
@@ -192,3 +192,9 @@ class NCM10GDatapath(LiteXModule):
             "usb_tx_ntbs"    : inb.ev_ntb,
             "usb_tx_frames"  : inb.ev_frame,
         }
+        # Registered (timings: the counters' carry chains behind the endpoint ready paths).
+        self.ev = {}
+        for k, sig in ev.items():
+            r = Signal(name=f"ev_{k}")
+            self.sync += r.eq(sig)
+            self.ev[k] = r
