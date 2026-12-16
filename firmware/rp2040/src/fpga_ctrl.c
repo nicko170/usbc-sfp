@@ -125,6 +125,7 @@ void fpga_ctrl_poll(fpga_ctrl_t *f, uint32_t now) {
             }
         } else if (due(now, f->t_mark + f->rail_settle_ms[f->n_rails ? f->n_rails - 1 : 0])) {
             if (pg && pg_stable) {
+                if (f->ops.pre_release) f->ops.pre_release(f->ops.ctx);
                 f->ops.reconfig_n_low(f->ops.ctx, false);   /* release: FPGA starts MSPI config */
                 enter(f, FPGA_ST_CONFIGURING);
             } else if (due(now, f->t_mark + f->rail_settle_ms[f->n_rails ? f->n_rails - 1 : 0] +

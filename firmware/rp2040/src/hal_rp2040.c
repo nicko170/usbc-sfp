@@ -84,12 +84,20 @@ void hal_init(void) {
 
     out_init(PIN_LED_STATUS, false);
     out_init(PIN_LED_LINK, false);
+    out_init(PIN_USB_LANE_SEL, false);
 
     adc_init();
     adc_gpio_init(PIN_USB_CC1_SENSE);
     adc_gpio_init(PIN_USB_CC2_SENSE);
     if (PIN_VBUS_SENSE >= 26) adc_gpio_init(PIN_VBUS_SENSE);
 }
+
+static bool lane_sel_level;
+void hal_set_lane_sel(bool lane1) {
+    lane_sel_level = lane1;
+    if (PIN_USB_LANE_SEL >= 0) gpio_put((uint)PIN_USB_LANE_SEL, lane1);
+}
+static void fpga_pre_release(void *ctx) { (void)ctx; hal_set_lane_sel(lane_sel_level); }   /* re-assert */
 
 uint32_t hal_vbus_mv(void) {
     if (PIN_VBUS_SENSE < 26) return 0;
@@ -188,7 +196,7 @@ const uint16_t hal_fpga_rail_settle_ms[HAL_FPGA_RAILS] = { 5, 5 };
 const fpga_ctrl_ops_t hal_fpga_ops = {
     .ctx = NULL, .set_rail = fpga_rail, .power_good = (PIN_PWR_PG >= 0) ? hal_power_good : NULL,
     .reconfig_n_low = fpga_reconfig_low, .ready_low = fpga_ready_low, .done = hal_fpga_done,
-    .ready = hal_fpga_ready, .flash_bus = fpga_flash_bus,
+    .ready = hal_fpga_ready, .flash_bus = fpga_flash_bus, .pre_release = fpga_pre_release,
 };
 
 /* ---- config flash SPI ---- */

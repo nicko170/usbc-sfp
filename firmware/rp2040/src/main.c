@@ -46,6 +46,7 @@ static struct {
     mgmt_if_t      mgmt;
     usbc_power_t   power;
     uint32_t       power_next;
+    bool           lane_sel;
     sfp_deny_t     last_deny;
     console_t      con;
     fpga_heartbeat_t hb;
@@ -117,6 +118,12 @@ static void service_power(uint32_t now) {
     if ((int32_t)(now - g.power_next) < 0) return;
     g.power_next = now + POWER_POLL_MS;
     usbc_power_sample(&g.power, hal_cc_mV(PIN_USB_CC1_SENSE), hal_cc_mV(PIN_USB_CC2_SENSE));
+    bool lane = usbc_lane_sel(&g.power, g.lane_sel);
+    if (lane != g.lane_sel) {                        /* re-attach in the other orientation */
+        g.lane_sel = lane;
+        hal_set_lane_sel(lane);
+        LOGI("usb-c: orientation %s, USB_LANE_SEL=%d", lane ? "CC2" : "CC1", lane);
+    }
     sfp_mgmt_set_host_budget(&g.sfp, usbc_power_sfp_budget_mw(&g.power));
     sfp_mgmt_set_rails_good(&g.sfp, sfp_power_allowed(fpga_ctrl_rails_good(&g.fpga), &g.sfp));
 }
@@ -387,6 +394,13 @@ int main(void) {
 
     LOGI("OpenSFP-USB rev2 mgmt %d.%d (%s), VBUS %lu mV", MGMT_FW_VERSION_MAJOR, MGMT_FW_VERSION_MINOR,
          MGMT_BUILD_ID, (unsigned long)hal_vbus_mv());
+    /* Orientation must be known before RECONFIG_N is released (C1/C3): sample CC now. */
+    for (unsigned i = 0; i < USBC_STABLE_SAMPLES; i++) {
+        usbc_power_sample(&g.power, hal_cc_mV(PIN_USB_CC1_SENSE), hal_cc_mV(PIN_USB_CC2_SENSE));
+        sleep_ms(1);
+    }
+    g.lane_sel = usbc_lane_sel(&g.power, false);
+    hal_set_lane_sel(g.lane_sel);
     fpga_ctrl_power(&g.fpga, true);
 
     for (;;) service();

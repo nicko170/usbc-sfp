@@ -237,7 +237,7 @@ def cmd_flash_write(d, a):
 def cmd_power(d, a):
     cc1, cc2, adv, ori, deny, _, host, sfp, mod, _ = POWER_STATUS_FMT.unpack(d.call("POWER_STATUS"))
     print("usb-c: CC1 %d mV, CC2 %d mV, advert %s, orientation %s" % (
-        cc1, cc2, ADVERT[adv], ["unknown", "CC1", "CC2"][ori]))
+        cc1, cc2, ADVERT[adv], ["unknown", "CC1", "CC2", "debug-accessory"][ori]))
     print("budget: host %d mW, sfp %d mW, module declares %d mW; sfp deny: %s" % (
         host, sfp, mod, DENY[deny] if deny < len(DENY) else deny))
 

@@ -346,6 +346,21 @@ static struct { uint32_t t; unsigned rail; bool on; } rl[8];
 static unsigned rln;
 static void rl_rail(void *c, unsigned r, bool on) { (void)c; B.rail[r] = on; if (rln < 8) { rl[rln].t = T; rl[rln].rail = r; rl[rln].on = on; rln++; } }
 
+static void b_prerelease(void *c) { (void)c; ev("LS "); }
+static void test_lane_sel_before_reconfig_release(void) {
+    static const fpga_ctrl_ops_t ops = {
+        .ctx = NULL, .set_rail = b_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
+        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus,
+        .pre_release = b_prerelease };
+    memset(&B, 0, sizeof B); B.pg_ok = true; T = 0;
+    static const uint16_t settle[2] = { 5, 7 };
+    fpga_ctrl_init(&F, &ops, 2, settle, T);
+    B.log[0] = 0;
+    fpga_ctrl_power(&F, true);
+    run_fpga(40);
+    CHECK(strcmp(B.log, "RN- R0+ R1+ LS RN+ ") == 0);      /* USB_LANE_SEL driven, THEN RECONFIG_N released */
+}
+
 static void test_rail_order_and_settle(void) {
     static const fpga_ctrl_ops_t ops = {
         .ctx = NULL, .set_rail = rl_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
@@ -559,6 +574,7 @@ int main(void) {
     RUN(test_fpga_reconfig_pulse);
     RUN(test_fpga_flash_hold_order);
     RUN(test_reconfig_held_low_until_pg);
+    RUN(test_lane_sel_before_reconfig_release);
     RUN(test_rail_order_and_settle);
     RUN(test_pg_glitch_debounced);
     RUN(test_rails_good_gate);

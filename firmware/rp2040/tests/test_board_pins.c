@@ -94,6 +94,9 @@
 #ifndef PIN_LED_STATUS
 #error "PIN_LED_STATUS undefined"
 #endif
+#ifndef PIN_USB_LANE_SEL
+#error "PIN_USB_LANE_SEL undefined"
+#endif
 #ifndef PIN_LED_LINK
 #error "PIN_LED_LINK undefined"
 #endif
@@ -109,7 +112,7 @@ static const struct { const char *name; int gpio; } pins[] = {
     P(PIN_SFP_SDA), P(PIN_SFP_SCL), P(PIN_SFP_MOD_ABS), P(PIN_SFP_TX_FAULT), P(PIN_SFP_RX_LOS),
     P(PIN_SFP_TX_DISABLE), P(PIN_SFP_RS0), P(PIN_SFP_RS1), P(PIN_USB_CC1_SENSE),
     P(PIN_USB_CC2_SENSE), P(PIN_PWR_EN_AUX), P(PIN_PWR_EN_CORE), P(PIN_PWR_EN_SFP), P(PIN_PWR_PG),
-    P(PIN_LED_STATUS), P(PIN_LED_LINK),
+    P(PIN_LED_STATUS), P(PIN_LED_LINK), P(PIN_USB_LANE_SEL),
 #ifdef PIN_VBUS_SENSE
     P(PIN_VBUS_SENSE),
 #endif
@@ -167,7 +170,8 @@ static void test_plan02_reconciliation(void) {
 #else
     CHECK_EQ(PIN_USB_CC1_SENSE, 26);
     CHECK_EQ(PIN_USB_CC2_SENSE, 27);
-    CHECK_EQ(PIN_VBUS_SENSE, 28);
+    CHECK_EQ(PIN_VBUS_SENSE, BOARD_PIN_NONE);   /* GPIO28 given to USB_LANE_SEL: all 30 GPIOs were taken */
+    CHECK_EQ(PIN_USB_LANE_SEL, 28);
     CHECK_EQ(PIN_PWR_PG, 29);
     CHECK_EQ(PIN_LED_LINK, BOARD_PIN_NONE);
 #endif

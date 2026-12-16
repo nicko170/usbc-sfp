@@ -77,7 +77,15 @@
  *      with Rd = 5.1k so no divider; VBUS through 100k/47k (droop / brown-out detection).    */
 #define PIN_USB_CC1_SENSE           26  /* ADC0: CC1 (Type-C Rp advert + orientation)            */
 #define PIN_USB_CC2_SENSE           27  /* ADC1: CC2                                             */
-#define PIN_VBUS_SENSE              28  /* ADC2: VBUS via 100k/47k divider                       */
+#define PIN_VBUS_SENSE              BOARD_PIN_NONE  /* optional ADC2 VBUS divider: GPIO28 was needed for
+                                         *    USB_LANE_SEL (all 30 GPIOs taken); move it to any ADC
+                                         *    pin if the schematic finds one                      */
+
+/* ---- USB lane select (C1, added 2026-12-16): RP2040 -> FPGA. 0 = SuperSpeed lane0 (CC1
+ *      orientation), 1 = lane1 (CC2). Driven from the CC1/CC2 ADC readings before RECONFIG_N is
+ *      released and updated on a re-attach with a different orientation (the FPGA resets its PHY).
+ *      Placeholder GPIO: every GPIO was already allocated, so the optional VBUS sense gave it up. */
+#define PIN_USB_LANE_SEL            28
 
 /* ---- Status LEDs (active-high, 1k to GND) -------------------------------------------------- */
 #define PIN_LED_STATUS              25

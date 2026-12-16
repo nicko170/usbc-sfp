@@ -28,7 +28,9 @@ static void test_cc_thresholds(void) {
         { 1230, 0, USBC_ADV_3A0, USBC_ORIENT_CC1 },
         { 2039, 0, USBC_ADV_3A0, USBC_ORIENT_CC1 },
         { 2100, 0, USBC_ADV_NONE, USBC_ORIENT_UNKNOWN },     /* out of range: vRa/fault */
-        { 300, 800, USBC_ADV_1A5, USBC_ORIENT_CC2 },         /* higher CC is the active one */
+        { 300, 800, USBC_ADV_NONE, USBC_ORIENT_ACCESSORY },  /* Rp on both CC: debug accessory */
+        { 1600, 250, USBC_ADV_NONE, USBC_ORIENT_ACCESSORY },
+        { 150, 800, USBC_ADV_1A5, USBC_ORIENT_CC2 },         /* other CC below 200 mV = Ra/open */
     };
     for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
         usbc_power_t p;
@@ -40,6 +42,43 @@ static void test_cc_thresholds(void) {
         CHECK_EQ(p.cc1_mV, t[i].c1);
         CHECK_EQ(p.cc2_mV, t[i].c2);
     }
+}
+
+static void test_lane_sel_mapping(void) {
+    usbc_power_t p;
+    /* CC1 orientation -> lane 0 ; CC2 orientation -> lane 1 */
+    usbc_power_init(&p);
+    feed3(&p, 900, 0);
+    CHECK_EQ(usbc_lane_sel(&p, 1), 0);
+    usbc_power_init(&p);
+    feed3(&p, 0, 900);
+    CHECK_EQ(usbc_lane_sel(&p, 0), 1);
+    /* no attach (no Rp on either pin): hold the previous selection, default lane 0 */
+    usbc_power_init(&p);
+    feed3(&p, 0, 0);
+    CHECK_EQ(usbc_lane_sel(&p, 0), 0);
+    CHECK_EQ(usbc_lane_sel(&p, 1), 1);
+    /* both CC pins carry Rp (debug accessory): orientation undefined, hold */
+    usbc_power_init(&p);
+    feed3(&p, 400, 700);
+    CHECK_EQ(p.orient, USBC_ORIENT_ACCESSORY);
+    CHECK_EQ(usbc_lane_sel(&p, 0), 0);
+    CHECK_EQ(usbc_lane_sel(&p, 1), 1);
+    CHECK_EQ(usbc_power_sfp_budget_mw(&p), 1500);          /* still a default-power budget */
+    /* detach then reattach flipped: follows the new orientation (after hysteresis) */
+    usbc_power_init(&p);
+    feed3(&p, 900, 0);
+    bool lane = usbc_lane_sel(&p, 0);
+    CHECK_EQ(lane, 0);
+    feed3(&p, 0, 0);
+    lane = usbc_lane_sel(&p, lane);
+    CHECK_EQ(lane, 0);                                     /* detached: held */
+    usbc_power_sample(&p, 0, 900);
+    CHECK_EQ(usbc_lane_sel(&p, lane), 0);                  /* one sample: not yet */
+    usbc_power_sample(&p, 0, 900);
+    usbc_power_sample(&p, 0, 900);
+    lane = usbc_lane_sel(&p, lane);
+    CHECK_EQ(lane, 1);
 }
 
 static void test_budget_math(void) {
@@ -202,7 +241,7 @@ static void test_power_status_layout(void) {
     usbc_power_t p;
     usbc_power_init(&p);
     feed3(&p, 0x0101, 0);                                  /* 257 mV -> default */
-    feed3(&p, 900, 0x0203);                                /* ... then 900 / 515 mV -> 1.5 A on CC1 */
+    feed3(&p, 900, 0x0063);                                /* ... then 900 / 99 mV -> 1.5 A on CC1 */
     mgmt_if_t m;
     mgmt_if_init(&m);
     m.out = grab;
@@ -215,7 +254,7 @@ static void test_power_status_layout(void) {
     CHECK_EQ(last_n, FRAME_HDR_LEN + 16 + FRAME_CRC_LEN);
     const uint8_t *r = last + FRAME_HDR_LEN;
     CHECK_EQ(rd_le16(r + 0), 900);
-    CHECK_EQ(rd_le16(r + 2), 0x0203);
+    CHECK_EQ(rd_le16(r + 2), 0x0063);
     CHECK_EQ(r[4], USBC_ADV_1A5);
     CHECK_EQ(r[5], USBC_ORIENT_CC1);
     CHECK_EQ(r[6], SFP_DENY_MODULE_POWER);
@@ -235,6 +274,7 @@ int main(void) {
     UNIT_END("test_power_policy_base4000");
 #else
     RUN(test_cc_thresholds);
+    RUN(test_lane_sel_mapping);
     RUN(test_budget_math);
     RUN(test_cc_no_rp_is_default);
     RUN(test_hysteresis);

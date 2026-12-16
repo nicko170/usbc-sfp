@@ -47,6 +47,12 @@ void usbc_power_sample(usbc_power_t *p, uint16_t cc1_mV, uint16_t cc2_mV) {
     usbc_advert_t a = classify_mv(active);
     usbc_orient_t o = a == USBC_ADV_NONE ? USBC_ORIENT_UNKNOWN
                                          : (cc1_mV >= cc2_mV ? USBC_ORIENT_CC1 : USBC_ORIENT_CC2);
+    /* Rp on BOTH pins (each in the valid Rp window): debug accessory, not a normal cable */
+    if (cc1_mV >= USBC_RP_NONE_MAX_MV && cc1_mV < USBC_RP_3A0_MAX_MV &&
+        cc2_mV >= USBC_RP_NONE_MAX_MV && cc2_mV < USBC_RP_3A0_MAX_MV) {
+        a = USBC_ADV_NONE;
+        o = USBC_ORIENT_ACCESSORY;
+    }
     if (a == p->advert && o == p->orient) {
         p->stable_count = 0;                      /* back in agreement: outlier forgotten */
         return;
@@ -59,4 +65,10 @@ void usbc_power_sample(usbc_power_t *p, uint16_t cc1_mV, uint16_t cc2_mV) {
         p->stable_count = 1;
     }
     if (p->stable_count >= USBC_STABLE_SAMPLES) commit(p, a, o);
+}
+
+bool usbc_lane_sel(const usbc_power_t *p, bool prev) {
+    if (p->orient == USBC_ORIENT_CC1) return false;
+    if (p->orient == USBC_ORIENT_CC2) return true;
+    return prev;
 }

@@ -40,6 +40,8 @@ typedef struct {
     void (*ready_low)(void *ctx, bool low);
     bool (*done)(void *ctx);
     bool (*ready)(void *ctx);
+    void (*pre_release)(void *ctx);   /* optional: runs right before RECONFIG_N is released after
+                                       * power-up (drives USB_LANE_SEL, C1) */
     void (*flash_bus)(void *ctx, bool rp2040_owns);  /* enable RP2040 SPI pins / bus switch */
 } fpga_ctrl_ops_t;
 

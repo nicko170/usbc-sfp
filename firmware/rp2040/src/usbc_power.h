@@ -9,10 +9,12 @@
 #ifndef OPENSFP_USBC_POWER_H
 #define OPENSFP_USBC_POWER_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum { USBC_ADV_NONE = 0, USBC_ADV_DEFAULT, USBC_ADV_1A5, USBC_ADV_3A0 } usbc_advert_t;
-typedef enum { USBC_ORIENT_UNKNOWN = 0, USBC_ORIENT_CC1, USBC_ORIENT_CC2 } usbc_orient_t;
+typedef enum { USBC_ORIENT_UNKNOWN = 0, USBC_ORIENT_CC1, USBC_ORIENT_CC2,
+               USBC_ORIENT_ACCESSORY /* Rp on both CC pins: debug accessory, orientation undefined */ } usbc_orient_t;
 
 typedef struct {
     usbc_advert_t advert;
@@ -42,5 +44,9 @@ typedef struct {
 void     usbc_power_init(usbc_power_t *p);
 void     usbc_power_sample(usbc_power_t *p, uint16_t cc1_mV, uint16_t cc2_mV);
 uint16_t usbc_power_sfp_budget_mw(const usbc_power_t *p);
+/* USB_LANE_SEL (C1): 0 = SuperSpeed lane0 (CC1 orientation), 1 = lane1 (CC2). Without a defined
+ * orientation (no attach, debug accessory) the previous selection is kept so the FPGA PHY is not
+ * reset for nothing; `prev` should start at 0. */
+bool     usbc_lane_sel(const usbc_power_t *p, bool prev);
 
 #endif
