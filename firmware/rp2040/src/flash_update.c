@@ -20,13 +20,14 @@ static uint8_t map_nor(int rc) {
 }
 
 #if FLASH_MULTIBOOT
-const flash_layout_t FLASH_LAYOUT = { 0x000000u, 0x800000u, 0x7FF000u, 0xFFF000u, true };
+const flash_layout_t FLASH_LAYOUT = { 0x800000u, 0x000000u, 0x7FF000u, 0x800000u, 0xFFF000u, true };
 #else
-const flash_layout_t FLASH_LAYOUT = { 0x000000u, 0x000000u, 0xFFF000u, 0xFFF000u, true };
+const flash_layout_t FLASH_LAYOUT = { 0x000000u, 0x000000u, 0xFFF000u, 0xFFF000u, 0xFFF000u, true };
 #endif
 
-/* Single-image layout: the only image is the golden image, so it is protected too and a failed
- * update needs JTAG/BOOTSEL recovery (MGMT_PROTOCOL.md section 7). */
+/* Multiboot: updates only ever touch [0, 0x800000), so an interrupted update leaves the golden image at
+ * 0x800000 intact and the FPGA falls back to it. Single-image layout: the only image is the golden
+ * image, so it is protected too and a failed update needs JTAG/BOOTSEL recovery (MGMT_PROTOCOL.md 5). */
 static bool overlaps(uint32_t a, uint32_t alen, uint32_t b, uint32_t blen) {
     return (uint64_t)a < (uint64_t)b + blen && (uint64_t)b < (uint64_t)a + alen;
 }
@@ -38,18 +39,18 @@ static uint8_t check_access(const flash_update_t *fu, uint32_t addr, uint32_t le
     if (fu->nor.size && (addr > fu->nor.size || len > fu->nor.size - addr)) return MGMT_ST_OK;
     if (overlaps(addr, len, FLASH_LAYOUT.header_addr, NOR_SECTOR_SIZE)) return MGMT_ST_PROTECTED;
     if (FLASH_LAYOUT.protect_golden && !fu->golden_ok &&
-        overlaps(addr, len, FLASH_LAYOUT.golden_addr, FLASH_LAYOUT.slot_size))
+        overlaps(addr, len, FLASH_LAYOUT.golden_addr, FLASH_LAYOUT.golden_size))
         return MGMT_ST_PROTECTED;
     return MGMT_ST_OK;
 }
 
-/* First erase/write that touches an image slot: drop the header so an interrupted update (USB pull,
+/* First erase/write that touches the update image: drop the header so an interrupted update (USB pull,
  * host crash) cannot leave a valid header vouching for a half-written image. */
 static uint8_t invalidate_header(flash_update_t *fu, uint32_t addr, uint32_t len) {
     if (fu->header_dropped || len == 0) return MGMT_ST_OK;
-    bool slot = overlaps(addr, len, FLASH_LAYOUT.golden_addr, FLASH_LAYOUT.slot_size) ||
-                overlaps(addr, len, FLASH_LAYOUT.update_addr, FLASH_LAYOUT.slot_size);
-    if (!slot) return MGMT_ST_OK;
+    /* The header describes the update image (== the single image when golden and update coincide), so
+     * touching the golden slot of a multiboot layout does not invalidate it. */
+    if (!overlaps(addr, len, FLASH_LAYOUT.update_addr, FLASH_LAYOUT.update_size)) return MGMT_ST_OK;
     image_header_t h;
     int rc = spi_nor_read(&fu->nor, FLASH_LAYOUT.header_addr, (uint8_t *)&h, sizeof(h));
     if (rc == NOR_OK && image_header_valid(&h))
@@ -162,10 +163,12 @@ uint8_t flash_update_crc32(flash_update_t *fu, uint32_t addr, uint32_t len, uint
 
 uint8_t flash_update_commit(flash_update_t *fu, uint32_t addr, uint32_t len, uint32_t crc, uint32_t version) {
     if (!fu->acquired) return MGMT_ST_NOT_OWNER;
-    bool is_golden = addr == FLASH_LAYOUT.golden_addr;   /* also the single image (golden == update) */
-    bool is_update = addr == FLASH_LAYOUT.update_addr;
+    bool is_golden = addr == FLASH_LAYOUT.golden_addr;
+    bool is_update = addr == FLASH_LAYOUT.update_addr;   /* in the single-image layout both are true */
     if (!is_golden && !is_update) return MGMT_ST_BAD_ARG;
-    if (len == 0 || len > FLASH_LAYOUT.slot_size) return MGMT_ST_BAD_ARG;
+    bool single = FLASH_LAYOUT.golden_addr == FLASH_LAYOUT.update_addr;
+    uint32_t max = is_update ? FLASH_LAYOUT.update_size : FLASH_LAYOUT.golden_size;
+    if (len == 0 || len > max) return MGMT_ST_BAD_ARG;
     if (is_golden && FLASH_LAYOUT.protect_golden && !fu->golden_ok) return MGMT_ST_PROTECTED;
 
     uint32_t got = 0;
@@ -173,8 +176,12 @@ uint8_t flash_update_commit(flash_update_t *fu, uint32_t addr, uint32_t len, uin
     if (rc) return map_nor(rc);
     if (got != crc) return MGMT_ST_BAD_ARG;            /* header left untouched */
 
+    /* Multiboot: the header vouches for the update image only. A verified golden image needs no
+     * header and must not replace the update image's. */
+    if (is_golden && !single) return MGMT_ST_OK;
+
     image_header_t h;
-    image_header_build(&h, addr == FLASH_LAYOUT.golden_addr ? 0 : 1, addr, len, crc, version);
+    image_header_build(&h, is_update && !single ? 1 : 0, addr, len, crc, version);
     rc = spi_nor_erase(&fu->nor, FLASH_LAYOUT.header_addr, NOR_SECTOR_SIZE);
     if (rc) return map_nor(rc);
     rc = spi_nor_program(&fu->nor, FLASH_LAYOUT.header_addr, (const uint8_t *)&h, sizeof(h));

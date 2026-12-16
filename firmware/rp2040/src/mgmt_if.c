@@ -36,8 +36,8 @@ static uint8_t do_info(mgmt_if_t *m, uint16_t *len) {
     info.proto_version = MGMT_PROTO_VERSION;
     info.max_payload = FRAME_MAX_PAYLOAD;
     info.djtag_version = m->djtag_version;
-    /* reserved: bit 0 = safe mode (Task 8), bit 1 = multiboot layout (golden @0, update @0x800000) */
-    info.reserved = (uint8_t)((m->safe_mode ? 1u : 0u) | (FLASH_LAYOUT.update_addr != 0 ? 2u : 0u));
+    /* reserved: bit 0 = safe mode (Task 8), bit 1 = multiboot layout (update @0, golden @0x800000) */
+    info.reserved = (uint8_t)((m->safe_mode ? 1u : 0u) | (FLASH_MULTIBOOT ? 2u : 0u));
     copy_str(info.build, m->build_id, sizeof(info.build));
     memcpy(RESP(m), &info, sizeof(info));
     *len = sizeof(info);

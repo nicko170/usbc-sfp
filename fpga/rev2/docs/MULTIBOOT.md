@@ -14,7 +14,7 @@ Layout (W25Q128JV, 16 MB):
 |---|---|---|
 | 0x000000 | update (primary) bitstream, up to 8 MB | RP2040 updater |
 | 0x800000 | golden bitstream, up to 8 MB − 4 KB | `--golden` only |
-| 0xFFF000 | header sector: `"OSFP"`, u32 version, u32 length, u32 CRC32 (zlib) of the update image, LE | RP2040 updater, after the image |
+| 0xFFF000 | header sector: the firmware `image_header_t` (28 bytes, LE: `"OSFP"`, u16 hdr_version 1, u16 slot, u32 addr, u32 length, u32 CRC32 (zlib) of the update image, u32 version, u32 header CRC32), describing the update image | RP2040 updater, after the update image (never for the golden image) |
 
 CONTRACT-CHANGE C5: the golden image moves to 0x800000 and the update image to 0x000000 (the C5
 draft had them the other way round). With Gowin's order this is the only arrangement where a failed

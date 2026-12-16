@@ -3,6 +3,7 @@
  * MIT License
  */
 #include "crc32.h"
+#include "flash_layout.h"
 #include "flash_update.h"
 #include "fpga_ctrl.h"
 #include "image_header.h"
@@ -268,8 +269,15 @@ static void test_mgmt_flash_update_e2e(void) {
     uint16_t n = 0;
     CHECK_EQ(request(MGMT_CMD_FLASH_ACQUIRE, NULL, 0, out, &n), MGMT_ST_OK);
     CHECK_EQ(n, sizeof(mgmt_flash_info_t));
-    uint8_t er0[8] = { 0, 0, 0, 0, 0, 0x10, 0, 0 };       /* single layout: slot 0 is golden, flag required */
+    uint8_t er0[8] = { 0, 0, 0, 0, 0, 0x10, 0, 0 };       /* the golden image (0x800000 multiboot, 0 single): flag required */
+    le32(er0, FLASH_LAYOUT.golden_addr);
     CHECK_EQ(request(MGMT_CMD_FLASH_ERASE, er0, 8, NULL, NULL), MGMT_ST_PROTECTED);
+#if FLASH_MULTIBOOT
+    le32(er0, 0);                                         /* ...but the update slot at 0 is open without it */
+    CHECK_EQ(request(MGMT_CMD_FLASH_ERASE, er0, 8, NULL, NULL), MGMT_ST_OK);
+    CHECK_EQ(sim.sector_erases, 1);
+    sim.sector_erases = 0;
+#endif
     uint8_t gold = MGMT_FLASH_F_GOLDEN;
     CHECK_EQ(request(MGMT_CMD_FLASH_ACQUIRE, &gold, 1, out, &n), MGMT_ST_OK);
     mgmt_flash_info_t fi;

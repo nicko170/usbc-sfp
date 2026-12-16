@@ -26,14 +26,14 @@ FPGA 0.6 to 1.0 W, SFP+ SR 1.0 to 1.5 W, RP2040 and misc 0.2 W: about 2.5 to 3.5
 
 ## Management
 
-The RP2040 exposes a vendor bulk interface (VID/PID `1209:F1A5`, pid.codes request pending) with CRC-framed commands (`firmware/rp2040/src/frame.h`, `mgmt_proto.h`). FPGA registers are reached through UARTBone (3 Mbaud) behind `FPGA_REG_READ/WRITE`. Config flash layout (C5): golden image at 0x000000; update image at 0x800000 only if GW5A multiboot is confirmed (otherwise a single image at 0); image header sector at 0xFFF000 written last by the firmware. A failed or interrupted update leaves the golden image bootable.
+The RP2040 exposes a vendor bulk interface (VID/PID `1209:F1A5`, pid.codes request pending) with CRC-framed commands (`firmware/rp2040/src/frame.h`, `mgmt_proto.h`). FPGA registers are reached through UARTBone (3 Mbaud) behind `FPGA_REG_READ/WRITE`. Config flash layout (C5, W25Q128JV 16 MB): the GW5A loads the bitstream at 0x000000 and, if that load fails, falls back to the golden bitstream at the fixed address 0x800000 (Gowin UG720 6.1; `fpga/rev2/docs/MULTIBOOT.md`). So the **update image lives at 0x000000** and the **golden image at 0x800000** (written only with the `GOLDEN` flag / `--golden`); the image header sector at 0xFFF000 describes the update image and is written last by the firmware. An update only erases and writes [0, 0x800000) and drops the header first, so an interrupted update leaves the golden image intact and bootable and the FPGA falls back to it. Firmware `FLASH_MULTIBOOT` defaults to 1; `FLASH_MULTIBOOT=0` is a single image at 0x000000 (every write needs the golden flag) kept as the fallback if the hardware fallback check fails. Recovery stays available either way: the RP2040 can rewrite the flash while the FPGA is unconfigured, and the RP2040 JTAG path (`openFPGALoader -c dirtyJtag`) loads the FPGA without any flash content; BOOTSEL recovers the RP2040 itself (`firmware/rp2040/docs/MGMT_PROTOCOL.md` sections 5 and 7).
 
 ## Gate status
 
 | Gate | Status |
 |---|---|
 | 1 Quad config accepted by Gowin tools, P&R | passed in tools (2026-12-16); hardware lock pending boards |
-| 2 Resource fit (at most 13,500 LUT, 35 BSRAM, timing met) | in progress; pre-reduction Gen 1 datapath was 20,394 LUT / 46 BSRAM |
+| 2 Resource fit (at most 13,500 LUT, 35 BSRAM, timing met) | passed: 13,414 logic / 31 BSRAM, timing met (own NCM and 10GBASE-R frame engines); `fpga/rev2/docs/AREA.md` |
 | 3 USB Gen 2 | deferred to the scale-up board |
 | 4 Power at 900 mA | to be checked in bring-up (step 12 of `docs/BRINGUP.md`) |
 

@@ -14,16 +14,19 @@ pub const SECTOR: u32 = 4096;
 pub struct Layout {
     pub golden_addr: u32,
     pub update_addr: u32,
-    pub slot_size: u32,
+    pub golden_size: u32,
+    pub update_size: u32,
     pub header_addr: u32,
     pub protect_golden: bool,
 }
 impl Layout {
+    /// C5: update image @0x000000, golden @0x800000 (GW5A loads 0 first, falls back to 0x800000).
+    pub fn multiboot(&self) -> bool { self.golden_addr != self.update_addr }
     pub const MULTIBOOT: Layout =
-        Layout { golden_addr: 0, update_addr: 0x80_0000, slot_size: 0x7F_F000, header_addr: 0xFF_F000, protect_golden: true };
+        Layout { golden_addr: 0x80_0000, update_addr: 0, golden_size: 0x7F_F000, update_size: 0x80_0000, header_addr: 0xFF_F000, protect_golden: true };
     /// Single image: the only image is the golden image, so it is protected too (needs GOLDEN).
     pub const SINGLE: Layout =
-        Layout { golden_addr: 0, update_addr: 0, slot_size: 0xFF_F000, header_addr: 0xFF_F000, protect_golden: true };
+        Layout { golden_addr: 0, update_addr: 0, golden_size: 0xFF_F000, update_size: 0xFF_F000, header_addr: 0xFF_F000, protect_golden: true };
     /// Layout of a default-constructed *mock* (cargo feature `multiboot`). The CLI itself never uses
     /// this: it reads the layout from INFO.reserved bit 1.
     pub fn build_default() -> Layout {
@@ -121,16 +124,17 @@ impl MockMgmt {
     fn in_protected(&self, addr: u32, len: u32, golden: bool) -> bool {
         let l = &self.layout;
         let hdr = addr < l.header_addr + SECTOR && addr + len > l.header_addr;
-        let gold = l.protect_golden && !golden && addr < l.golden_addr + l.slot_size && addr + len > l.golden_addr;
+        let gold = l.protect_golden && !golden && addr < l.golden_addr + l.golden_size && addr + len > l.golden_addr;
         hdr || gold
     }
 
-    /// Firmware behaviour: the first erase/write touching an image slot erases a valid header sector, so an
-    /// interrupted update can never leave a header vouching for a half-written image.
+    /// Firmware behaviour: the first erase/write touching the update image erases a valid header sector, so an
+    /// interrupted update can never leave a header vouching for a half-written image. Golden writes of a
+    /// multiboot layout leave the update image's header alone.
     fn drop_header(&mut self, addr: u32, len: u32) {
         let l = self.layout;
-        let slot = |b: u32| addr < b + l.slot_size && addr + len > b;
-        if self.header_dropped || !(slot(l.golden_addr) || slot(l.update_addr)) {
+        let slot = addr < l.update_addr + l.update_size && addr + len > l.update_addr;
+        if self.header_dropped || !slot {
             return;
         }
         let ha = l.header_addr as usize;
@@ -167,7 +171,7 @@ impl MockMgmt {
             0x01 => ok(&MgmtInfo {
                 fw_version: 0x0200, proto_version: self.proto_version, max_payload: 1024,
                 djtag_version: 1,
-                reserved: if self.layout.update_addr != 0 { INFO_F_MULTIBOOT } else { 0 }, build: "mock".into(),
+                reserved: if self.layout.multiboot() { INFO_F_MULTIBOOT } else { 0 }, build: "mock".into(),
             }.encode()),
             0x02 => ok(&[]),
             0x10 => {
@@ -236,7 +240,12 @@ impl MockMgmt {
                 if a == self.layout.golden_addr && self.layout.protect_golden && !self.golden_flag {
                     return err(Status::Protected);
                 }
-                let slot: u16 = if a == self.layout.update_addr && self.layout.update_addr != 0 { 1 } else { 0 };
+                let multi = self.layout.multiboot();
+                let max = if a == self.layout.update_addr { self.layout.update_size } else { self.layout.golden_size };
+                if l == 0 || l > max { return err(Status::BadArg); }
+                // Multiboot: the header vouches for the update image only; a golden commit just verifies.
+                if multi && a == self.layout.golden_addr { return ok(&[]); }
+                let slot: u16 = if multi { 1 } else { 0 };
                 let mut h = Vec::new();
                 h.extend_from_slice(&IMAGE_MAGIC.to_le_bytes());
                 h.extend_from_slice(&1u16.to_le_bytes());

@@ -3,11 +3,13 @@
 //! RELEASE(reconfigure).
 //!
 //! An interrupted update never validates because the *firmware* erases the header sector on the first
-//! erase/write that touches an image slot, so no valid header vouches for a half-written image.
-//! That does not make an interrupted update harmless: with the single-image layout the image being
-//! overwritten is the only (golden) one, so a failure leaves the FPGA without a bitstream and needs
-//! JTAG/BOOTSEL recovery (MGMT_PROTOCOL.md section 7). The layout is read from INFO.reserved bit 1,
-//! never from a build-time setting.
+//! erase/write that touches the update image, so no valid header vouches for a half-written image.
+//! Layout (C5, GW5A multi boot): update image at 0x000000, golden at 0x800000. An update only touches
+//! [0, 0x800000) and never sends the GOLDEN flag, so an interrupted one leaves the golden image intact
+//! and the FPGA falls back to it. `--golden` targets 0x800000 with the flag. With the single-image layout
+//! the image being overwritten is the only (golden) one, so a failure leaves the FPGA without a
+//! bitstream and needs JTAG/BOOTSEL recovery (MGMT_PROTOCOL.md section 5/7). The layout is read from
+//! INFO.reserved bit 1, never from a build-time setting.
 
 use crate::client::{Client, CtlError};
 use crate::mock::{Layout, SECTOR};
@@ -64,10 +66,10 @@ pub fn update(
     }
     let mut c = Client::connect(link)?;
     let layout = layout_from_info(&c.info);
-    if image.len() as u64 > layout.slot_size as u64 {
-        return Err(UpdateError::TooLarge { len: image.len(), max: layout.slot_size });
+    let (base, max) = if golden { (layout.golden_addr, layout.golden_size) } else { (layout.update_addr, layout.update_size) };
+    if image.len() as u64 > max as u64 {
+        return Err(UpdateError::TooLarge { len: image.len(), max });
     }
-    let base = if golden { layout.golden_addr } else { layout.update_addr };
     // In the single-image layout the update slot IS the golden image: GOLDEN must be explicit.
     let single = layout.update_addr == layout.golden_addr;
     let send_golden = golden || (single && layout.protect_golden);

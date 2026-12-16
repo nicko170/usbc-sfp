@@ -80,7 +80,7 @@ Protocol version: `MGMT_PROTO_VERSION` = 2 (returned by `INFO`).
 
 `FPGA_RECONFIG` answers `MGMT_ST_BUSY` while the FPGA is off, powering up or in power fault (and while the flash is held).
 `FPGA_REG_*` go over the C2 side channel (LiteX UARTBone) and answer `MGMT_ST_BUSY` while the host has the
-FPGA UART bridge port open. `INFO.reserved` bit 0 = safe mode, bit 1 = multiboot flash layout (see 5).
+FPGA UART bridge port open. `INFO.reserved` bit 0 = safe mode, bit 1 = multiboot flash layout (update @0x000000, golden @0x800000; see 5).
 
 ### Status codes
 
@@ -272,21 +272,32 @@ JTAG TCK/TMS/TDI, `USB_LANE_SEL`, flash SCK/MOSI/CS) is high-Z, so nothing back-
 lines are driven only inside the AUX-on / CORE-off flash window.
 
 
-| region | `FLASH_MULTIBOOT=1` | `FLASH_MULTIBOOT=0` (default until Plan 01 confirms multiboot) |
+GW5A multi boot (Gowin UG720 6.1; `fpga/rev2/docs/MULTIBOOT.md`) loads the bitstream at 0x000000 and, if that
+load fails (CRC/ID error, blank or partial image), falls back to the golden bitstream at the fixed address
+0x800000. The layout follows that order (contract C5):
+
+| region | `FLASH_MULTIBOOT=1` (default) | `FLASH_MULTIBOOT=0` (single image) |
 |---|---|---|
-| golden | 0x000000, protected | (same image slot), also protected |
-| update image | 0x800000, slot 0x7FF000 bytes | 0x000000, slot 0xFFF000 bytes |
-| header sector | 0xFFF000 | 0xFFF000 |
+| update image | 0x000000, slot 0x800000 bytes; no flag needed | 0x000000, slot 0xFFF000 bytes (it is also the golden image) |
+| golden image | 0x800000, slot 0x7FF000 bytes; protected, needs `MGMT_FLASH_F_GOLDEN` | (same image), also protected |
+| header sector | 0xFFF000 (describes the update image) | 0xFFF000 |
+
+`FLASH_MULTIBOOT` defaults to 1: the gateware builds its bitstreams with `-multi_boot 1` and provides both
+images (`fpga/rev2/tools/mkimage.py`). The GW5A fallback itself is documented by Gowin but not yet proven on
+a board (rev A bring-up check, `docs/BRINGUP.md`); `FLASH_MULTIBOOT=0` is the build-time fallback if that
+check fails. Both layouts keep the RP2040/JTAG recovery path (below).
 
 Header (`image_header_t`, 28 bytes): `magic` 0x5046534F ("OSFP" little-endian), `hdr_version` 1, `slot`
-(0 golden, 1 update), `image_addr`, `image_len`, `image_crc32` (CRC-32/ISO-HDLC of the image),
+(0 golden / single image, 1 update image of a multiboot layout), `image_addr`, `image_len`, `image_crc32` (CRC-32/ISO-HDLC of the image),
 `image_version`, `hdr_crc32` (over the preceding 24 bytes). A blank or corrupt header sector means no
-valid header.
+valid header. The header always describes the image the FPGA loads first: the update image. In the multiboot
+layout `IMAGE_COMMIT` of the golden image only verifies its CRC and leaves the header sector untouched, and
+erasing or writing the golden slot does not drop the update image's header.
 
 Sequence (what `opensfp_mgmt.py flash-write` does):
 
-1. `INFO` (bit 1 of `reserved` selects the layout and so the update address), `FLASH_ACQUIRE [flags]`.
-2. `FLASH_ERASE` the image range, rounded up to 4 KiB. The first erase or write that touches an image slot
+1. `INFO` (bit 1 of `reserved` selects the layout: update @0x000000 and golden @0x800000, or the single image @0), `FLASH_ACQUIRE [flags]`.
+2. `FLASH_ERASE` the image range, rounded up to 4 KiB. The first erase or write that touches the update image
    also erases the header sector (if it holds a valid header), so an interrupted update never leaves a valid
    header pointing at a half-written image.
 3. `FLASH_WRITE` in chunks of at most 1020 data bytes. Every write is read back and compared;
@@ -297,18 +308,26 @@ Sequence (what `opensfp_mgmt.py flash-write` does):
    leaves the header untouched.
 6. `FLASH_RELEASE reconfigure=1`: the FPGA boots from the new image.
 
-`--golden` (host) = acquire with `MGMT_FLASH_F_GOLDEN`, target address 0x000000. In both layouts an erase,
-write or `IMAGE_COMMIT` overlapping the golden region without the flag returns `MGMT_ST_PROTECTED`: with
-multiboot on that is [0, 0x7FF000); in the single-image layout it is the whole image area [0, 0xFFF000), so
-every update of the single image must be acquired with `MGMT_FLASH_F_GOLDEN` (the CLI and host tool do this
-automatically and print a warning). The header sector 0xFFF000 is writable only through `IMAGE_COMMIT` in
-both layouts.
+`--golden` (host) = acquire with `MGMT_FLASH_F_GOLDEN`, target address 0x800000 (multiboot) or 0x000000 (single
+image). An erase, write or `IMAGE_COMMIT` overlapping the golden region without the flag returns
+`MGMT_ST_PROTECTED`: with multiboot that is [0x800000, 0xFFF000), so a normal update (which targets
+[0, 0x800000)) can never reach the golden image, even with a wild address; in the single-image layout it is the
+whole image area [0, 0xFFF000), so every update of the single image must be acquired with
+`MGMT_FLASH_F_GOLDEN` (the CLI and host tool do this automatically and print a warning). The header sector
+0xFFF000 is writable only through `IMAGE_COMMIT` in both layouts.
 
-Single-image layout risk: there is no second image, so a failed or interrupted update (USB pull, power loss)
-leaves the FPGA without a bitstream. Recovery is over the RP2040 JTAG path, which works with no bitstream:
+No-brick guarantee (multiboot): an update only erases and writes [0, 0x800000) and drops the header first. If
+it is interrupted (USB pull, power loss, host crash; the 30 s hold timeout releases the FPGA) the update slot
+is partial, the FPGA's load of 0x000000 fails its CRC and it loads the untouched golden image at 0x800000.
+The golden image is rewritten only by an explicit `--golden` update.
+
+Recovery if the fallback does not work (single-image layout risk, or an unproven/damaged golden image): there
+is no usable bitstream in flash. Recovery is over the RP2040 JTAG path, which works with no bitstream:
 `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5 design.fs` loads the FPGA SRAM (add `-f` to write
 the config flash through the SPI-over-JTAG bridge once the FPGA is running a bridge design), then repeat the
-update. If the RP2040 firmware itself is damaged, use BOOTSEL (section 7) and copy a UF2.
+update. The RP2040 can also rewrite the flash itself while the FPGA is unconfigured (the flash window runs with
+the FPGA core rails off, C3), so `flash write --golden` works on a board that does not boot. If the RP2040 firmware
+itself is damaged, use BOOTSEL (section 7) and copy a UF2.
 
 A flash command arriving after the RP2040 lost the bus (FPGA power off, `FPGA_RECONFIG`, a power fault, or
 the console `fpga power off|reconfig` commands) returns `MGMT_ST_NOT_OWNER`: ownership is dropped whenever the
@@ -317,7 +336,7 @@ bus is handed back.
 Hold idle timeout: `FLASH_HOLD_IDLE_TIMEOUT_MS` = 30000. If the host sends no management frame for 30 s
 while the flash is acquired (USB unplugged mid-update), the firmware releases the FPGA with reconfigure
 (no header is written, and the old header was already erased by the first erase/write, so `IMAGE_INFO`
-reports no valid header; with multiboot the golden image still boots).
+reports no valid header; with multiboot the FPGA falls back to the golden image).
 
 ## 6. Deny reasons and LED meaning
 

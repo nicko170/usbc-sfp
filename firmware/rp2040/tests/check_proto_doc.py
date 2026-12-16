@@ -131,14 +131,18 @@ if "OpenSFP-USB Mgmt" not in doc or "1209:f1a5" not in doc:
 if 'ATTRS{idVendor}=="1209", ATTRS{idProduct}=="f1a5"' not in doc:
     err("udev rule missing in doc")
 fu = rd("src/flash_update.c")
-m = re.search(r"#if FLASH_MULTIBOOT\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};\n#else\nconst flash_layout_t FLASH_LAYOUT = \{ (\w+), (\w+), (\w+), (\w+), true \};", fu)
+tok = r"(\w+), (\w+), (\w+), (\w+), (\w+)"
+m = re.search(r"#if FLASH_MULTIBOOT\nconst flash_layout_t FLASH_LAYOUT = \{ " + tok + r", true \};\n#else\nconst flash_layout_t FLASH_LAYOUT = \{ " + tok + r", true \};", fu)
 if not m:
     err("FLASH_LAYOUT initialisers not parseable")
 else:
-    for tok in m.groups():
-        v = int(tok.rstrip("u"), 0)
+    for t_ in m.groups():
+        v = int(t_.rstrip("u"), 0)
         if "0x%06x" % v not in doc.lower() and "0x%06X" % v not in doc:
-            err("layout constant %s missing in doc" % tok)
+            err("layout constant %s missing in doc" % t_)
+    fl = rd("src/flash_layout.h")
+    if not re.search(r"#define FLASH_MULTIBOOT 1\b", fl):
+        err("FLASH_MULTIBOOT default is not 1 (doc says multiboot is the default)")
 ih = rd("src/image_header.h")
 mm = re.search(r"#define IMAGE_MAGIC\s+(0x[0-9A-Fa-f]+)u", ih)
 if not (mm and mm.group(1).lower() in doc.lower()):

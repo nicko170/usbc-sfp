@@ -44,9 +44,9 @@ POWER_STATUS_FMT = struct.Struct("<HHBBBBHHHH")
 IMAGE_HDR_FMT = struct.Struct("<IHHIIIII")     # image_header_t, 28 bytes (hdr_crc32 last)
 FLASH_F_GOLDEN = 0x01
 INFO_F_SAFE_MODE = 0x01        # mgmt_info_t.reserved bit 0
-INFO_F_MULTIBOOT = 0x02        # mgmt_info_t.reserved bit 1: golden at 0, update slot at 0x800000
+INFO_F_MULTIBOOT = 0x02        # mgmt_info_t.reserved bit 1: update slot at 0, golden at 0x800000 (C5)
 HEADER_ADDR = 0xFFF000
-UPDATE_ADDR_MULTIBOOT = 0x800000
+GOLDEN_ADDR_MULTIBOOT = 0x800000
 ADVERT = ["none/default", "default", "1.5A", "3.0A"]
 DENY = ["none", "module-power", "host-power", "module-unreadable", "rails-down"]
 FPGA_STATUS_FMT = struct.Struct("<BBBBIIII")
@@ -194,13 +194,19 @@ def cmd_sfp(d, a):
 
 
 def flash_target(multiboot, golden, addr=None):
-    """(address, acquire flags) for a flash-write. Update slot by default; --golden -> 0x0."""
+    """(address, acquire flags) for a flash-write. Multiboot: update slot @0 by default, --golden -> 0x800000.
+    Single image: always 0, and the image IS the golden image."""
     if addr is None:
-        addr = 0 if (golden or not multiboot) else UPDATE_ADDR_MULTIBOOT
+        addr = GOLDEN_ADDR_MULTIBOOT if (golden and multiboot) else 0
     # Single-image layout: the one image IS the golden image, so GOLDEN is always required.
-    # Multiboot: GOLDEN only for writes that start inside the golden region [0, 0x7FF000).
-    needs_golden = golden or not multiboot or addr < UPDATE_ADDR_MULTIBOOT - 0x1000
+    # Multiboot: GOLDEN for anything that reaches the golden region [0x800000, 0xFFF000).
+    needs_golden = golden or not multiboot or addr >= GOLDEN_ADDR_MULTIBOOT
     return addr, (FLASH_F_GOLDEN if needs_golden else 0)
+
+
+def slot_limit(multiboot, addr):
+    """End (exclusive) of the slot an image written at addr must fit in."""
+    return GOLDEN_ADDR_MULTIBOOT if (multiboot and addr < GOLDEN_ADDR_MULTIBOOT) else HEADER_ADDR
 
 
 def cmd_flash_write(d, a):
@@ -217,7 +223,7 @@ def cmd_flash_write(d, a):
                                                           " (GOLDEN)" if flags else ""))
     reconfig = not a.no_reconfig
     try:
-        if addr % 4096 or addr + len(img) > HEADER_ADDR:
+        if addr % 4096 or addr + len(img) > slot_limit(multiboot, addr):
             raise MgmtError("bad address/size")
         elen = (len(img) + 4095) & ~4095
         t0 = time.monotonic()
@@ -235,7 +241,7 @@ def cmd_flash_write(d, a):
         d.call("IMAGE_COMMIT", struct.pack("<IIII", addr, len(img), want, a.version))
         print("\r  done in %.1f s, crc32 %08x verified, header committed" % (time.monotonic() - t0, crc))
     except BaseException:
-        reconfig = True        # never leave the FPGA held; the golden/previous image still boots
+        reconfig = True        # never leave the FPGA held; with multiboot it falls back to the golden image
         raise
     finally:
         d.call("FLASH_RELEASE", bytes([1 if reconfig else 0]))
@@ -305,9 +311,11 @@ def selftest():
     assert FPGA_STATUS_FMT.size == 20 and SFP_STATUS_FMT.size == 92 and INFO_FMT.size == 36
     assert POWER_STATUS_FMT.size == 16 and IMAGE_HDR_FMT.size == 28
     assert flash_target(False, False) == (0, FLASH_F_GOLDEN)
-    assert flash_target(True, False) == (0x800000, 0)
-    assert flash_target(True, True) == (0, FLASH_F_GOLDEN)
-    assert flash_target(True, False, 0x1000) == (0x1000, FLASH_F_GOLDEN)
+    assert flash_target(True, False) == (0, 0)
+    assert flash_target(True, True) == (0x800000, FLASH_F_GOLDEN)
+    assert flash_target(True, False, 0x1000) == (0x1000, 0)
+    assert flash_target(True, False, 0x900000) == (0x900000, FLASH_F_GOLDEN)
+    assert slot_limit(True, 0) == 0x800000 and slot_limit(True, 0x800000) == 0xFFF000 and slot_limit(False, 0) == 0xFFF000
     print("host tool selftest OK")
     return 0
 
@@ -325,7 +333,7 @@ def main(argv=None):
     s = sub.add_parser("sfp"); s.add_argument("action", nargs="?", default="status",
                                                choices=["status", "a0", "a2", "tx-on", "tx-off"]); s.set_defaults(fn=cmd_sfp)
     s = sub.add_parser("flash-write"); s.add_argument("file"); s.add_argument("--addr", type=lambda x: int(x, 0), default=None)
-    s.add_argument("--golden", action="store_true", help="write the golden image at 0x0 (protected otherwise)")
+    s.add_argument("--golden", action="store_true", help="write the golden image (0x800000 with multiboot, protected otherwise)")
     s.add_argument("--version", type=lambda x: int(x, 0), default=0)
     s.add_argument("--no-reconfig", action="store_true"); s.set_defaults(fn=cmd_flash_write)
     sub.add_parser("power").set_defaults(fn=cmd_power)
