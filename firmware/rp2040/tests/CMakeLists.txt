@@ -12,7 +12,8 @@ add_compile_options(-Wall -Wextra -Werror -Wno-unused-parameter -g -O1
                     -fsanitize=address,undefined -fno-sanitize-recover=all)
 add_link_options(-fsanitize=address,undefined)
 include_directories(${SRC} ${CMAKE_CURRENT_LIST_DIR}/../include ${CMAKE_CURRENT_LIST_DIR}
-                    ${CMAKE_CURRENT_LIST_DIR}/port)   # port/jtag_port.h -> TAP simulator
+                    ${CMAKE_CURRENT_LIST_DIR}/port
+                    ${CMAKE_CURRENT_LIST_DIR}/../../../fpga/rev2/generated)   # real C4 csr.h   # port/jtag_port.h -> TAP simulator
 
 add_executable(test_sfp_ddm test_sfp_ddm.c ${SRC}/sfp_ddm.c)
 target_link_libraries(test_sfp_ddm m)
@@ -52,16 +53,13 @@ target_compile_definitions(test_flash_layout_mb0 PRIVATE FLASH_MULTIBOOT=0)
 
 add_executable(test_heartbeat test_heartbeat.c uartbone_sim.c
                ${SRC}/fpga_heartbeat.c ${SRC}/fpga_link.c ${SRC}/log.c)
-target_include_directories(test_heartbeat PRIVATE ${CMAKE_CURRENT_LIST_DIR}/fixtures)
-add_executable(test_heartbeat_nocsr test_heartbeat_nocsr.c uartbone_sim.c
-               ${SRC}/fpga_heartbeat.c ${SRC}/fpga_link.c ${SRC}/log.c)
 
 add_executable(test_led_recovery test_led_recovery.c ${SRC}/led_policy.c ${SRC}/recovery.c
                ${SRC}/console.c ${SRC}/mgmt_if.c ${SRC}/sfp_mgmt.c ${SRC}/sfp_ddm.c ${SRC}/fpga_ctrl.c
                ${SRC}/fpga_link.c ${SRC}/log.c ${SRC}/frame.c ${SRC}/crc32.c ${SRC}/flash_update.c
                ${SRC}/image_header.c ${SRC}/spi_nor.c ${SRC}/jtag_core.c ${SRC}/djtag.c tap_sim.c)
 
-foreach(t test_led_recovery test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt test_hal_pins)
+foreach(t test_led_recovery test_heartbeat test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt test_hal_pins)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
