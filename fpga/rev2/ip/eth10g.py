@@ -117,6 +117,7 @@ class NTBTXFramer(LiteXModule):
 
         # Read pipeline: word index/mask/last/valid of the word issued (widx) follow it to w.
         widx  = Signal(9)
+        p1_last = Signal()       # Pass 1: widx == nwords (registered with widx; 0 at DG: nwords >= 7).
         iss   = Signal()         # Address issued this cycle (pass 1/2).
         wj1, wj = Signal(9), Signal(9)
         mask1, mask = Signal(8), Signal(8)
@@ -164,21 +165,18 @@ class NTBTXFramer(LiteXModule):
             kind  = Signal(3)
             x     = Signal(64)
             ttype = Signal(8)
-            self.comb += Case(Mux(kind == K_TA, (v + 4)[:3], (v - 4)[:3]),
-                {k: ttype.eq(BT_TERM[k]) for k in range(8)})
-            # Two stages (161 MHz: the kind decode of the FSM state fans out to 64 bits): operands
-            # and kind registered, then the block (one cycle of latency).
-            kind_r  = Signal(3)
-            wp_r    = Signal(64)
-            fw_r    = Signal(96)
-            ttype_r = Signal(8)
+            # Two stages (161 MHz: the kind decode of the FSM state fans out to 64 bits): kind and
+            # the data word registered, then the block (one cycle of latency). fwin and v are
+            # stable from the last word of a frame until the next frame's P2-START.
+            kind_r = Signal(3)
+            wp_r   = Signal(64)
             self.sync += [
                 kind_r.eq(kind),
                 wp_r.eq(wm | Mux((wj == 0) & s4, PRE4_WORD, 0)),
-                fw_r.eq(fwin),
-                ttype_r.eq(ttype),
             ]
-            self.comb += x.eq(wp_r | Mux(kind_r == K_LAST, fw_r[:64], 0))
+            self.comb += Case(Mux(kind_r == K_TA, (v + 4)[:3], (v - 4)[:3]),
+                {k: ttype.eq(BT_TERM[k]) for k in range(8)})
+            self.comb += x.eq(wp_r | Mux(kind_r == K_LAST, fwin[:64], 0))
             self.sync += [
                 Case(kind_r, {
                     K_IDLE  : [self.block_data.eq(IDLE_BLOCK), self.block_hdr.eq(SYNC_CTRL)],
@@ -186,9 +184,9 @@ class NTBTXFramer(LiteXModule):
                                self.block_hdr.eq(SYNC_CTRL)],
                     K_DATA  : [self.block_data.eq(x), self.block_hdr.eq(SYNC_DATA)],
                     K_LAST  : [self.block_data.eq(x), self.block_hdr.eq(SYNC_DATA)],
-                    K_TA    : [self.block_data.eq(Cat(ttype_r, (wp_r | fw_r[:64])[:56])),
+                    K_TA    : [self.block_data.eq(Cat(ttype, (wp_r | fwin[:64])[:56])),
                                self.block_hdr.eq(SYNC_CTRL)],
-                    K_TB    : [self.block_data.eq(Cat(ttype_r, fw_r[64:96], C(0, 24))),
+                    K_TB    : [self.block_data.eq(Cat(ttype, fwin[64:96], C(0, 24))),
                                self.block_hdr.eq(SYNC_CTRL)],
                 }),
             ]
@@ -344,6 +342,7 @@ class NTBTXFramer(LiteXModule):
             NextValue(radr, idx[3:]),
             NextValue(frame_base, idx[3:]),
             NextValue(widx, 0),
+            NextValue(p1_last, 0),
             If(~dg_ok,
                 self.ev_bad_dg.eq(1),
                 NextState("ENT")
@@ -364,7 +363,9 @@ class NTBTXFramer(LiteXModule):
                 iss.eq(1),
                 NextValue(radr, radr + 1),
                 NextValue(widx, widx + 1),
-                If(widx == nwords,
+                NextValue(p1_last, (widx + 1) == nwords),
+                If(p1_last,
+                    NextValue(p1_last, 0),
                     NextState("P1-WAIT")
                 )
             )
@@ -377,22 +378,26 @@ class NTBTXFramer(LiteXModule):
                 )
             )
             # P2: word 0 issued, Start block (word 1 issued), then the words as blocks, terminate.
+            fw_load = Signal() # In P2-START (registered from P2-PRE): FCS window load.
             fsm.act("P2-PRE",
                 iss.eq(1),
                 NextValue(radr, radr + 1),
                 NextValue(widx, 1),
+                NextValue(fw_load, 1),
                 NextState("P2-START")
             )
             fsm.act("P2-START",
                 kind.eq(K_START),
                 iss.eq(1),
-                NextValue(fwin, Cat(C(0, 8), crc.value, C(0, 56))),
-                NextValue(fshift, (v - 1)[:3]),
+                NextValue(fw_load, 0),
                 NextValue(radr, radr + 1),
                 NextValue(widx, widx + 1),
                 NextState("P2")
             )
-            self.sync += If(~fsm.ongoing("P2-START") & (fshift != 0),
+            self.sync += If(fw_load,
+                fwin.eq(Cat(C(0, 8), crc.value, C(0, 56))),
+                fshift.eq((v - 1)[:3]),
+            ).Elif(fshift != 0,
                 fwin.eq(Cat(C(0, 8), fwin[:88])),
                 fshift.eq(fshift - 1),
             )

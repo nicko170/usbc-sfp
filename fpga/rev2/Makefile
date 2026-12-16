@@ -104,13 +104,20 @@ bringup-%: | check-env
 	cp $(BUILD)/bringup/$*/gateware/impl/pnr/project.fs $(BUILD)/bringup/$*.fs
 	@echo "bring-up image: $(BUILD)/bringup/$*.fs (CSR map $(BUILD)/bringup/$*/csr.csv)"
 
-# make check: functional tests, cocotb sim top, upstream suites with our overlays, product build +
-# budget (Gowin steps skipped with a message when gw_sh is absent).
+# P&R sweep (docs/TIMING.md): the product netlist under several placer/router option sets (Gowin has
+# no seed), at most 3 concurrent gw_sh; fails if any run misses the budget or the robust margin.
+SWEEP_SETS ?= p3r2,p3r1,p3r0,p2r2,p4r2,p2r1
+sweep: | check-env
+	$(PY) ncm_bridge.py --output-dir $(BUILD)/sweep_src > $(BUILD)/sweep_src.log 2>&1 || { tail -30 $(BUILD)/sweep_src.log; exit 1; }
+	python3 tools/gowin_sweep.py $(BUILD)/sweep_src/gateware --sets $(SWEEP_SETS) --jobs 3
+
+# make check: functional tests, cocotb sim top, upstream suites with our overlays, product builds
+# (10G, 1G) + budgets, P&R sweep (Gowin steps skipped with a message when gw_sh is absent).
 check: | check-env
 	$(MAKE) sim
 	$(MAKE) -C sim test
 	$(MAKE) upstream
-	@if [ -x $(GOWIN_HOME)/IDE/bin/gw_sh ]; then $(MAKE) product; else echo "SKIP: Gowin EDA not found ($(GOWIN_HOME)): product build/budget skipped"; fi
+	@if [ -x $(GOWIN_HOME)/IDE/bin/gw_sh ]; then $(MAKE) product && $(MAKE) product-1g && $(MAKE) sweep; else echo "SKIP: Gowin EDA not found ($(GOWIN_HOME)): product builds, budgets and P&R sweep skipped"; fi
 
 clean:
 	rm -rf $(BUILD)

@@ -89,19 +89,14 @@ class NCM1GDatapath(LiteXModule):
             desc.we.eq(rxw.desc_valid), desc.din.eq(rxw.desc_data),
             rxw.desc_room.eq(desc.room2),
         ]
-        # IN builder -> Bulk IN through a skid buffer (timings: the endpoint FIFO level compare
-        # behind ready no longer reaches the builder's 64-bit word registers). Flushed on abort.
-        self.in_buf = in_buf = ResetInserter()(stream.Buffer(bulk_in.sink.description,
-            pipe_valid=True, pipe_ready=True))
-        self.comb += in_buf.source.connect(bulk_in.sink)
-        self.inb = inb = ResetInserter()(NCMInBuilder(desc, in_buf.sink, ring_words,
+        self.inb = inb = ResetInserter()(NCMInBuilder(desc, bulk_in.sink, ring_words,
             max_datagrams=max_datagrams, ntb_in_size=control.ntb_in_size))
         in_en_d = Signal()
         abort   = Signal()
         self.sync += in_en_d.eq(inb.enable)
         self.comb += [
             abort.eq(control.reset | (in_en_d & ~inb.enable)),
-            inb.reset.eq(abort), in_buf.reset.eq(abort), inb.reset_seq.eq(control.reset),
+            inb.reset.eq(abort), inb.reset_seq.eq(control.reset),
             rrp.adr.eq(inb.ring_adr), rrp.re.eq(inb.ring_re), inb.ring_dat.eq(rrp.dat_r),
             bulk_in.flush.eq(abort),
             inb.enable.eq(control.active & self.link_up),
