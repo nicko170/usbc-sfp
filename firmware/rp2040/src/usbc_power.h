@@ -24,6 +24,7 @@ typedef struct {
     uint8_t       stable_count;      /* consecutive samples disagreeing with the committed class */
     usbc_advert_t cand_advert;       /* candidate class being confirmed */
     usbc_orient_t cand_orient;
+    bool          link_u0;           /* FPGA reports a SuperSpeed U0 link (C4 usb_status.u0) */
 } usbc_power_t;
 
 #ifndef USBC_BOARD_BASE_MW
@@ -37,11 +38,17 @@ typedef struct {
 #define USBC_RP_1A5_MAX_MV       1230u
 #define USBC_RP_3A0_MAX_MV       2040u
 
-#define USBC_HOST_DEFAULT_MW     4500u    /* USB 3.x 900 mA x 5 V */
+/* Default / no-Rp adverts: the 900 mA SuperSpeed allowance (USB 3.x, 4500 mW) only exists once a
+ * SuperSpeed link is up. Until the FPGA reports U0 the host may only give 500 mA (USB 2.0): 2500 mW,
+ * which the board base load alone consumes, so the SFP budget is 0 and the SFP stays off. */
+#define USBC_HOST_DEFAULT_MW     4500u    /* USB 3.x 900 mA x 5 V, SuperSpeed U0 only */
+#define USBC_HOST_USB2_MW        2500u    /* USB 2.0 500 mA x 5 V: no SuperSpeed link yet */
 #define USBC_HOST_1A5_MW         7500u
 #define USBC_HOST_3A0_MW         15000u
 
 void     usbc_power_init(usbc_power_t *p);
+/* Tell the policy whether the SuperSpeed link is in U0; recomputes the budgets (link loss lowers them). */
+void     usbc_power_set_link_u0(usbc_power_t *p, bool u0);
 void     usbc_power_sample(usbc_power_t *p, uint16_t cc1_mV, uint16_t cc2_mV);
 uint16_t usbc_power_sfp_budget_mw(const usbc_power_t *p);
 /* USB_LANE_SEL (C1): 0 = SuperSpeed lane0 (CC1 orientation), 1 = lane1 (CC2). Without a defined

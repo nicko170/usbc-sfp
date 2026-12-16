@@ -114,7 +114,7 @@ typedef struct {
     uint8_t  advert;           /* usbc_advert_t: 0 none, 1 default, 2 1.5 A, 3 3.0 A */
     uint8_t  orient;           /* usbc_orient_t: 0 unknown, 1 CC1, 2 CC2, 3 debug accessory (Rp on both) */
     uint8_t  sfp_deny;         /* sfp_deny_t */
-    uint8_t  reserved;
+    uint8_t  usb_u0;           /* 1 = FPGA reports a SuperSpeed U0 link (raises the Default/no-Rp budget) */
     uint16_t host_budget_mw, sfp_budget_mw;
     uint16_t module_max_mw;    /* power the inserted module declares (0 = none/unknown) */
     uint16_t reserved2;

@@ -29,6 +29,20 @@
 #define FPGA_HB_CTRL_ID_ADDR   0x0u
 #endif
 
+/* C4 usb_status (fields u0, lane, gen): u0 = SuperSpeed link in U0. Without it in csr.h the link is
+ * never reported up, so a Default/no-Rp advert keeps the conservative 2500 mW budget. */
+#if defined(CSR_USB_STATUS_ADDR)
+#define FPGA_HB_HAVE_USB_STATUS 1
+#define FPGA_HB_USB_STATUS_ADDR ((uint32_t)CSR_USB_STATUS_ADDR)
+#ifdef CSR_USB_STATUS_U0_OFFSET
+#define FPGA_HB_USB_U0_MASK     (1u << CSR_USB_STATUS_U0_OFFSET)
+#else
+#define FPGA_HB_USB_U0_MASK     1u
+#endif
+#else
+#define FPGA_HB_HAVE_USB_STATUS 0
+#endif
+
 #define FPGA_CTRL_ID_EXPECTED 0x0F5F0002u
 #define HB_MISSES_DOWN        3u
 
@@ -40,6 +54,7 @@ typedef struct {
     bool       serial_sent;
     uint32_t   last_id;
     bool       warned_no_csr;
+    bool       usb_u0;         /* last usb_status.u0 (false whenever the FPGA is not known to be up) */
 } fpga_heartbeat_t;
 
 void fpga_heartbeat_init(fpga_heartbeat_t *h);

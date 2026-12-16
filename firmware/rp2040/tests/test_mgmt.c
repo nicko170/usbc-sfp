@@ -131,13 +131,18 @@ static void test_sfp_power_budget(void) {
     sfp_mgmt_init(&S, &cage_ops, T);
     cage.present = true;
     run_sfp(SFP_DEBOUNCE_MS + SFP_T_INIT_MS + 10);
-    CHECK_EQ(S.state, SFP_ST_READY);
+    CHECK_EQ(S.state, SFP_ST_DENIED);                   /* class read at level 1, then cut: never READY */
     CHECK(S.power_denied);
     CHECK(cage.tx_disable);
-    CHECK(!cage.rs0);                                   /* 1G module -> rate low */
+    CHECK(!cage.power);                                 /* load switch OFF while denied */
+    CHECK(S.have_info);                                 /* refusal stays visible */
     CHECK(!(cage.a2[118] & SFP_EXT_POWER_LEVEL_SELECT));
     sfp_mgmt_set_power_budget(&S, 2000);
+    run_sfp(SFP_T_INIT_MS + 20);
+    CHECK_EQ(S.state, SFP_ST_READY);
+    CHECK(cage.power);
     CHECK(!S.power_denied && !cage.tx_disable);
+    CHECK(!cage.rs0);                                   /* 1G module -> rate low */
     CHECK(cage.a2[118] & SFP_EXT_POWER_LEVEL_SELECT);
 }
 

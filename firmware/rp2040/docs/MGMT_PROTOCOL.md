@@ -131,7 +131,9 @@ FPGA UART bridge port open. `INFO.reserved` bit 0 = safe mode, bit 1 = multiboot
 | 7 | `FPGA_ST_FAULT` |
 
 `mgmt_sfp_status_t.state` (`sfp_state_t`): 0 `SFP_ST_ABSENT`, 1 `SFP_ST_DEBOUNCE`, 2 `SFP_ST_POWERING`,
-3 `SFP_ST_IDENTIFY`, 4 `SFP_ST_READY`, 5 `SFP_ST_ERROR`.
+3 `SFP_ST_IDENTIFY`, 4 `SFP_ST_READY`, 5 `SFP_ST_ERROR`, 6 `SFP_ST_DENIED` (load switch off: the module's power
+class, or an unread class with less than level 1 budget, does not fit; the module data stays visible in
+`SFP_STATUS` and `POWER_STATUS.sfp_deny` gives the reason).
 
 ## 4. Struct layouts
 
@@ -208,7 +210,7 @@ FPGA UART bridge port open. `INFO.reserved` bit 0 = safe mode, bit 1 = multiboot
 | 4 | 1 | `advert` |
 | 5 | 1 | `orient` |
 | 6 | 1 | `sfp_deny` |
-| 7 | 1 | `reserved` |
+| 7 | 1 | `usb_u0` |
 | 8 | 2 | `host_budget_mw` |
 | 10 | 2 | `sfp_budget_mw` |
 | 12 | 2 | `module_max_mw` |
@@ -309,7 +311,17 @@ reports no valid header; with multiboot the golden image still boots).
 | orient | 2 | `USBC_ORIENT_CC2` | active CC2 (lane 1) |
 | orient | 3 | `USBC_ORIENT_ACCESSORY` | Rp on both CC pins |
 
-Budgets: host default 4500 mW, 1.5 A 7500 mW, 3.0 A 15000 mW; SFP budget = min(1500, host - 2500).
+Budgets: host 1.5 A 7500 mW, 3.0 A 15000 mW; SFP budget = min(1500, host - 2500). A Default or no-Rp
+advert is 4500 mW only while the FPGA reports a SuperSpeed U0 link (C4 `usb_status.u0`, read by the heartbeat;
+`mgmt_power_status_t.usb_u0`), otherwise 2500 mW, which leaves an SFP budget of 0: the SFP stays off. Link
+loss lowers the budget again and re-evaluates the SFP. Without a `usb_status` CSR in the build's `csr.h` the
+link is never reported up.
+
+SFP power policy: the cage load switch is closed only for a module that fits the budget, or whose class is
+not yet known while the budget covers SFF-8431 level 1 (1000 mW, the inrush state). The class is read from A0h
+unpowered when the module allows it, else with the cage powered at level 1 for the read only; a module that
+does not fit is powered off again (state `SFP_ST_DENIED`). Any budget change re-evaluates: over budget
+powers the cage off, a denied module that fits again is powered and re-identified.
 `USB_LANE_SEL` (RP2040 to FPGA) = 0 for CC1 orientation, 1 for CC2.
 
 LEDs (square waves are on at the start of each period):

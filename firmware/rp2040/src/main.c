@@ -129,6 +129,8 @@ static void service_power(uint32_t now) {
         hal_set_lane_sel(lane);
         LOGI("usb-c: orientation %s, USB_LANE_SEL=%d", lane ? "CC2" : "CC1", lane);
     }
+    /* Default/no-Rp adverts only count as 900 mA once the FPGA reports SuperSpeed U0 (C4 usb_status) */
+    usbc_power_set_link_u0(&g.power, g.hb.state == HB_UP && g.hb.usb_u0);
     sfp_mgmt_set_host_budget(&g.sfp, usbc_power_sfp_budget_mw(&g.power));
     sfp_mgmt_set_rails_good(&g.sfp, sfp_power_allowed(fpga_ctrl_rails_good(&g.fpga), &g.sfp));
 }
