@@ -49,7 +49,7 @@ def classes():
     return out
 
 
-def stackup():
+def _unused_stackup():
     try:
         import impedance
         return impedance.KICAD_STACKUP
