@@ -113,9 +113,13 @@ class NCM10GDatapath(LiteXModule):
             pma.rx_slip.eq(pcs_rx.serdes_rx_bitslip & rx_ce),
         ]
         self.rxf = rxf = ClockDomainsRenamer("eth_rx")(RXFramer(ring_words))
+        # Registered copy of the gearbox enable (fanout): the PCS output holds between enables, the
+        # framer samples each block once one cycle later.
+        rx_ce_r = Signal()
+        self.sync.eth_rx += rx_ce_r.eq(rx_ce)
         self.desc = desc = AsyncDescFIFO(len(rxf.desc_data), 16, "eth_rx")
         self.comb += [
-            rxf.block_valid.eq(rx_ce),
+            rxf.block_valid.eq(rx_ce_r),
             rxf.block_data.eq(pcs_rx.encoded_rx_data),
             rxf.block_hdr.eq(pcs_rx.encoded_rx_hdr),
             rxf.block_lock.eq(pcs_rx.rx_block_lock),

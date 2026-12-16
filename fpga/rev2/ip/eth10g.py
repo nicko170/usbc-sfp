@@ -411,19 +411,41 @@ class RXFramer(LiteXModule):
 
         # # #
 
-        d, h = self.block_data, self.block_hdr
-        btype = d[0:8]
-        is_data = (h == SYNC_DATA)
-        is_ctrl = (h == SYNC_CTRL)
-        is_s0   = is_ctrl & (btype == BT_START_0)
-        is_s4   = is_ctrl & ((btype == BT_START_4) | (btype == BT_OS_ST))
-        term_k  = Signal(3)
+        # Input stage (timings, 161 MHz): block and its decodes registered with block_valid.
+        di, hi_ = self.block_data, self.block_hdr
+        bt_i  = di[0:8]
+        ctl_i = (hi_ == SYNC_CTRL)
+        tk_i  = Signal(3)
+        tm_i  = Signal()
+        self.comb += Case(bt_i, {**{t: [tk_i.eq(k), tm_i.eq(ctl_i)] for k, t in enumerate(BT_TERM)},
+            "default": tm_i.eq(0)})
+        d       = Signal(64)
+        h       = Signal(2)
+        is_data = Signal()
+        is_ctrl = Signal()
+        is_s0   = Signal()
+        is_s4   = Signal()
         is_term = Signal()
-        self.comb += Case(btype, {**{t: [term_k.eq(k), is_term.eq(is_ctrl)] for k, t in enumerate(BT_TERM)},
-            "default": is_term.eq(0)})
-        is_idle = is_ctrl & ((btype == BT_CTRL) | (btype == BT_OS_4) | (btype == BT_OS_04) | (btype == BT_OS_0))
-        pre0_ok = (d[8:64] == int.from_bytes(bytes(PREAMBLE[1:]), "little"))
-        pre4_ok = (d[40:64] == 0x555555)
+        term_k  = Signal(3)
+        pre0_ok = Signal()
+        pre4_ok = Signal()
+        pre4w   = Signal()  # Lanes 0-3 = 55 55 55 D5 (first word after a Start in lane 4).
+        v       = Signal()
+        self.sync += [
+            v.eq(self.block_valid),
+            If(self.block_valid,
+                d.eq(di), h.eq(hi_),
+                is_data.eq(hi_ == SYNC_DATA),
+                is_ctrl.eq(ctl_i),
+                is_s0.eq(ctl_i & (bt_i == BT_START_0)),
+                is_s4.eq(ctl_i & ((bt_i == BT_START_4) | (bt_i == BT_OS_ST))),
+                is_term.eq(tm_i),
+                term_k.eq(tk_i),
+                pre0_ok.eq(di[8:64] == int.from_bytes(bytes(PREAMBLE[1:]), "little")),
+                pre4_ok.eq(di[40:64] == 0x555555),
+                pre4w.eq(di[0:32] == PRE4_WORD),
+            ),
+        ]
 
         wptr   = Signal(aw)
         start  = Signal(aw)
@@ -436,7 +458,7 @@ class RXFramer(LiteXModule):
         free   = Signal(aw)
         self.comb += free.eq(self.rel_adr - wptr - 1)
         room = Signal()
-        self.comb += room.eq((free >= ((ETH_MAX_LEN + 8 + 7)//8 + 2)) & self.desc_room & self.enable)
+        self.sync += room.eq((free >= ((ETH_MAX_LEN + 8 + 7)//8 + 3)) & self.desc_room & self.enable)
 
         # CRC (residue) on the written words; T blocks: payload shifted by one byte (zeros after
         # the data: idle codes), pad = 8 - k (k = 0: a zero word, pad 8).
@@ -459,13 +481,12 @@ class RXFramer(LiteXModule):
         p_wait  = Signal(2)
 
         bad_seq = Signal()
-        self.comb += [
+        self.sync += [
             self.wr_dat.eq(Mux(is_term, tword, d)),
             self.wr_adr.eq(wptr),
         ]
         len_ok = Signal()
         self.comb += len_ok.eq((flen + term_k >= 64) & (flen + term_k <= ETH_MAX_LEN))
-        v = self.block_valid
         self.sync += [
             # Descriptor push (after the FCS result for terminated frames): first, so that a new
             # pending descriptor set in the same cycle wins.
@@ -504,7 +525,7 @@ class RXFramer(LiteXModule):
                 wptr.eq(wptr + 1),
                 words.eq(words + 1),
                 flen.eq(Mux(first & s4, 4, flen + 8)),
-                If(first & s4 & (d[0:32] != PRE4_WORD), err.eq(1)),
+                If(first & s4 & ~pre4w, err.eq(1)),
                 If(flen > ETH_MAX_LEN, active.eq(0),
                     p_valid.eq(1), p_start.eq(start), p_words.eq(words + 1), p_len.eq(0),
                     p_s4.eq(s4), p_err.eq(1), p_wait.eq(0)),
@@ -524,8 +545,8 @@ class RXFramer(LiteXModule):
                 p_s4.eq(s4), p_err.eq(1), p_wait.eq(0),
             ),
         ]
+        self.sync += self.wr_we.eq(v & active & (is_data | (is_term & (term_k != 0))))
         self.comb += [
-            self.wr_we.eq(v & active & (is_data | (is_term & (term_k != 0)))),
             crc.init.eq(v & active & is_data & first),
             crc.valid.eq(v & active & (is_data | is_term)),
             crc.last.eq(v & active & is_term),

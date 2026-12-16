@@ -23,6 +23,9 @@ from migen import *
 
 from litex.gen import *
 
+from litex.soc.integration.soc_core import SoCMini
+from litex.soc.integration.builder  import Builder
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
@@ -38,6 +41,8 @@ from ncm_bridge_estimate import gw5at15_platform, REV2_QUAD_CSR, merge_liteeth_l
 
 from ip.datapath10g import NCM10GDatapath
 from ip import usb3_overlay
+from ip.lane_select import add_lane_select
+from ip.csr_regs    import CtrlCSR, USBCSR, ETHCSR, LEDs, add_runtime_serial
 
 # Configuration ------------------------------------------------------------------------------------
 
@@ -54,6 +59,7 @@ class NCMBridgeConfig:
     max_datagrams  : int = 15     # Datagrams per IN NTB.
     pipe_rx_depth  : int = None   # USB3PHY pipe_rx_depth (None: upstream 256 word pairs).
     crc32_cascade  : bool = True  # USB3DeviceCore crc32_cascade.
+    lane_select    : bool = True  # USB-C orientation: GTR12 lane 0/1 select (ip/lane_select.py).
 
 REVA    = NCMBridgeConfig()
 CONFIGS = {"revA": REVA}
@@ -77,14 +83,19 @@ def ncm_descriptors(cfg):
 
 # Bridge -------------------------------------------------------------------------------------------
 
-class NCMBridge(LiteXModule):
+class NCMBridge(SoCMini):
     def __init__(self, platform, cfg=REVA, eth_lane=2, csr_config=None):
         usb3_clk_freq = 125e6
         lw            = cfg.link_words
         sys_clk_freq  = usb3_clk_freq/lw
-        self.platform = platform
         usb3_overlay.install() # usb3_pipe overlays (ip/usb3_overlay.py).
         self.crg = _CRG(platform, sys_clk_freq)
+        SoCMini.__init__(self, platform, sys_clk_freq, ident="", with_ctrl=False,
+            csr_data_width=32)
+
+        # Side channel (C2): UARTBone at 3 Mbaud, C4 registers.
+        self.add_uartbone(name="uartbone", uart_name="serial", baudrate=3_000_000)
+        self.ctrl = CtrlCSR()
 
         # USB3 PHY ---------------------------------------------------------------------------------
         # link_words=1: PIPE, LTSSM, Link Layer and the core in sys at 125 MHz (SerDes TX CDC);
@@ -123,8 +134,16 @@ class NCMBridge(LiteXModule):
                 pipe_rx_depth = cfg.pipe_rx_depth,
                 with_u1u2     = False)
 
+        lane_sel = Constant(0, 1)
+        phy_reset = []
+        if cfg.lane_select:
+            ls = add_lane_select(self, self.usb3_serdes_raw, phy, sys_clk_freq)
+            lane_sel = ls.sel
+            phy_reset.append(ls.phy_reset)
+
         # USB3 Device Core -------------------------------------------------------------------------
-        self.usb3_core = core = USB3DeviceCore(phy, sys_clk_freq, ncm_descriptors(cfg), endpoints=[
+        descriptors = ncm_descriptors(cfg)
+        self.usb3_core = core = USB3DeviceCore(phy, sys_clk_freq, descriptors, endpoints=[
             USB3BulkIN(ept=1,  max_burst=cfg.max_burst, data_width=32*lw),
             USB3BulkOUT(ept=2, max_burst=cfg.max_burst, data_width=32*lw, with_zlp=True),
             USB3BulkIN(ept=3,  max_burst=2),
@@ -150,12 +169,17 @@ class NCMBridge(LiteXModule):
             bank_words=cfg.bank_words, ring_words=cfg.ring_words, ntb_in_default=cfg.ntb_in_max,
             max_datagrams=cfg.max_datagrams)
 
-        # Placeholder outputs (Task 6: LEDs/CSRs): keep status visible.
-        leds = [platform.request("user_led", i) for i in range(2)]
-        self.comb += [
-            leds[0].eq(ncm.link_up),
-            leds[1].eq(core.ready),
-        ]
+        # Registers (C4), runtime serial, connect policy, LEDs -----------------------------------
+        self.usb = usb = USBCSR(sys_clk_freq, core.ready, core.configured, ncm.active, lane_sel, ncm.ev)
+        self.eth = ETHCSR(ncm.pcs_rx.rx_block_lock, ncm.link_up, ncm.ev, speed=0)
+        add_runtime_serial(self, core.ep0, descriptors, usb._serial0.storage, usb._serial1.storage)
+        self.comb += phy.reset_sys.eq(Reduce("OR", phy_reset + [~usb.enabled]))
+        if cfg.lane_select:
+            self.comb += ls.force.eq(usb.lane_force)
+        activity = Signal()
+        self.comb += activity.eq(ncm.ev["usb_tx_frames"] | ncm.ev["eth_tx_frames"])
+        self.leds = LEDs(sys_clk_freq, usb.stable.o & ncm.link_up, activity,
+            pads=[platform.request("user_led", i) for i in range(2)])
 
 def serdes_owner(top):
     return top.usb3_serdes_raw
@@ -198,8 +222,15 @@ def main():
         platform.toolchain.options[k] = v
     print("config:", asdict(cfg), "gowin:", args.gowin_opt)
     top = NCMBridge(platform, cfg=cfg, eth_lane=2, csr_config=open(REV2_QUAD_CSR).read())
+    gen = os.path.join(HERE, "generated")
+    os.makedirs(gen, exist_ok=True)
+    builder = Builder(top, output_dir=out, compile_software=False, compile_gateware=False,
+        csr_csv=os.path.join(gen, "csr.csv"), csr_json=os.path.join(out, "csr.json"))
+    builder.build(build_name="ncm_bridge", run=False)
+    from litex.soc.integration.export import get_csr_header
+    open(os.path.join(gen, "csr.h"), "w").write(get_csr_header(top.csr_regions, top.constants,
+        with_access_functions=False))
     gateware_dir = os.path.join(out, "gateware")
-    platform.build(top, build_dir=gateware_dir, build_name="ncm_bridge", run=False)
     if args.build:
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen",
             PATH="/opt/gowin/current/IDE/bin:" + os.environ["PATH"])

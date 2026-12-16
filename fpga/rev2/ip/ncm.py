@@ -283,11 +283,12 @@ class NCMInBuilder(LiteXModule):
 
         # # #
 
-        # Descriptor fields at index i.
+        # Descriptor fields at index i, registered (timings, 125 MHz): ent one cycle after i,
+        # dg_words two, the fit of one more datagram four (ready(k): values k cycles old valid).
         ent = Record(fields)
-        self.comb += ent.raw_bits().eq(fifo.rd_data)
+        self.sync += ent.raw_bits().eq(fifo.rd_data)
         dg_words = Signal(9)  # Datagram words in the NTB: ceil((4*s4 + len - 4)/8).
-        self.comb += dg_words.eq((ent.len + Cat(C(0, 2), ent.s4) + 3) >> 3)
+        self.sync += dg_words.eq((ent.len + Cat(C(0, 2), ent.s4) + 3) >> 3)
 
         i       = Signal(5)   # Descriptor index (from the FIFO base).
         ncons   = Signal(5)   # Descriptors consumed by this NTB (good and bad).
@@ -301,13 +302,22 @@ class NCMInBuilder(LiteXModule):
         W1 = Signal(14)
         n1 = Signal(5)
         N1 = Signal(18)
-        self.comb += [
+        self.sync += [
             W1.eq(W + dg_words),
             n1.eq(n + 1),
-            N1.eq((W1 + 1 + ((n1 + 2) >> 1)) << 3),
+            N1.eq((W + dg_words + 1 + ((n + 3) >> 1)) << 3),
         ]
         fits = Signal()
-        self.comb += fits.eq((N1 + 8) <= self.ntb_in_size)
+        self.sync += fits.eq((N1 + 8) <= self.ntb_in_size)
+        i_prev = Signal(5)
+        age    = Signal(3)
+        self.sync += [
+            i_prev.eq(i),
+            If(i != i_prev, age.eq(0)).Elif(age != 7, age.eq(age + 1)),
+            If(fifo.commit, i_prev.eq(31)), # Base moved: entries change at every index.
+        ]
+        def ready(k):
+            return (i == i_prev) & (age >= k)
 
         # Output pipeline: stage A (FSM, address/word) -> stage B (register + ring data).
         adv     = Signal()
@@ -362,14 +372,16 @@ class NCMInBuilder(LiteXModule):
         )
         # DISCARD: function inactive/flushed: release every queued frame.
         fsm.act("DISCARD",
-            NextValue(rel, ent.start + ent.words),
-            fifo.commit.eq(1),
-            fifo.commit_n.eq(1),
-            NextState("IDLE")
+            If(ready(0),
+                NextValue(rel, ent.start + ent.words),
+                fifo.commit.eq(1),
+                fifo.commit_n.eq(1),
+                NextState("IDLE")
+            )
         )
         # PLAN: descriptors while available, fitting, up to max_datagrams.
         fsm.act("PLAN",
-            If((i == fifo.level) | (i == max_datagrams) | (ent.ok & ~fits),
+            If((i == fifo.level) | (i == max_datagrams) | (ready(3) & ent.ok & ~fits),
                 NextValue(ncons, i),
                 NextValue(nbytes, (W + 1 + ((n + 2) >> 1)) << 3),
                 If(n == 0,
@@ -377,7 +389,7 @@ class NCMInBuilder(LiteXModule):
                 ).Else(
                     NextState("NTH0")
                 )
-            ).Else(
+            ).Elif(ready(3),
                 NextValue(i, i + 1),
                 If(ent.ok,
                     NextValue(W, W1),
@@ -413,6 +425,7 @@ class NCMInBuilder(LiteXModule):
                 NextValue(half, 0),
                 NextValue(emitted, 0),
                 NextState("NDPH")
+            ).Elif(~ready(1),
             ).Elif(~ent.ok,
                 NextValue(i, i + 1)
             ).Else(
@@ -459,6 +472,7 @@ class NCMInBuilder(LiteXModule):
                         NextState("RELEASE")
                     )
                 )
+            ).Elif(~ready(1),
             ).Elif(~ent.ok,
                 NextValue(i, i + 1)
             ).Elif(~half,
@@ -489,9 +503,14 @@ class NCMInBuilder(LiteXModule):
         # RELEASE: descriptors consumed, ring released up to the end of the last one.
         fsm.act("RELEASE",
             NextValue(i, ncons - 1),
-            NextState("RELEASE1")
+            If(ncons == 0, NextState("IDLE")).Else(NextState("RELEASE1"))
         )
         fsm.act("RELEASE1",
+            If(ready(0),
+                NextState("RELEASE2")
+            )
+        )
+        fsm.act("RELEASE2",
             NextValue(rel, ent.start + ent.words),
             fifo.commit.eq(1),
             fifo.commit_n.eq(ncons),
