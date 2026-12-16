@@ -227,6 +227,8 @@ input[type="range"] { width: 100%; accent-color: var(--enig); }
 .canvas2d.dragging { cursor: grabbing; }
 .canvas2d > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .canvas2d .layers-svg { background: #11161B; }
+.layers-svg .stack { transition: opacity .2s, filter .2s; }
+.layers-svg.net-on .stack { opacity: .5; filter: grayscale(1) brightness(.75); }
 .sheet-host svg text { cursor: pointer; }
 .zoom-ctl { position: absolute; right: 14px; bottom: 14px; }
 .flash { animation: flash 1.6s ease-out 1; }
@@ -262,7 +264,11 @@ table.grid td { padding: 7px 10px; border-bottom: 1px solid var(--line-soft); ve
 table.grid tr:hover td { background: rgba(255,255,255,.025); }
 table.grid td.num, table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
 table.grid tfoot td { border-top: 1px solid var(--line); border-bottom: 0; color: var(--fr4); font-weight: 600; }
-.refs { display: flex; flex-wrap: wrap; gap: 3px; max-width: 420px; }
+.refs { display: flex; flex-wrap: wrap; gap: 3px; }
+td.refcell { width: 30%; min-width: 260px; }
+td.mpn { font-weight: 400; color: var(--silk); font-size: 11.5px; }
+td.sheets { font-size: 12px; min-width: 110px; }
+.refchip.more { background: none; color: var(--enig); }
 .refchip {
   font: 500 11px/1.5 var(--mono); font-stretch: 87.5%; color: var(--silk); background: var(--panel-2);
   border: 0; border-radius: 3px; padding: 0 5px;
@@ -275,7 +281,7 @@ table.grid tfoot td { border-top: 1px solid var(--line); border-bottom: 0; color
 .stock-low { color: var(--bad); }
 .dim { color: var(--fr4-dim); }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; align-items: start; }
 .card { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 10px; padding: 16px 18px 18px; }
 .card h2 { font-size: 16px; font-weight: 650; font-stretch: 108%; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
 .card h2 .verdict { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; font-stretch: 100%; }
@@ -306,10 +312,10 @@ pre.report { white-space: pre-wrap; font: 400 11.5px/1.55 var(--mono); font-stre
 
 /* ---------------------------------------------------------------- renders */
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 18px; }
-.gallery figure { margin: 0; background: #11161B; border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; cursor: zoom-in; }
+.gallery figure { margin: 0; background: radial-gradient(110% 90% at 50% 35%, #3A4652 0%, #232C35 55%, #161C22 100%); border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; cursor: zoom-in; }
 .gallery img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .gallery figcaption { padding: 10px 14px; font-size: 13px; color: var(--fr4); display: flex; justify-content: space-between; }
-.lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(12,15,18,.94); display: grid; place-items: center; cursor: zoom-out; }
+.lightbox { position: fixed; inset: 0; z-index: 30; background: radial-gradient(100% 80% at 50% 40%, #33404B 0%, #1C232A 60%, #12171C 100%); display: grid; place-items: center; cursor: zoom-out; }
 .lightbox img { max-width: 96vw; max-height: 90vh; }
 .lightbox p { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--fr4); font-size: 13px; }
 

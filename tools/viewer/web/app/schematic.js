@@ -14,7 +14,8 @@ export function create(root, app) {
   const cache = new Map(); // svg url -> text
   let sheets = [];
   let current = null;      // sheet path
-  let svg = null, pz = null, hits = null, hl = null, hoverRect = null;
+  let svg = null, hits = null, hl = null, hoverRect = null;
+  const pz = panZoom(host, () => svg, { onClick: click });
 
   function partsOn(path) {
     return (app.data?.components || []).filter((c) => c.sheet === path && !c.ref.startsWith('#')).length;
@@ -42,7 +43,7 @@ export function create(root, app) {
   async function openSheet(path, { keepView = false } = {}) {
     const s = sheets.find((x) => x.path === path) || sheets[0];
     if (!s) return;
-    const prevVB = keepView && current === s.path && pz ? { ...pz.viewBox } : null;
+    const prevVB = keepView && current === s.path && svg ? { ...pz.viewBox } : null;
     current = s.path;
     renderList();
     const text = await load(s.svg);
@@ -57,11 +58,22 @@ export function create(root, app) {
     hoverRect = svgEl('rect', { fill: 'rgba(226,182,85,.18)', stroke: '#E2B655', 'stroke-width': 0.25, rx: 0.4, visibility: 'hidden' });
     svg.append(hl, hoverRect);
     hits = null;
-    const [x, y, w, h] = s.viewBox || [0, 0, 420, 297];
-    pz = panZoom(host, svg, { onClick: click });
+    const [x, y, w, h] = s.content || s.viewBox || [0, 0, 420, 297];
     pz.setContent({ x, y, w, h });
-    if (prevVB) pz.fit(prevVB, 0); else pz.fit({ x, y, w, h }, 0.01);
+    if (prevVB) pz.fit(prevVB, 0); else fitContent();
     if (app.selection) markSelection(app.selection, false);
+  }
+
+  function fitContent() {
+    // generated sheets are tall single columns: fit the width and start at the top rather than shrinking to a sliver
+    const s = sheets.find((x) => x.path === current);
+    if (!s) return;
+    const [x, y, w, h] = s.content || s.viewBox;
+    const r = host.getBoundingClientRect();
+    const aspect = r.width && r.height ? r.height / r.width : 0.62;
+    const fitW = Math.max(w * 1.05, 180);
+    if (h / fitW > aspect * 1.6) pz.fit({ x: x + w / 2 - fitW / 2, y, w: fitW, h: fitW * aspect }, 0.03);
+    else pz.fit({ x, y, w, h }, 0.02);
   }
 
   function buildHits() {
@@ -82,6 +94,10 @@ export function create(root, app) {
         kind = 'net';
         const sheetNets = nets.get(s);
         id = sheetNets.find((n) => n.startsWith(current)) || sheetNets.find((n) => !n.startsWith('/')) || sheetNets[0];
+      }
+      if (!kind) {
+        const sh = sheets.find((x) => x.path !== current && x.name === s);
+        if (sh) { kind = 'sheet'; id = sh.path; }
       }
       if (!kind) continue;
       const b = t.getBBox();
@@ -104,6 +120,7 @@ export function create(root, app) {
   function click({ x, y }) {
     const h = hitAt(x, y);
     if (!h) return;
+    if (h.kind === 'sheet') { openSheet(h.id); return; }
     if (h.kind === 'comp') {
       const view = app.bestViewFor(h.id);
       if (view === 'schematic') app.select({ type: 'comp', ref: h.id });
@@ -112,7 +129,7 @@ export function create(root, app) {
   }
 
   host.addEventListener('pointermove', (e) => {
-    if (!pz || e.buttons) return;
+    if (!svg || e.buttons) return;
     const p = pz.toWorld(e.clientX, e.clientY);
     const h = hitAt(p.x, p.y);
     if (h) {
@@ -123,7 +140,8 @@ export function create(root, app) {
       const r = host.getBoundingClientRect();
       tag.hidden = false;
       tag.style.left = (e.clientX - r.left) + 'px'; tag.style.top = (e.clientY - r.top) + 'px';
-      if (h.kind === 'comp') {
+      if (h.kind === 'sheet') tag.innerHTML = `<span class="ref">${h.label}</span>open this sheet`;
+      else if (h.kind === 'comp') {
         const c = app.comps.get(h.id);
         const placed = app.fps.get(h.id)?.inside;
         tag.innerHTML = `<span class="ref">${h.id}</span>${c?.value || ''}${placed ? ' · click to see on the board' : ''}`;
@@ -200,7 +218,8 @@ export function create(root, app) {
       const i = sheets.findIndex((s) => s.path === current);
       if (e.key === ']') { openSheet(sheets[(i + 1) % sheets.length].path); return true; }
       if (e.key === '[') { openSheet(sheets[(i - 1 + sheets.length) % sheets.length].path); return true; }
-      if (e.key === '0') { const s = sheets[i]; const [x, y, w, h] = s.viewBox; pz.fit({ x, y, w, h }, 0.01); return true; }
+      if (e.key === '0') { fitContent(); return true; }
+      if (e.key === ')') { const [x, y, w, h] = sheets[i].viewBox; pz.fit({ x, y, w, h }, 0.01); return true; }
       if (e.key === '+' || e.key === '=') { pz.zoom(1.4); return true; }
       if (e.key === '-') { pz.zoom(1 / 1.4); return true; }
       return false;

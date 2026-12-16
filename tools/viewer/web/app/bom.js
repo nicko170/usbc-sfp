@@ -75,18 +75,18 @@ export function create(root, app) {
         }
         const low = r.stock !== undefined && r.need && r.stock < r.need;
         tbody.append(el('tr', { 'data-lcsc': r.lcsc || '' },
-          el('td', {}, el('div', { class: 'refs' }, r.refs.map((ref) => el('button', { class: 'refchip', onclick: () => app.select({ type: 'comp', ref }) }, ref)))),
+          el('td', { class: 'refcell' }, refChips(r.refs)),
           el('td', { class: 'num' }, String(r.qty)),
           el('td', {}, r.value, r.description ? el('div', { class: 'dim', style: 'font-size:12px' }, r.description) : null),
           el('td', { class: 'mono dim' }, r.footprint),
-          el('td', { class: 'mono' }, r.mpn || el('span', { class: 'dim' }, '–')),
+          el('td', { class: 'mono mpn' }, r.mpn || el('span', { class: 'dim' }, '–')),
           el('td', {}, r.lcsc ? el('a', { class: 'mono', href: lcscUrl(r.lcsc), target: '_blank', rel: 'noopener' }, r.lcsc) : el('span', { class: 'dim' }, '–')),
           el('td', {}, r.dnp ? el('span', { class: 'tag dnp' }, 'DNP') : !r.lcsc ? el('span', { class: 'tag' }, 'no LCSC') :
             r.basic === undefined ? el('span', { class: 'dim' }, '–') : el('span', { class: 'tag ' + (r.basic ? 'basic' : 'ext') }, r.basic ? 'Basic' : r.preferred ? 'Preferred' : 'Extended')),
           el('td', { class: 'num' + (low ? ' stock-low' : '') }, r.stock !== undefined ? fmtInt(r.stock) : '–'),
           el('td', { class: 'num' }, fmtUSD(r.unit_usd, 4)),
           el('td', { class: 'num' }, fmtUSD(r.ext_usd, 3)),
-          el('td', { class: 'dim' }, r.sheets.map((s) => sheetLabel('/' + s + '/')).join(', '))));
+          el('td', { class: 'dim sheets' }, r.sheets.map((s) => sheetLabel('/' + s + '/')).join(', '))));
       }
       const tot = rs.filter((r) => !r.dnp);
       const tfoot = el('tfoot', {}, el('tr', {},
@@ -106,6 +106,30 @@ export function create(root, app) {
           el('tbody', {}, bom.cost.table.map((row) => el('tr', {}, head.map((h) => el('td', { class: /Qty|Parts|PCB$|Assembly|Total|Per board/.test(h) ? 'num' : 'dim', style: h === 'Per board' ? 'color:var(--enig);font-weight:650' : '' }, row[h])))))),
         el('div', { style: 'margin-top:10px;color:var(--fr4);font-size:12.5px', html: bom.cost.notes.map((n) => esc(n).replace(/(https?:\/\/[^\s,)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')).join('<br>') })));
     }
+  }
+
+  function ranges(refs) {
+    // C116 C117 C118 -> one "C116–C118" chip
+    const out = [];
+    for (const ref of refs) {
+      const m = /^([A-Za-z_]+)(\d+)$/.exec(ref);
+      const last = out[out.length - 1];
+      if (m && last && last.p === m[1] && last.n2 + 1 === Number(m[2])) { last.n2 += 1; last.refs.push(ref); continue; }
+      out.push(m ? { p: m[1], n1: Number(m[2]), n2: Number(m[2]), refs: [ref] } : { p: ref, n1: null, n2: null, refs: [ref] });
+    }
+    return out.map((g) => ({ label: g.n1 === null ? g.p : g.n1 === g.n2 ? `${g.p}${g.n1}` : `${g.p}${g.n1}–${g.n2}`, refs: g.refs }));
+  }
+  function refChips(refs) {
+    const gs = ranges(refs);
+    const box = el('div', { class: 'refs' });
+    const chip = (g) => el('button', { class: 'refchip', title: g.refs.length > 1 ? g.refs.join(', ') : '', onclick: () => app.select({ type: 'comp', ref: g.refs[0] }) }, g.label);
+    const LIMIT = 8;
+    gs.slice(0, LIMIT).forEach((g) => box.append(chip(g)));
+    if (gs.length > LIMIT) {
+      const more = el('button', { class: 'refchip more', onclick: () => { more.remove(); gs.slice(LIMIT).forEach((g) => box.append(chip(g))); } }, `+${gs.length - LIMIT} more`);
+      box.append(more);
+    }
+    return box;
   }
 
   function fig(v, label) { return el('div', { class: 'figure' }, el('b', {}, v), el('span', {}, label)); }

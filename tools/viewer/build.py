@@ -37,7 +37,7 @@ NODE_MODULES = HERE / "node_modules"
 DEFAULT_SRC = Path("/root/dev/tid/usbc-sfp")
 LIVE_SRC = Path("/root/dev/tid/usbc-sfp-wt/pcb")
 PROJ = "opensfp_rev2"
-RECIPE = "v3"  # bump to invalidate the GLB/render cache when the export recipe changes
+RECIPE = "v5"  # bump to invalidate the GLB/render cache when the export recipe changes
 SYSTEM_PY = "/usr/bin/python3"  # has KiCad's pcbnew module
 
 LOG_T0 = time.time()
@@ -251,6 +251,7 @@ def build_schematic(stage: Path, work: Path, dist: Dist, problems: list) -> dict
         problems.append("schematic SVG export failed: " + (p.stderr or p.stdout)[-300:])
     files = sorted(svg_dir.glob("*.svg")) if svg_dir.exists() else []
     order = {v["number"]: k for k, v in sheet_titles.items()}
+    sheet_files = {c["sheet"]: c["sheetfile"] for c in res["components"] if c.get("sheetfile")}
     by_name = {}
     for f in files:
         stem = f.stem
@@ -271,7 +272,10 @@ def build_schematic(stage: Path, work: Path, dist: Dist, problems: list) -> dict
         for tm in re.finditer(r'<text x="([\d.\-]+)" y="([\d.\-]+)"[^>]*?font-size="([\d.]+)"[^>]*>([^<]{1,80})</text>', svg):
             texts.append([float(tm.group(1)), float(tm.group(2)), float(tm.group(3)), tm.group(4)])
         name = sp_.strip("/") or "root"
+        vb = [float(v) for v in m.group(1).split()] if m else None
+        sch_file = stage / (f"{PROJ}.kicad_sch" if sp_ == "/" else sheet_files.get(sp_, name + ".kicad_sch"))
         res["sheets"].append({
+            "content": content_box(sch_file, texts, vb),
             "path": sp_,
             "name": name,
             "title": (sheet_titles.get(sp_, {}).get("title") or name).replace(" -- ", " / "),
@@ -289,6 +293,34 @@ def build_schematic(stage: Path, work: Path, dist: Dist, problems: list) -> dict
     else:
         problems.append("ERC failed: " + (p.stderr or p.stdout)[-300:])
     return res
+
+
+_COORD = re.compile(r"\((?:at|xy|start|end) (-?[\d.]+) (-?[\d.]+)")
+
+
+def content_box(sch: Path, texts: list, vb: list | None) -> list | None:
+    """Extent of what is drawn on a sheet (the generated sheets put a narrow column on a huge page)."""
+    xs, ys = [], []
+    if sch.exists():
+        body = sch.read_text(errors="replace")
+        cut = body.find("(lib_symbols")
+        end = body.find("\n\t)", cut) if cut >= 0 else -1
+        if cut >= 0 and end > cut:  # library symbol graphics use symbol-local coordinates
+            body = body[:cut] + body[end:]
+        for mm in _COORD.finditer(body):
+            xs.append(float(mm.group(1)))
+            ys.append(float(mm.group(2)))
+    if vb:
+        W, H = vb[2], vb[3]
+        for x, y, _, _ in texts:
+            if 15 < x < W - 15 and 15 < y < H - 15 and not (x > W - 190 and y > H - 50):
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        return None
+    pad = 10.0
+    x0, y0, x1, y1 = min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+    return [round(x0, 2), round(y0, 2), round(x1 - x0, 2), round(y1 - y0, 2)]
 
 
 def summarize_violations(doc: dict) -> dict:
@@ -483,7 +515,34 @@ def build_pcb_fast(stage: Path, work: Path, dist: Dist, problems: list) -> dict 
     return info
 
 
-def build_glb(stage: Path, cache: Path, dist: Dist, problems: list) -> dict | None:
+def model_map(stage: Path, pcb_info: dict) -> dict:
+    """refdes -> [STEP file] for footprints with exactly one shown model (used to restore STEP colours)."""
+    env = {"KICAD9_3DMODEL_DIR": "/usr/share/kicad/3dmodels", "KICAD8_3DMODEL_DIR": "/usr/share/kicad/3dmodels",
+           "KICAD7_3DMODEL_DIR": "/usr/share/kicad/3dmodels", "KICAD6_3DMODEL_DIR": "/usr/share/kicad/3dmodels",
+           "KIPRJMOD": str(stage)}
+    out = {}
+    for f in pcb_info.get("footprints", []):
+        files = []
+        for m in f.get("models", []):
+            if not m.get("show", True):
+                continue
+            p = re.sub(r"\$\{(\w+)\}", lambda mm: env.get(mm.group(1), os.environ.get(mm.group(1), "")), m["file"])
+            p = Path(p)
+            if not p.is_absolute():
+                p = stage / p
+            if p.suffix.lower() in (".wrl", ".wrz"):
+                for ext in (".step", ".stp", ".STEP"):
+                    if p.with_suffix(ext).exists():
+                        p = p.with_suffix(ext)
+                        break
+            if p.suffix.lower() in (".step", ".stp") and p.exists():
+                files.append(str(p))
+        if files:
+            out[f["ref"]] = files
+    return out
+
+
+def build_glb(stage: Path, cache: Path, dist: Dist, problems: list, pcb_info: dict | None = None) -> dict | None:
     pcb = stage / f"{PROJ}.kicad_pcb"
     key = file_hash([pcb, *sorted((stage / "lib").glob("**/*.step")), *sorted((stage / "lib").glob("**/*.kicad_mod"))])
     cdir = cache / f"glb-{key}"
@@ -500,7 +559,12 @@ def build_glb(stage: Path, cache: Path, dist: Dist, problems: list) -> dict | No
             shutil.rmtree(cdir, ignore_errors=True)
             return None
         log(f"GLB export {time.time() - t0:.0f}s, {raw.stat().st_size / 1e6:.1f} MB")
-        p = run(["node", str(HERE / "optimize_glb.mjs"), str(raw), str(final)], cwd=HERE, timeout=900)
+        models = cdir / "models.json"
+        models.write_text(json.dumps(model_map(stage, pcb_info or {})))
+        t0 = time.time()
+        p = run(["node", str(HERE / "optimize_glb.mjs"), str(raw), str(final), str(models), str(cache / "step")],
+                cwd=HERE, timeout=1200)
+        log(f"GLB optimise {time.time() - t0:.0f}s")
         if p.returncode != 0 or not final.exists():
             problems.append("GLB optimise failed (serving raw GLB): " + (p.stderr or p.stdout)[-400:])
             shutil.copy2(raw, final)
@@ -516,11 +580,11 @@ def build_glb(stage: Path, cache: Path, dist: Dist, problems: list) -> dict | No
 
 
 RENDER_VIEWS = [
-    # name, label, kicad-cli args
-    ("top", "Top", ["--side", "top"]),
-    ("bottom", "Bottom", ["--side", "bottom"]),
-    ("iso-front", "Isometric, SFP+ end", ["--side", "top", "--rotate", "-50,0,-35", "--perspective", "--zoom", "0.85"]),
-    ("iso-rear", "Isometric, USB-C end", ["--side", "top", "--rotate", "-50,0,145", "--perspective", "--zoom", "0.85"]),
+    # name, label, kicad-cli args (transparent PNGs; the page puts them on its own backdrop)
+    ("top", "Top", ["--side", "top", "--zoom", "1.45"]),
+    ("bottom", "Bottom", ["--side", "bottom", "--zoom", "1.45"]),
+    ("iso-front", "Isometric, SFP+ end", ["--side", "top", "--rotate", "-50,0,-35", "--perspective", "--zoom", "1.25"]),
+    ("iso-rear", "Isometric, USB-C end", ["--side", "top", "--rotate", "-50,0,145", "--perspective", "--zoom", "1.25"]),
 ]
 
 
@@ -535,7 +599,7 @@ def build_renders(stage: Path, cache: Path, dist: Dist, problems: list) -> list:
         if not png.exists():
             t0 = time.time()
             p = run(["kicad-cli", "pcb", "render", "--quality", "high", "--floor", "-w", "2400", "-h", "1500",
-                     "--background", "opaque", *args, "-o", str(png), str(pcb)], cwd=stage, timeout=900)
+                     "--background", "transparent", *args, "-o", str(png), str(pcb)], cwd=stage, timeout=900)
             if p.returncode != 0 or not png.exists():
                 problems.append(f"render {name} failed: " + (p.stderr or p.stdout)[-300:])
                 continue
@@ -644,7 +708,7 @@ def main(argv=None) -> int:
             publish("pcb")
             if not a.no_glb and pcb and "error" not in pcb and st.get("footprints"):
                 t = time.time()
-                manifest["glb"] = build_glb(stage, cache, dist, problems)
+                manifest["glb"] = build_glb(stage, cache, dist, problems, pcb)
                 manifest["timings"]["glb"] = round(time.time() - t, 1)
                 publish("3d")
             if not a.no_renders and placed:

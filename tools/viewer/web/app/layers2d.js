@@ -127,14 +127,14 @@ export function create(root, app) {
   // ------------------------------------------------------------------ highlight
   function drawHL() {
     hl.innerHTML = '';
-    stack.style.opacity = '';
+    svg.classList.remove('net-on');
     const sel = app.selection;
     const pcb = app.data?.pcb;
     if (!sel || !pcb) return;
     if (sel.type === 'net') {
       const g = pcb.nets?.[sel.name];
       if (!g) return;
-      stack.style.opacity = '0.45';
+      svg.classList.add('net-on');
       const C = '#FFD27A';
       for (const [, pts] of g.z) hl.append(svgEl('polygon', { points: pts.map((p) => p.join(',')).join(' '), fill: C, 'fill-opacity': 0.14, stroke: C, 'stroke-opacity': 0.5, 'stroke-width': 0.08 }));
       for (const [, x1, y1, x2, y2, w] of g.t) hl.append(svgEl('line', { x1, y1, x2, y2, stroke: C, 'stroke-width': Math.max(w, 0.08), 'stroke-linecap': 'round' }));

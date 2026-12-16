@@ -35,6 +35,21 @@ def layer_name(board, lid):
     return board.GetLayerName(lid)
 
 
+def stackup_from_text(path):
+    """Mask/silk colours and finish straight from the file's (setup (stackup ...)) block."""
+    import re
+    txt = open(path, encoding="utf-8", errors="replace").read()
+    out = {}
+    for key, typ in (("mask_color", "Top Solder Mask"), ("silk_color", "Top Silk Screen")):
+        m = re.search(r'\(type "%s"\)\s*\(color "([^"]+)"\)' % typ, txt)
+        if m:
+            out[key] = m.group(1)
+    m = re.search(r'\(copper_finish "([^"]+)"\)', txt)
+    if m:
+        out["finish"] = m.group(1)
+    return out
+
+
 def stackup_info(board):
     """Board thickness and mask/silk colours from the stackup, when the board defines them."""
     ds = board.GetDesignSettings()
@@ -67,6 +82,7 @@ def main(path, out):
     has_outline = edges.GetWidth() > 0 and edges.GetHeight() > 0
     full = board.ComputeBoundingBox(False)
     st = stackup_info(board)
+    st.update({k: v for k, v in stackup_from_text(path).items() if v})
 
     ox, oy, ow, oh = bbox(edges) if has_outline else (0, 0, 0, 0)
 
@@ -103,6 +119,10 @@ def main(path, out):
             "dnp": bool(fp.IsDNP()) if hasattr(fp, "IsDNP") else False,
             "fields": fields,
             "inside": inside(x, y),
+            "models": [{"file": m.m_Filename, "show": bool(m.m_Show),
+                        "offset": [m.m_Offset.x, m.m_Offset.y, m.m_Offset.z],
+                        "rotation": [m.m_Rotation.x, m.m_Rotation.y, m.m_Rotation.z],
+                        "scale": [m.m_Scale.x, m.m_Scale.y, m.m_Scale.z]} for m in fp.Models()],
         })
 
     nets = {}

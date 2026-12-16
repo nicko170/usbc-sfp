@@ -100,8 +100,8 @@ def run_checks(url: str, c: Checker, width: int, height: int) -> None:
             page.keyboard.press("b"); page.wait_for_timeout(1200); shot(page, c, "board-bottom")
             page.keyboard.press("s"); page.wait_for_timeout(1200); shot(page, c, "board-sfp-edge")
             page.keyboard.press("r"); page.wait_for_timeout(1200)
-            page.keyboard.press("e"); page.wait_for_timeout(2200); shot(page, c, "board-exploded")
-            page.keyboard.press("e"); page.wait_for_timeout(1500)
+            page.evaluate("window.__viewer.views.board.setExplode(1)"); page.wait_for_timeout(900); shot(page, c, "board-exploded")
+            page.evaluate("window.__viewer.views.board.setExplode(0)"); page.wait_for_timeout(500)
             page.keyboard.press("f"); page.wait_for_timeout(1200)
             # click the middle of the first placed top-side part
             ref = page.evaluate("""(() => { const v = window.__viewer; const big = [...v.fps.values()].filter(f => f.inside && f.side === 'F')

@@ -11,7 +11,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { el, download, toast } from './ui.js';
 
 const LAYER_RE = /^(copper|pad|padtht|via|silk|mask|board)(\d*)$/;
-const MASKS = { green: '#1E5A36', black: '#121416', blue: '#173F72', purple: '#3E2366', red: '#7A1E1E', white: '#E8E8E2' };
+const MASKS = { green: '#0E4A28', black: '#0D0F11', blue: '#123A6E', purple: '#3A1F62', red: '#701818', yellow: '#B8961A', white: '#E8E8E2' };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function create(root, app) {
@@ -88,7 +88,7 @@ export function create(root, app) {
   const layers = { copper: [], pad: [], silk: [], mask: [], via: [], padtht: [], board: [] };
   const comps = new Map();   // ref -> {obj, side, baseY}
   let explode = 0, explodeTarget = 0;
-  let maskColor = 'green';
+  let maskColor = 'green', userMask = false;
   let visible = true;
   let dirty = true;
   let tween = null;
@@ -103,15 +103,15 @@ export function create(root, app) {
     inner: new THREE.MeshStandardMaterial({ color: 0xb87545, metalness: 1, roughness: 0.42 }),
     enig: new THREE.MeshStandardMaterial({ color: 0xe8c370, metalness: 1, roughness: 0.2 }),
     silk: new THREE.MeshStandardMaterial({ color: 0xf2f2ec, roughness: 0.72, metalness: 0 }),
-    mask: new THREE.MeshPhysicalMaterial({ color: MASKS.green, roughness: 0.38, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.28, transparent: true, opacity: 0.88 }),
-    fr4: new THREE.MeshStandardMaterial({ color: 0x8a7d55, roughness: 0.82, metalness: 0, transparent: true, opacity: 1 }),
+    mask: new THREE.MeshPhysicalMaterial({ color: MASKS.green, roughness: 0.42, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35, transparent: true, opacity: 0.93 }),
+    fr4: new THREE.MeshStandardMaterial({ color: 0x5c5438, roughness: 0.85, metalness: 0, transparent: true, opacity: 1 }),
   };
   M.mask.depthWrite = true;
 
   function setMask(name) {
     maskColor = name;
     M.mask.color.set(MASKS[name] || name);
-    M.mask.opacity = name === 'white' ? 0.95 : 0.88;
+    M.mask.opacity = name === 'white' ? 0.97 : 0.93;
     M.silk.color.set(name === 'white' ? 0x15171a : 0xf2f2ec);
     dirty = true;
   }
@@ -168,7 +168,7 @@ export function create(root, app) {
     for (const [kind, idx, o] of tmp) {
       box.setFromObject(o);
       const ymm = (box.min.y + box.max.y) / 2;
-      layers[kind][idx] = { obj: o, y: ymm, baseY: o.position.y, kind, idx };
+      layers[kind][idx] = { obj: o, y: ymm, baseY: o.position.y, baseSY: o.scale.y, kind, idx };
       o.traverse((m) => {
         if (!m.isMesh) return;
         m.material = kind === 'copper' ? (idx === 0 || idx === countOf(tmp, 'copper') - 1 ? M.copper : M.inner)
@@ -199,10 +199,12 @@ export function create(root, app) {
         if (!m.isMesh) return;
         m.castShadow = true;
         m.receiveShadow = true;
-        const mats = Array.isArray(m.material) ? m.material : [m.material];
-        for (const mat of mats) if (mat?.isMeshStandardMaterial) { mat.envMapIntensity = 1.0; if (mat.roughness < 0.08) mat.roughness = 0.12; }
+        if (Array.isArray(m.material)) return;
+        const mat = m.material;
+        // primitives KiCad/STEP left without a colour get a material by part type
+        if (!mat || (!mat.name && mat.color?.r === 1 && mat.color?.g === 1 && mat.color?.b === 1)) m.material = fallbackMat(ref);
+        else if (mat.isMeshStandardMaterial && mat.roughness < 0.08) mat.roughness = 0.12;
       });
-      void ref;
     }
     state.components = comps.size;
     state.layerCounts = Object.fromEntries(Object.entries(layers).map(([k, v]) => [k, v.length]));
@@ -225,10 +227,25 @@ export function create(root, app) {
     buildPanel();
     applyVisibility();
     applyExplode();
+    if (!userMask) {
+      const mc = (pcb?.board?.mask_color || '').toLowerCase();
+      maskColor = MASKS[mc] ? mc : /^#/.test(mc) ? mc.slice(0, 7) : 'green';
+    }
     setMask(maskColor);
     if (!camera.userData.placed) { preset('iso-front', true); camera.userData.placed = true; }
     if (selected) select(app.selection);
     dirty = true;
+  }
+
+  const FALLBACK = {};
+  function fallbackMat(ref) {
+    const p = (/^[A-Za-z]+/.exec(ref) || ['X'])[0].toUpperCase();
+    const spec = { U: [0x1d1f22, 0, 0.5], Y: [0xb9bcc2, 0.9, 0.3], X: [0xb9bcc2, 0.9, 0.3], J: [0xc4c8ce, 0.9, 0.3],
+      P: [0xc4c8ce, 0.9, 0.3], C: [0xb79a6c, 0, 0.6], R: [0x18191b, 0, 0.55], L: [0x2a2b2e, 0, 0.6], FB: [0x2a2b2e, 0, 0.6],
+      D: [0x1d1f22, 0, 0.5], LED: [0xeeeeea, 0, 0.3], Q: [0x1d1f22, 0, 0.5], SW: [0x2b2d31, 0, 0.5], TP: [0xe8c370, 1, 0.25],
+      H: [0xe8c370, 1, 0.25], F: [0x2a2b2e, 0, 0.6] }[p] || [0x2a2c30, 0, 0.55];
+    if (!FALLBACK[p]) FALLBACK[p] = new THREE.MeshStandardMaterial({ color: spec[0], metalness: spec[1], roughness: spec[2] });
+    return FALLBACK[p];
   }
 
   function countOf(list, kind) { return list.filter(([k]) => k === kind).length; }
@@ -280,7 +297,7 @@ export function create(root, app) {
     panel.append(el('div', { class: 'explode', style: 'margin-top:8px' }, el('label', {}, el('span', {}, 'Soldermask colour')),
       el('div', { style: 'display:flex;gap:5px' }, Object.entries(MASKS).map(([k, c]) => el('button', {
         title: k, 'aria-label': `${k} soldermask`, style: `width:20px;height:20px;border-radius:50%;border:2px solid ${k === maskColor ? '#E2B655' : 'transparent'};background:${c};padding:0`,
-        onclick: (e) => { setMask(k); [...e.target.parentNode.children].forEach((b) => { b.style.borderColor = b === e.target ? '#E2B655' : 'transparent'; }); },
+        onclick: (e) => { userMask = true; setMask(k); buildPanel(); [...e.target.parentNode.children].forEach((b) => { b.style.borderColor = b === e.target ? '#E2B655' : 'transparent'; }); },
       })))));
     panel.querySelector('input[type=range]').dataset.role = 'explode';
   }
@@ -321,8 +338,9 @@ export function create(root, app) {
     const span = (layerOffset(0) - layerOffset(n - 1));
     for (const l of [...layers.via, ...layers.padtht]) {
       const k = (board.t + span) / board.t;
-      l.obj.scale.y = k;
-      l.obj.position.y = l.baseY + (board.ymid / 1000) * (1 - k);
+      const mid = board.ymid / 1000;
+      l.obj.scale.y = l.baseSY * k;
+      l.obj.position.y = mid + (l.baseY - mid) * k;
     }
     M.fr4.opacity = 1 - 0.88 * Math.min(1, explode * 2.5);
     M.fr4.depthWrite = M.fr4.opacity > 0.9;
@@ -695,8 +713,10 @@ export function create(root, app) {
       if (k >= 1) tween = null;
       dirty = true;
     }
+    const dt = Math.min(100, now - (loop.last || now));
+    loop.last = now;
     if (Math.abs(explode - explodeTarget) > 0.001) {
-      explode += (explodeTarget - explode) * (reduceMotion ? 1 : 0.14);
+      explode += (explodeTarget - explode) * (reduceMotion ? 1 : 1 - Math.exp(-dt / 110));
       if (Math.abs(explode - explodeTarget) < 0.002) explode = explodeTarget;
       applyExplode();
       toolsDock.querySelector('[data-tool="explode"]')?.setAttribute('aria-pressed', String(explodeTarget > 0));
@@ -793,7 +813,12 @@ export function create(root, app) {
       }
       return { ...state, nonBlank: covered / Math.max(1, n), distinctColors: distinct.size, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
     },
-    setExplode(v) { explodeTarget = v; explode = v; applyExplode(); },
+    setExplode(v) {
+      explodeTarget = v; explode = v; applyExplode();
+      const sl = panel.querySelector('input[data-role=explode]'); if (sl) sl.value = v;
+      toolsDock.querySelector('[data-tool="explode"]')?.setAttribute('aria-pressed', String(v > 0));
+    },
     preset,
+    _debug: () => ({ layers, comps, model, board }),
   };
 }

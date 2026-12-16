@@ -1,12 +1,14 @@
 // Vector pan/zoom for an <svg> by rewriting its viewBox (stays crisp at any zoom).
-export function panZoom(host, svg, { onClick, minScale = 0.02, maxScale = 400 } = {}) {
+export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400 } = {}) {
+  // svgArg: an <svg> element or a function returning the current one (the schematic swaps sheets)
+  const target = typeof svgArg === 'function' ? svgArg : () => svgArg;
   let vb = { x: 0, y: 0, w: 100, h: 100 };
   let content = { x: 0, y: 0, w: 100, h: 100 };
   let drag = null;
   const pointers = new Map();
   let pinch = null;
 
-  function apply() { svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+  function apply() { target()?.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
   function rect() { return host.getBoundingClientRect(); }
   function aspectFix() {
     const r = rect();
@@ -36,7 +38,7 @@ export function panZoom(host, svg, { onClick, minScale = 0.02, maxScale = 400 } 
   }
   function focus(x, y, w = content.w / 6) {
     const r = rect();
-    const h = w * (r.height / Math.max(1, r.width));
+    const h = r.width && r.height ? w * (r.height / r.width) : w * 0.62;
     vb = { x: x - w / 2, y: y - h / 2, w, h };
     apply();
   }

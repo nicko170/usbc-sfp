@@ -1,18 +1,26 @@
 // Restructure + compress a KiCad GLB for the viewer.
 //
-//   node optimize_glb.mjs in.glb out.glb
+//   node optimize_glb.mjs in.glb out.glb [models.json cache-dir]
+//
+// models.json maps refdes -> [absolute STEP paths]. KiCad 9's GLB export drops the colours of STEP models
+// (every component comes out untextured white), so each component mesh whose bounds match its STEP file is
+// rebuilt from the STEP itself (occt-import-js, per-face colours) at build time. Models that carry no colour,
+// or that cannot be matched, are left uncoloured and the viewer gives them a material by part type.
 //
 // KiCad 9 writes all copper (tracks + zones) of every layer into one mesh with thousands of primitives,
 // and likewise pads and vias. The viewer needs one object per copper layer (layer toggles, exploded
 // stack), and few draw calls. So: split the copper/pad primitives by their height (each copper layer
 // sits at its own Y), join each group into a single primitive, keep component nodes (named by refdes)
 // separate for picking, then weld + meshopt-compress. Prints one JSON line describing the layers.
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, join, prune, weld, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 
-const [, , inPath, outPath] = process.argv;
+const [, , inPath, outPath, modelsPath, cacheDir] = process.argv;
 if (!inPath || !outPath) {
   console.error('usage: node optimize_glb.mjs in.glb out.glb');
   process.exit(2);
@@ -25,6 +33,95 @@ const scene = root.getDefaultScene() || root.listScenes()[0];
 
 // Bring every node into world space so primitive bounds are comparable.
 // KiCad puts the board meshes directly under the root with identity transforms, so accessor bounds are world bounds.
+
+// ------------------------------------------------------------------ STEP colours
+const colorStats = { replaced: 0, unmatched: [], nocolor: 0 };
+if (modelsPath && fs.existsSync(modelsPath)) {
+  const models = JSON.parse(fs.readFileSync(modelsPath, 'utf8'));
+  const occt = await (await import('occt-import-js')).default();
+  const converted = new Map();
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const matCache = new Map();
+  function material(rgb) {
+    const key = rgb.map((v) => v.toFixed(3)).join(',');
+    if (matCache.has(key)) return matCache.get(key);
+    const [r, g, b] = rgb;
+    const grey = Math.max(r, g, b) - Math.min(r, g, b) < 0.08;
+    const metal = (grey && r > 0.55) || (r > 0.7 && g > 0.5 && b < 0.4); // tin/silver/gold finishes
+    const m = doc.createMaterial(`step:${key}`).setBaseColorFactor([lin(r), lin(g), lin(b), 1])
+      .setMetallicFactor(metal ? 0.85 : 0).setRoughnessFactor(metal ? 0.32 : 0.55);
+    matCache.set(key, m);
+    return m;
+  }
+  function convert(file) {
+    if (converted.has(file)) return converted.get(file);
+    let out = null;
+    try {
+      const buf = fs.readFileSync(file);
+      const h = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16);
+      const cfile = cacheDir ? path.join(cacheDir, `${h}.json`) : null;
+      if (cfile && fs.existsSync(cfile)) out = JSON.parse(fs.readFileSync(cfile, 'utf8'));
+      else {
+        const r = occt.ReadStepFile(new Uint8Array(buf), { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.0025, angularDeflection: 0.35 });
+        if (r.success) {
+          // group triangles by face colour; STEP (x,y,z) mm -> KiCad GLB local (x,z,-y) m
+          const groups = new Map();
+          for (const m of r.meshes) {
+            const P = m.attributes.position.array, N = m.attributes.normal?.array, I = m.index.array;
+            const faces = m.brep_faces?.length ? m.brep_faces : [{ first: 0, last: I.length / 3 - 1, color: m.color }];
+            for (const f of faces) {
+              const col = f.color || m.color || null;
+              const key = col ? col.map((v) => v.toFixed(3)).join(',') : 'none';
+              if (!groups.has(key)) groups.set(key, { color: col, pos: [], nrm: [] });
+              const g = groups.get(key);
+              for (let t = f.first; t <= f.last; t++) for (let k = 0; k < 3; k++) {
+                const v = I[3 * t + k];
+                g.pos.push(P[3 * v] / 1000, P[3 * v + 2] / 1000, -P[3 * v + 1] / 1000);
+                if (N) g.nrm.push(N[3 * v], N[3 * v + 2], -N[3 * v + 1]);
+              }
+            }
+          }
+          out = [...groups.values()];
+          if (cfile) { fs.mkdirSync(cacheDir, { recursive: true }); fs.writeFileSync(cfile, JSON.stringify(out)); }
+        }
+      }
+    } catch (e) { console.error(`STEP ${file}: ${e.message}`); }
+    converted.set(file, out);
+    return out;
+  }
+  const bounds = (pos) => {
+    const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
+    return [mn, mx];
+  };
+  const isWhite = (c) => !c || (c[0] > 0.93 && c[1] > 0.93 && c[2] > 0.93);
+  for (const node of root.listNodes()) {
+    const files = models[node.getName()];
+    const mesh = node.getMesh();
+    if (!files || !mesh || files.length !== 1) continue;
+    const groups = convert(files[0]);
+    if (!groups || groups.every((g) => isWhite(g.color))) { if (groups) colorStats.nocolor++; continue; }
+    const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (const p of mesh.listPrimitives()) {
+      const a = p.getAttribute('POSITION'); const pmn = a.getMin([]), pmx = a.getMax([]);
+      for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pmn[k]); mx[k] = Math.max(mx[k], pmx[k]); }
+    }
+    const [smn, smx] = bounds(groups.flatMap((g) => g.pos));
+    const tol = 0.00008;
+    if (![0, 1, 2].every((k) => Math.abs(smn[k] - mn[k]) < tol && Math.abs(smx[k] - mx[k]) < tol)) { colorStats.unmatched.push(node.getName()); continue; }
+    const nm = doc.createMesh(mesh.getName());
+    const buffer = root.listBuffers()[0];
+    for (const g of groups) {
+      const prim = doc.createPrimitive()
+        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(buffer));
+      if (g.nrm.length) prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.nrm)).setBuffer(buffer));
+      if (!isWhite(g.color)) prim.setMaterial(material(g.color));
+      nm.addPrimitive(prim);
+    }
+    node.setMesh(nm);
+    colorStats.replaced++;
+  }
+}
 
 const KINDS = [
   ['copper', /_copper$/],
@@ -98,7 +195,8 @@ for (const node of consumed) node.dispose();
 
 await doc.transform(
   prune(),
-  dedup(),
+  // accessor dedup is O(n^2)-ish on KiCad's ~100k accessors (80 s); materials are enough
+  dedup({ propertyTypes: [PropertyType.MATERIAL, PropertyType.MESH] }),
   join({ keepNamed: true }),
   weld(),
   prune(),
@@ -106,4 +204,4 @@ await doc.transform(
 );
 await io.write(outPath, doc);
 const comps = root.listNodes().filter((n) => n.getName() && !n.getName().includes(':') && n.getMesh()).length;
-console.log(JSON.stringify({ layers, components: comps }));
+console.log(JSON.stringify({ layers, components: comps, step_colours: { replaced: colorStats.replaced, uncoloured_models: colorStats.nocolor, unmatched: colorStats.unmatched.slice(0, 40) } }));
