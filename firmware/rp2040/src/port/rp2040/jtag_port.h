@@ -13,6 +13,7 @@
 #include "hardware/gpio.h"
 #include "hardware/structs/sio.h"
 #include "hardware/sync.h"
+#include "hal_rp2040.h"
 
 #define JTAG_OUT_MASK ((1u << PIN_JTAG_TCK) | (1u << PIN_JTAG_TMS) | (1u << PIN_JTAG_TDI))
 #define JTAG_LOOP_OVERHEAD_CYCLES 6u
@@ -26,10 +27,8 @@ static inline void jtag_port_init(void) {
     gpio_set_slew_rate(PIN_JTAG_TCK, GPIO_SLEW_RATE_FAST);
 }
 
-static inline void jtag_port_enable(bool en) {
-    if (en) sio_hw->gpio_oe_set = JTAG_OUT_MASK;
-    else    sio_hw->gpio_oe_clr = JTAG_OUT_MASK;
-}
+/* Output enable goes through the HAL: it keeps the pins Hi-Z while the FPGA rails are off (C3). */
+static inline void jtag_port_enable(bool en) { hal_jtag_oe(en); }
 
 static inline void jtag_port_write(bool tck, bool tms, bool tdi) {
     uint32_t v = ((uint32_t)tck << PIN_JTAG_TCK) | ((uint32_t)tms << PIN_JTAG_TMS) |

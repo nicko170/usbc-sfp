@@ -32,10 +32,12 @@
 
 /* ---- FPGA configuration control (GW5AT-15, UG720/UG984) ------------------------------------ */
 #define PIN_FPGA_DONE               3   /* <- DONE (open-drain, ext 4.7k pull-up to VCCIO3)      */
-#define PIN_FPGA_RECONFIG_N         20  /* -> RECONFIG_N, driven open-drain by firmware (ext
-                                         *    4.7k pull-up to VCCIO3, 1k series per UG984 fig3-1) */
-#define PIN_FPGA_READY              21  /* <> READY (open-drain, ext 4.7k pull-up); firmware only
-                                         *    ever pulls it low (holds off configuration)         */
+#define PIN_FPGA_RECONFIG_N         20  /* -> RECONFIG_N: Hi-Z (ext 4.7k pull-up to VCCIO3 keeps it high,
+                                         *    1k series per UG984 fig3-1) through power-up; firmware only
+                                         *    pulses it low (>= 25 ns, UG720 Trecfglw) to re-configure   */
+#define PIN_FPGA_READY              21  /* <> READY (open-drain, ext 4.7k pull-up); firmware holds it low
+                                         *    from before the first rail until debounced PG + 1 ms, which
+                                         *    delays configuration (C3)                               */
 
 /* ---- FPGA JTAG (DirtyJTAG probe). Any GPIOs; keep the four on one side, short, 33R series on
  *      TCK/TDO at the source, 4.7k pull-down on TCK (UG984 fig 4-1). Also bring the four nets +
@@ -47,8 +49,9 @@
 #define PIN_JTAG_TDO                19
 
 /* ---- FPGA SPI configuration flash (W25Q128JV or similar on the FPGA MSPI pins), shared bus:
- *      the RP2040 drives it ONLY while the FPGA is held in reconfiguration (RECONFIG_N low and
- *      READY low) — see fpga_ctrl.c. 33R series resistors on all four RP2040 lines.
+ *      the RP2040 drives it ONLY with PWR_EN_AUX on and PWR_EN_CORE off (FPGA VCC off, MSPI pins in
+ *      the DS981 Table 3-10 hot-socket Hi-Z state) — see fpga_ctrl.c / hal_rp2040.c. 100R series
+ *      resistors on all four RP2040 lines (were 33R); Hi-Z whenever the FPGA rails are off.
  *      [fixed-fn] SPI1: RX ∈ {8,12,28}, SCK ∈ {10,14,26}, TX ∈ {11,15,27}; CS is a plain GPIO.  */
 #define PIN_FLASH_MISO              8   /* <- flash DO/IO1 (FPGA DIN)                            */
 #define PIN_FLASH_CS_N              9   /* -> flash /CS (FPGA MCS_N); 10k pull-up on the flash side */
@@ -62,7 +65,8 @@
 #define PIN_SFP_MOD_ABS             6   /* <- high = no module                                   */
 #define PIN_SFP_TX_FAULT            7   /* <- high = fault                                       */
 #define PIN_SFP_RX_LOS              12  /* <- high = loss of signal                              */
-#define PIN_SFP_TX_DISABLE          13  /* -> high = laser off (module has its own pull-up)      */
+#define PIN_SFP_TX_DISABLE          13  /* -> Hi-Z = laser off (4.7k pull-up to 3V3_SFP); driven
+                                         *    low only once the module is admitted                   */
 #define PIN_SFP_RS0                 14  /* -> rate select 0 (Rx)                                 */
 #define PIN_SFP_RS1                 15  /* -> rate select 1 (Tx)                                 */
 
@@ -95,7 +99,8 @@
 
 /* Electrical parameters are not pins: shared by the placeholder and the generated allocation. */
 #define FPGA_UART_BAUD              3000000u   /* C2: UARTBone 8N1 */
-#define FLASH_SPI_HZ                20000000u
+#define FLASH_SPI_HZ                20000000u   /* kept with 100R series: read-path budget in
+                                                 * docs/MGMT_PROTOCOL.md s5, tests/test_hal_pins.c */
 #define SFP_I2C_HZ                  100000u    /* SFF-8431: 100 kHz max for A0h/A2h */
 
 #endif /* OPENSFP_BOARD_PINS_H */
