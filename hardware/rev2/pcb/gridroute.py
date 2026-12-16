@@ -48,7 +48,7 @@ LCOST = [1.25, 1.0, 1.6, 1.0]  # keep F.Cu for the GND pour, L4 for its GND fill
 VIA_COST = 24.0               # cells (1.2 mm of track)
 EDGE = 0.3
 PROX, PROX_COST = 0.6, 2.0    # pin surroundings other nets pay extra for (leave escape room)
-REPAIR_ITERS, REPAIR_MAX_NETS = 40, 8
+REPAIR_ITERS, REPAIR_MAX_NETS = 80, 40
 BLAME = 0.25                  # a connection blocks a lost one if its copper is this close to the ideal path
 ESC_LEN = 1.0                 # reserved radial escape from each BGA fan-out via
 SPOKE_ROOM = 0.6              # inner-layer free ring around GND THT pads (thermal spokes)
@@ -245,8 +245,8 @@ class Router:
         the DRU's 0.075 mm copper / 0.1 mm hole clearances replace the netclass ones"""
         for kname, k in CLASSES.items():
             c = BGA_CLR if bga else max(clr_item, k["clr"])
-            gt = c + k["w"] / 2 + k.get("margin", MARGIN)
-            gv = max(c + k["vr"], k["vh"] + (BGA_HOLE if bga else HOLE_TRK)) + k.get("margin", MARGIN)
+            gt = c + k["w"] / 2 + (k.get("margin", MARGIN) if bga else MARGIN)
+            gv = max(c + k["vr"], k["vh"] + (BGA_HOLE if bga else HOLE_TRK)) + (k.get("margin", MARGIN) if bga else MARGIN)
             for L in layers:
                 if L in RL:
                     for poly in (polys_at(L, gt) if polys_at else self._grow(item, L, gt)):
@@ -262,11 +262,11 @@ class Router:
 
     def _add_hole(self, x, y, hr, nid, plated, bga=False):
         for kname, k in CLASSES.items():
-            rt = hr + (BGA_HOLE if bga else (PTH_TRK if plated else HOLE_TRK)) + k["w"] / 2 + k.get("margin", MARGIN)
+            rt = hr + (BGA_HOLE if bga else (PTH_TRK if plated else HOLE_TRK)) + k["w"] / 2 + (k.get("margin", MARGIN) if bga else MARGIN)
             for li in range(NL):
                 mark(self.fixed[kname][li], poly_mask(circle_pts(x, y, rt)), nid)
-            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vh"] + HOLE_HOLE + k.get("margin", MARGIN))), BLOCK)
-            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vr"] + HOLE_TRK + k.get("margin", MARGIN))), nid)
+            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vh"] + HOLE_HOLE + (k.get("margin", MARGIN) if bga else MARGIN))), BLOCK)
+            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vr"] + HOLE_TRK + (k.get("margin", MARGIN) if bga else MARGIN))), nid)
 
     def _build(self):
         b = self.b
@@ -291,7 +291,7 @@ class Router:
                     if p.GetNetname() == "GND":     # room for the inner pours' thermal spokes
                         r = max(mm(p.GetSize().x), mm(p.GetSize().y)) / 2 + SPOKE_ROOM
                         for kname, k in CLASSES.items():
-                            for L in ("In2.Cu", "In3.Cu"):
+                            for L in ("In2.Cu", "In3.Cu", "B.Cu"):
                                 mark(self.fixed[kname][RL.index(L)], poly_mask(circle_pts(x, y, r + k["w"] / 2)), nid)
         for t in b.GetTracks():
             nid = self._item_id(t.GetNetCode())
@@ -309,9 +309,9 @@ class Router:
                 for kname, k in CLASSES.items():
                     g = BGA_CLR if bga else max(clr, k["clr"])
                     if L in RL:
-                        mark(self.fixed[kname][RL.index(L)], poly_mask(capsule_pts(a, c, r + g + k["w"] / 2 + k.get("margin", MARGIN))),
+                        mark(self.fixed[kname][RL.index(L)], poly_mask(capsule_pts(a, c, r + g + k["w"] / 2 + (k.get("margin", MARGIN) if bga else MARGIN))),
                              nid)
-                    gv = max(g + k["vr"], k["vh"] + (BGA_HOLE if bga else HOLE_TRK)) + k.get("margin", MARGIN)
+                    gv = max(g + k["vr"], k["vh"] + (BGA_HOLE if bga else HOLE_TRK)) + (k.get("margin", MARGIN) if bga else MARGIN)
                     mark(self.vfixed[kname], poly_mask(capsule_pts(a, c, r + gv)), nid)
         areas = [z for z in b.Zones() if z.GetIsRuleArea() and not z.GetZoneName().startswith("ACVOID_")]
         for fp in b.GetFootprints():
@@ -353,10 +353,6 @@ class Router:
                 raise RuntimeError(f"unexpected copper zone on a signal layer: {z.GetZoneName()}")
             ol = z.Outline()
             poly = [bxy(ol.CVertex(i)) for i in range(ol.TotalVertices())]
-            if z.GetNetname() == "0V9_CORE":    # big plane: tracks may cut through it, at a price
-                paint_val(self.prox[RL.index("In3.Cu")], poly_mask(poly), PLANE_ID)
-                mark(self.fixed["pwr_l4"][RL.index("In3.Cu")], poly_mask(poly), BLOCK)   # not 1.7 mm wide ones
-                continue
             for kname, k in CLASSES.items():
                 x0, y0, mk = poly_mask(poly)
                 n = int(math.ceil((zones.ZONE_CLR + k["w"] / 2 + MARGIN) / G)) + 1
@@ -566,18 +562,18 @@ class Router:
         nid = self.netid[net]
         for kn, kk in CLASSES.items():
             g = max(k["clr"], kk["clr"])
-            gv = max(g + kk["vr"], kk["vh"] + HOLE_TRK) + kk.get("margin", MARGIN)
+            gv = max(g + kk["vr"], kk["vh"] + HOLE_TRK) + MARGIN
             for (L, a, c) in segs:
-                mark(self.fixed[kn][RL.index(L)], poly_mask(capsule_pts(a, c, k["w"] / 2 + g + kk["w"] / 2 + kk.get("margin", MARGIN))),
+                mark(self.fixed[kn][RL.index(L)], poly_mask(capsule_pts(a, c, k["w"] / 2 + g + kk["w"] / 2 + MARGIN)),
                      nid)
                 mark(self.vfixed[kn], poly_mask(capsule_pts(a, c, k["w"] / 2 + gv)), nid)
             for (x, y) in vias:
-                m = poly_mask(circle_pts(x, y, max(k["vr"] + g, k["vh"] + HOLE_TRK) + kk["w"] / 2 + kk.get("margin", MARGIN)))
+                m = poly_mask(circle_pts(x, y, max(k["vr"] + g, k["vh"] + HOLE_TRK) + kk["w"] / 2 + MARGIN))
                 for li in range(NL):
                     mark(self.fixed[kn][li], m, nid)
                 mark(self.vfixed[kn], poly_mask(circle_pts(x, y, max(k["vr"] + g + kk["vr"], k["vh"] + HOLE_TRK + kk["vr"],
-                                                                     kk["vh"] + HOLE_TRK + k["vr"]) + kk.get("margin", MARGIN))), nid)
-                mark(self.vfixed[kn], poly_mask(circle_pts(x, y, k["vh"] + kk["vh"] + HOLE_HOLE + kk.get("margin", MARGIN))), BLOCK)
+                                                                     kk["vh"] + HOLE_TRK + k["vr"]) + MARGIN)), nid)
+                mark(self.vfixed[kn], poly_mask(circle_pts(x, y, k["vh"] + kk["vh"] + HOLE_HOLE + MARGIN)), BLOCK)
         rec = self.routes.setdefault(net, {"segs": [], "vias": [], "w": k["w"], "vd": k["vd"], "drill": k["drill"]})
         rec.setdefault("parts", []).append({"cls": k["name"], "w": k["w"], "vd": k["vd"], "drill": k["drill"], "segs": segs,
                                             "vias": vias})
@@ -832,10 +828,9 @@ def run(board, only=None, rounds=1):
     for it in range(REPAIR_ITERS):
         if not n:
             break
-        target = next((f for f in fails if f[0] not in tried), None)
-        if target is None:
+        fnet = next((f for f in failed if f not in tried), None)
+        if fnet is None:
             break
-        fnet = target[0]
         tried.add(fnet)
         rebuild({})
         probes = [probe(net, i, j) for (key, net, i, j) in conns if net == fnet]
@@ -843,6 +838,7 @@ def run(board, only=None, rounds=1):
         cells = np.unique(np.concatenate(probes)) if probes else np.zeros(0, np.int64)
         blockers = [o for o, rec in routes.items() if o != fnet and np.intersect1d(cells, near_cells(rec)).size]
         if len(blockers) > REPAIR_MAX_NETS:
+            print(f"gridroute: repair {fnet}: {len(blockers)} blockers, skipped", flush=True)
             continue
         keep = {o: rec for o, rec in routes.items() if o != fnet and o not in blockers}
         rebuild(keep)
@@ -895,8 +891,23 @@ def apply(board, path=OUT):
     d = json.loads(Path(path).read_text())
     if d.get("board") != signature(board):
         raise RuntimeError(f"{path} was routed for a different pre-routed board: run `make -C hardware/rev2 route`")
+    vias = {}
+    for t in board.GetTracks():
+        if t.GetClass() == "PCB_VIA":
+            vias.setdefault(t.GetNetname(), []).append((*bxy(t.GetPosition()), mm(t.GetWidth(pcbnew.F_Cu)) / 2))
+    for (n, x, y, dd, dr) in d["vias"]:
+        vias.setdefault(n, []).append((x, y, dd / 2))
+
+    def snap(n, x, y):
+        """a route that ends on a via's copper ends at its centre (KiCad connects track ends to via centres)"""
+        for (vx, vy, r) in vias.get(n, ()):
+            if math.hypot(x - vx, y - vy) <= r + 1e-6:
+                return vx, vy
+        return x, y
     for (n, L, x0, y0, x1, y1, w) in d["tracks"]:
-        track(board, n, L, [(x0, y0), (x1, y1)], w)
+        a, b = snap(n, x0, y0), snap(n, x1, y1)
+        if a != b:
+            track(board, n, L, [a, b], w)
     for (n, x, y, dd, dr) in d["vias"]:
         via(board, n, x, y, d=dd, drill=dr)
 

@@ -31,8 +31,11 @@ PLANE_MIN_W = 0.08        # webs between 0.5 mm-pitch vias: 0.5 - 2 x (0.125 + 0
 BGA_MARGIN = 0.3          # BGA_FANOUT rule area: ball field + 0.3 mm (the escape-via ring stays outside)
 
 # L4 power regions (board mm polygons); priority: higher wins where they overlap
-CORE = [(40.4, 0.4), (66.9, 0.4), (66.9, 7.3), (62.6, 7.3), (62.6, 11.6), (60.3, 11.6), (60.3, 19.0),
-        (44.6, 19.0), (44.6, 25.2), (40.4, 25.2)]
+# CORE is kept compact (ball field, its decap pockets and the feed arm to R105/R126) so that L4 around the
+# BGA stays free for routing; L4 GND fill takes the rest
+CORE = [(46.9, 0.9), (50.2, 0.9), (50.2, 5.1), (55.1, 5.1), (55.1, 5.6), (62.5, 5.6), (62.5, 4.1), (64.9, 4.1),
+        (64.9, 7.4), (55.1, 7.4), (55.1, 14.0), (55.4, 14.0), (55.4, 18.4), (42.6, 18.4), (42.6, 25.2),
+        (40.4, 25.2), (40.4, 14.0), (46.9, 14.0)]
 # AQ's decap leg starts at x 55.45 so the CORE decaps C131/C128 (x 53.95/54.95) stay on the CORE plane
 AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 17.6), (55.45, 17.6), (55.45, 14.0),
       (47.9, 14.0)]

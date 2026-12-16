@@ -29,7 +29,11 @@ def apply(board, fps, ses=SES, grid=True, pours=True):
             if (t.GetClass(), t.GetStart().x, t.GetStart().y, t.GetEnd().x, t.GetEnd().y, t.GetLayer()) in locked:
                 t.SetLocked(True)
     if grid:
+        import cleanup
         import gridroute
         gridroute.apply(board)
+        n = cleanup.apply(board)
+        if n:
+            print(f"lowspeed: removed {n} dead-end vias/tracks")
     if pours:
         zones.pours(board)
