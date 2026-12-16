@@ -30,6 +30,7 @@ from test.test_core_cdc_ncm import ntb16, ntb16_linux, parse_ntb16
 
 from ncm_bridge import ncm_descriptors, NCMBridgeConfig
 from ip.datapath10g import NCM10GDatapath
+from ip.csr_regs import add_runtime_serial
 
 class LoopbackPMA(LiteXModule):
     """PMA model: TX blocks looped to RX (one cycle), clock enable gap every 33 cycles."""
@@ -57,8 +58,9 @@ class DUT(LiteXModule):
     def __init__(self, cfg, link_words=1):
         self.phy = phy = PHYStandIn()
         dw = 32*link_words
+        descriptors = ncm_descriptors(cfg)
         self.core = core = USB3DeviceCore(phy if link_words == 1 else PairsPHY(phy, self, 2),
-            125e6/link_words, ncm_descriptors(cfg),
+            125e6/link_words, descriptors,
             endpoints=[
                 USB3BulkIN(ept=1,  max_burst=cfg.max_burst, data_width=dw),
                 USB3BulkOUT(ept=2, max_burst=cfg.max_burst, data_width=dw, with_zlp=True),
@@ -69,6 +71,9 @@ class DUT(LiteXModule):
         self.ncm = NCM10GDatapath(core.ep0, eps[0], eps[1], eps[2], pma,
             bank_words=cfg.bank_words, ring_words=cfg.ring_words, ntb_in_default=cfg.ntb_in_max,
             max_datagrams=cfg.max_datagrams, count_125us=32)
+        self.serial0 = Signal(32)
+        self.serial1 = Signal(32)
+        add_runtime_serial(self, core.ep0, descriptors, self.serial0, self.serial1)
 
 def pad60(d):
     return list(d) + [0]*max(0, 60 - len(d))
@@ -157,8 +162,54 @@ class TestE2ENCM10G(unittest.TestCase):
         for n in res["ntbs"]:
             self.assertTrue(len(n) <= 16384 and len(n) % 1024 != 0)
 
+    def test_set_ntb_input_size_respected(self):
+        rng = random.Random(13)
+        frames = [[rng.randrange(256) for _ in range(n)] for n in [700, 700, 700, 1514, 100, 100]]
+        def scenario(dut, host, res):
+            self.assertTrue((yield from pyhost_control_out(host,
+                setup_packet(0x21, NCM_SET_NTB_INPUT_SIZE, 0, 0, 4), list(le32(2048)))))
+            for _ in range(20000):
+                if (yield dut.ncm.link_up):
+                    break
+                yield
+            seq = send_transfer(host, ntb16_linux(frames), 0)
+            # Let the frames queue in the ring before reading (multi-datagram NTBs possible).
+            for _ in range(3000):
+                yield
+            yield from read_ntbs(host, len(frames), 0, res)
+        res = self.run_e2e(scenario)
+        got = [d for n in res["ntbs"] for d in parse_ntb16(n)]
+        self.assertEqual(got, [pad60(f) for f in frames])
+        self.assertTrue(all(len(n) <= 2048 for n in res["ntbs"]))
+        self.assertTrue(any(len(parse_ntb16(n)) > 1 for n in res["ntbs"]))
+
 class TestE2ENCM10GWide(TestE2ENCM10G):
     link_words = 2
+
+class TestSerial(unittest.TestCase):
+    def test_serial_descriptor_runtime_and_fallback(self):
+        cfg = NCMBridgeConfig(bank_words=256, ring_words=512)
+        dut  = DUT(cfg, 1)
+        host = PyHost(dut.phy)
+        res  = {}
+        def utf16(s):
+            return [34, 3] + [b for c in s for b in (ord(c), 0)]
+        def scenario():
+            yield from pyhost_link_init(host)
+            res["fallback"] = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0303, 0x0409, 255))
+            yield dut.serial0.eq(0x01234567)
+            yield dut.serial1.eq(0x89abcdef)
+            res["runtime"] = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0303, 0x0409, 255))
+            res["product"] = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0302, 0x0409, 255))
+            res["device"]  = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0100, 0, 18))
+        run_simulation(dut, [host.driver(), host.monitor(), scenario()],
+            clocks={"sys": 16, "eth_tx": 16, "eth_rx": 16})
+        self.assertEqual(res["fallback"], utf16("0000000000000000"))
+        self.assertEqual(res["runtime"], utf16("0123456789ABCDEF"))
+        self.assertEqual(bytes(res["product"][2::2]).decode(), "OpenSFP-USB NCM")
+        d = bytes(res["device"])
+        self.assertEqual(struct.unpack_from("<HHH", d, 2)[0], 0x0320)   # bcdUSB.
+        self.assertEqual(struct.unpack_from("<HH", d, 8), (0x1209, 0xf1be)) # C6.
 
 if __name__ == "__main__":
     unittest.main()
