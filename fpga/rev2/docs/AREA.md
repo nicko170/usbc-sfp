@@ -14,6 +14,24 @@ netlist: cells named after the Migen signals they drive, anonymous cells follow 
 | USB core `link_words=1` @125 MHz (no PIPE CDC/word pairs; 32-bit CRCs/endpoints), CDC depth 16 | 11,556 syn / 11,540 P&R | 22 / 23 | −3.4k |
 | + UARTBone + C4 CSRs + counters + lane select + LEDs + runtime serial | 13,030 syn / 12,978 P&R | 23 | |
 | + timing work (pipelining, registered control/event paths, crc32 non-cascade), DPP prefetch / descriptor FIFOs in BSRAM | 13,202 P&R | 31 | sys 120.25 MHz (b4) |
+| + TX framer compares split, events registered; P&R place_option 3 / route_option 2 (**gate**) | **13,414 P&R** | **31** | **all clocks met** (b5a) |
+
+## Gate result (b5a, `ncm_bridge.py` defaults, Gowin 1.9.12.04)
+
+`tools/gowin_budget.py`: exit 0. Logic 13,414 / 15,120 (11,864 LUT, 1,238 ALU, 52 SSRAM), 6,574
+registers, BSRAM 31 / 35.
+
+| Clock | Constraint | Fmax | Setup slack | Hold slack |
+|---|---|---|---|---|
+| sys (USB core, NCM, CSRs) | 125.000 MHz | 125.283 MHz | +0.018 ns | +0.165 ns |
+| eth_tx (GTR12 lane 2 TX) | 161.134 MHz | 161.454 MHz | +0.012 ns | +1.219 ns |
+| eth_rx (lane 2 recovered) | 161.134 MHz | 163.579 MHz | +0.093 ns | +0.199 ns |
+| tx (USB GTR12 TX) | 125.000 MHz | 172.490 MHz | +2.203 ns | +0.179 ns |
+| rx (USB recovered) | 125.000 MHz | 170.628 MHz | +2.139 ns | +0.173 ns |
+| clk_fabric | 25 MHz | 437.9 MHz | | |
+
+Margins are thin (P&R option sensitive: place_option 4 gives sys 120.4 MHz on the same netlist);
+headroom 86 logic / 4 BSRAM.
 
 ## Per block (b4 P&R netlist, vg_attrib, logic)
 
