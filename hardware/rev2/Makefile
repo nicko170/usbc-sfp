@@ -6,7 +6,7 @@ HW_VENV    ?= $(dir $(GIT_COMMON)).venv-hw
 PY         ?= $(if $(wildcard $(HW_VENV)/bin/python),$(HW_VENV)/bin/python,python3)
 PROJ       := opensfp_rev2
 
-.PHONY: all project sch pcb check fab stock cost render test lib-check
+.PHONY: all project sch pcb check fab stock cost render test lib-check pinmap
 all: test
 
 project:
@@ -17,6 +17,9 @@ sch: project
 
 pcb:
 	$(PY) pcb/build_pcb.py
+
+pinmap: sch
+	$(PY) scripts/export_pinmap.py
 
 lib-check:
 	$(PY) lib/check_lib.py
