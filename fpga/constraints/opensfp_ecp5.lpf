@@ -1,0 +1,63 @@
+# OpenSFP-USB Rev 1.0 — Lattice ECP5-5G (LFE5UM5G-25F-8BG381C) Pin Constraints
+# Matches hardware/scripts/board_spec.py & KiCad schematic U2 (BG381 0.8mm)
+
+FREQUENCY PORT "clk_156m25" 156.25 MHz;
+FREQUENCY PORT "gpif_pclk"  160.00 MHz;
+
+# Primary 156.25 MHz Global Clock (from CDCLVD1204 OUT3)
+LOCATE COMP "clk_156m25" SITE "P3";
+IOBUF  PORT "clk_156m25" IO_TYPE=LVDS;
+
+# Reset Supervisor (TPS3808G01)
+LOCATE COMP "sys_rst_n" SITE "C4";
+IOBUF  PORT "sys_rst_n" IO_TYPE=LVCMOS18 PULLMODE=UP;
+
+# FX20 32-Bit WideLink GPIF III Interface (Banks 2, 3, 6 @ 1.8V LVCMOS18)
+LOCATE COMP "gpif_pclk"        SITE "L5";
+IOBUF  PORT "gpif_pclk"        IO_TYPE=LVCMOS18;
+LOCATE COMP "gpif_slwr_n"      SITE "A6";
+LOCATE COMP "gpif_slrd_n"      SITE "B6";
+LOCATE COMP "gpif_sloe_n"      SITE "C6";
+LOCATE COMP "gpif_flag_tx_rdy" SITE "A7";
+LOCATE COMP "gpif_flag_rx_rdy" SITE "B7";
+IOBUF  PORT "gpif_slwr_n"      IO_TYPE=LVCMOS18;
+IOBUF  PORT "gpif_slrd_n"      IO_TYPE=LVCMOS18;
+IOBUF  PORT "gpif_sloe_n"      IO_TYPE=LVCMOS18;
+IOBUF  PORT "gpif_flag_tx_rdy" IO_TYPE=LVCMOS18 SLEWRATE=FAST;
+IOBUF  PORT "gpif_flag_rx_rdy" IO_TYPE=LVCMOS18 SLEWRATE=FAST;
+
+# FX20 SPI Control & IRQ (1.8V LVCMOS18)
+LOCATE COMP "spi_cs_n" SITE "D3";
+LOCATE COMP "spi_sck"  SITE "E3";
+LOCATE COMP "spi_mosi" SITE "F3";
+LOCATE COMP "spi_miso" SITE "G3";
+LOCATE COMP "fpga_irq" SITE "H3";
+IOBUF  PORT "spi_cs_n" IO_TYPE=LVCMOS18;
+IOBUF  PORT "spi_sck"  IO_TYPE=LVCMOS18;
+IOBUF  PORT "spi_mosi" IO_TYPE=LVCMOS18;
+IOBUF  PORT "spi_miso" IO_TYPE=LVCMOS18;
+IOBUF  PORT "fpga_irq" IO_TYPE=LVCMOS18;
+
+# TI TLK10232 IEEE 802.3 Clause 45 MDIO (1.8V LVCMOS18)
+LOCATE COMP "mdio_mdc"  SITE "M18";
+LOCATE COMP "mdio_out"  SITE "N18";
+IOBUF  PORT "mdio_mdc"  IO_TYPE=LVCMOS18;
+IOBUF  PORT "mdio_out"  IO_TYPE=LVCMOS18 PULLMODE=UP;
+
+# SFP+ SFF-8472 I2C & Sideband Control Pins (Bank 8 @ 3.3V / 1.8V level-safe open-drain)
+LOCATE COMP "sfp_scl_oe"     SITE "P18";
+LOCATE COMP "sfp_sda_oe"     SITE "R18";
+LOCATE COMP "sfp_tx_disable" SITE "T18";
+LOCATE COMP "sfp_rx_los"     SITE "U18";
+LOCATE COMP "sfp_mod_abs"    SITE "V18";
+LOCATE COMP "sfp_tx_fault"   SITE "W18";
+LOCATE COMP "sfp_rs0"        SITE "U17";
+LOCATE COMP "sfp_rs1"        SITE "V17";
+
+# Bezel Status LEDs
+LOCATE COMP "led_usb20g"  SITE "G18";
+LOCATE COMP "led_10g_lnk" SITE "H18";
+LOCATE COMP "led_act_los" SITE "J18";
+IOBUF  PORT "led_usb20g"  IO_TYPE=LVCMOS18;
+IOBUF  PORT "led_10g_lnk" IO_TYPE=LVCMOS18;
+IOBUF  PORT "led_act_los" IO_TYPE=LVCMOS18;
