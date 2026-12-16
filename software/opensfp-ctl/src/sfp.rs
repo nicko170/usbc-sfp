@@ -93,31 +93,3 @@ pub fn parse_sfp_pages(a0: &[u8; 128], a2: &[u8; 128]) -> SfpTelemetry {
         warn_flags: u16::from_be_bytes([a2[116], a2[117]]),
     }
 }
-
-/// Generates a realistic Finisar 10GBASE-SR 850nm EEPROM & DDM fixture for `--mock` and tests.
-pub fn sample_10g_sr_pages() -> ([u8; 128], [u8; 128]) {
-    let mut a0 = [0u8; 128];
-    let mut a2 = [0u8; 128];
-
-    a0[0] = 0x03; // SFP/SFP+
-    a0[2] = 0x07; // LC
-    a0[3] = 0x10; // 10GBASE-SR
-    a0[20..36].copy_from_slice(b"FINISAR CORP.   ");
-    a0[40..56].copy_from_slice(b"FTLX8574D3BCL   ");
-    a0[56..60].copy_from_slice(b"A   ");
-    a0[60..62].copy_from_slice(&850u16.to_be_bytes());
-    a0[63] = a0[0..63].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
-
-    a0[68..84].copy_from_slice(b"OSFP20261216001 ");
-    a0[92] = 0x68; // DDM implemented, internal cal
-    a0[95] = a0[64..95].iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
-
-    // Temp = 41.25 C (0x2940), Vcc = 3.310 V (33100), Bias = 6.20 mA (3100),
-    // TX = 0.562 mW (-2.50 dBm -> 5623), RX = 0.316 mW (-5.00 dBm -> 3162)
-    a2[96..98].copy_from_slice(&(0x2940i16).to_be_bytes());
-    a2[98..100].copy_from_slice(&33100u16.to_be_bytes());
-    a2[100..102].copy_from_slice(&3100u16.to_be_bytes());
-    a2[102..104].copy_from_slice(&5623u16.to_be_bytes());
-    a2[104..106].copy_from_slice(&3162u16.to_be_bytes());
-    (a0, a2)
-}

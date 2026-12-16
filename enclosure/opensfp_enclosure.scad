@@ -1,3 +1,4 @@
+// NOTE: rev1 dimensions; rework for rev2 outline pending (rev2 uses GW5AT-15 + RP2040, no FX20/ECP5/TLK10232).
 // OpenSFP-USB Rev 1.0 — CNC 6061-T6 Aluminum Heatsink Enclosure
 // Fits 118.0 x 46.0 x 1.60 mm 6-layer PCB with direct thermal pad coupling
 // to CYUSB4024 (FX20), LFE5UM5G-25F (ECP5), TLK10232 (10G PHY), and SFP+ Cage.

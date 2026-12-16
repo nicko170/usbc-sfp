@@ -1,0 +1,11 @@
+{
+ "C1525": {"componentCode":"C1525","componentModelEn":"CL05B104KO5NNNC","stockCount":5000000,
+  "componentLibraryType":"base","preferredComponentFlag":false,
+  "componentPrices":[{"startNumber":1,"endNumber":9,"productPrice":0.0090},{"startNumber":10,"endNumber":99,"productPrice":0.0058},{"startNumber":100,"endNumber":-1,"productPrice":0.0040}]},
+ "C9999": {"componentCode":"C9999","componentModelEn":"LOWPART","stockCount":8,
+  "componentLibraryType":"base","preferredComponentFlag":false,
+  "componentPrices":[{"startNumber":1,"endNumber":-1,"productPrice":1.0}]},
+ "C7777": {"componentCode":"C7777","componentModelEn":"EXTPART","stockCount":900,
+  "componentLibraryType":"expand","preferredComponentFlag":false,
+  "componentPrices":[{"startNumber":1,"endNumber":-1,"productPrice":0.5}]}
+}
