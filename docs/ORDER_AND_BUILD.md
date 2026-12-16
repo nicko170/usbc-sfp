@@ -10,12 +10,14 @@ Upload **`hardware/gerbers/opensfp_usb_rev1_gerbers.zip`** directly to JLCPCB or
 | **Dimensions** | `96.0 mm × 44.0 mm` |
 | **PCB Thickness** | `1.6 mm` |
 | **Layer Stackup** | **`JLC06161H-3313`** (Controlled Impedance) |
-| **Impedance Control** | **Yes** — `90 Ω ±10%` diff (L1: 0.145/0.145 mm), `100 Ω ±10%` diff (L1: 0.125/0.175 mm), `50 Ω ±10%` SE |
+| **Impedance Control** | **Yes** — `90 Ω ±10%` diff (L1: 0.155/0.135 mm), `100 Ω ±10%` diff (L1: 0.140/0.175 mm), `50 Ω ±10%` SE (L3: 0.135 mm) |
 | **Outer / Inner Copper** | `1 oz` outer (`F.Cu`, `B.Cu`), `0.5 oz` inner (`In1`–`In4`) |
 | **Surface Finish** | **ENIG (Electroless Nickel Immersion Gold)** — required for 0.75 mm / 0.80 mm BGA planarity |
 | **Solder Mask / Silkscreen** | Matte Black / White |
 | **Via Covering** | **Epoxy Filled & Capped (VIPPO / POFV)** (included standard on JLCPCB 6-layer!) |
-| **Min Via / Trace** | `0.20 mm` drill / `0.45 mm` pad, `0.125 mm` trace (standard mechanical drill — zero HDI surcharge) |
+| **Min Via / Trace** | `0.18 mm` drill / `0.36 mm` pad (`0.09 mm` annular ring), `0.100 mm` min trace / `0.09 mm` min clearance (JLCPCB 6L standard — zero HDI surcharge) |
+
+> **Mandatory Pre-Fab Step:** Complete all 5 vendor pinout/schematic sign-off checks in [docs/PRE_ORDER_CHECKLIST.md](PRE_ORDER_CHECKLIST.md) before clicking Order.
 
 ---
 

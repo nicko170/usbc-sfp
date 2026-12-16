@@ -29,18 +29,19 @@
 
 | Path | Description |
 |---|---|
-| `docs/` | Architecture spec (`ARCHITECTURE.md`), power/clock/SI analysis, ordering & assembly guide (`ORDER_AND_BUILD.md`), full BOM pricing analysis (`PRICING.md`). |
-| `hardware/kicad/` | KiCad schematic (`opensfp_usb.kicad_sch`), routed 6-layer PCB (`opensfp_usb.kicad_pcb`), project (`opensfp_usb.kicad_pro`). |
-| `hardware/scripts/` | Reproducible Python generators for schematic, PCB layout/routing, RS-274X Gerbers, Excellon drill, CPL, BOM, and DRC/SI verification (`verify_pcb.py`). |
-| `hardware/gerbers/` | Production-ready Gerber (`*.gtl`, `*.g1`–`*.g4`, `*.gbl`, soldermask, silkscreen, paste, board outline) and Excellon drill (`*.drl`) ZIP ready for JLCPCB/PCBWay. |
-| `hardware/bom/` | Master BOM (`bom_priced.csv`), JLCPCB SMT BOM (`jlcpcb_bom.csv`), and pick-and-place CPL (`jlcpcb_cpl.csv`). |
+| `docs/` | Architecture spec (`ARCHITECTURE.md`), pre-order tape-out checklist (`PRE_ORDER_CHECKLIST.md`), ordering & assembly guide (`ORDER_AND_BUILD.md`), full BOM pricing analysis (`PRICING.md`). |
+| `hardware/kicad/` | KiCad 9 schematic (`opensfp_usb.kicad_sch` + PDF), routed 6-layer PCB (`opensfp_usb.kicad_pcb`), project (`opensfp_usb.kicad_pro`), and KiCad 9 DRC report (`drc_report.json`). |
+| `hardware/scripts/` | Reproducible Python generators: 6-layer clearance-aware router + KiCad 9 zone filler (`route_and_build_kicad.py`), KiCad 9 export/raytrace runner (`kicad_build_and_render.py`), physics SI/impedance solver (`si_impedance_audit.py`), BOM/pricing generator (`generate_manufacturing.py`), and verification suite (`verify_pcb.py`). |
+| `hardware/gerbers/` | Native KiCad 9 exported RS-274X Gerbers, Excellon drills, and ready-to-upload JLCPCB/PCBWay ZIP (`opensfp_usb_rev1_gerbers.zip`). |
+| `hardware/3d/` | Mechanical 3D STEP assembly exported by KiCad 9 (`opensfp_usb.step`) + datasheet VRML models for Molex `74441-0010` & TE `2007198-1`. |
+| `hardware/bom/` | Master priced BOM (`bom_priced.csv`), JLCPCB SMT BOM (`jlcpcb_bom.csv`), and KiCad 9 pick-and-place CPL (`kicad_cpl.csv`). |
 | `enclosure/` | Parametric OpenSCAD + STL/OBJ machined aluminum heatsink enclosure (`opensfp_enclosure.scad`). |
 | `fpga/rtl/` | Clean-room MIT-licensed Verilog RTL for Lattice ECP5-5G (`xaui_pcs.v`, `xgmii_mac_tx.v`, `xgmii_mac_rx.v`, `crc32_64b.v`, `async_fifo.v`, `gpif3_bridge.v`, `mdio_c45_master.v`, `i2c_sfp_master.v`, `spi_ctrl_slave.v`, `opensfp_top.v`). |
 | `fpga/sim/` | Comprehensive Icarus Verilog testbenches for every RTL block + full end-to-end TX→XAUI→RX packet loopback. |
 | `fpga/constraints/` | Lattice ECP5-5G `LFE5UM5G-25F-8BG381C` pin constraints (`.lpf`) and Yosys/nextpnr build scripts. |
 | `firmware/` | Bare-metal ARM Cortex-M4F C firmware for Infineon `CYUSB4024` (USB CDC-NCM NTB-16 framing, TLK10232 Clause-45 MDIO init, SFF-8472 SFP+ DDM parser, GPIF III DMA descriptors, vendor control protocol) + host unit tests. |
 | `software/opensfp-ctl/` | Cross-platform Rust CLI (`opensfp-ctl`) for live optical power/temperature/voltage DDM readout, EEPROM decoding, MDIO Clause-45 register access, PRBS/loopback testing, and mock hardware simulation. |
-| `renders/` | Photorealistic 3D Blender Cycles renders (top, isometric, cutaway, exploded enclosure) and 2D routed 6-layer PCB & schematic diagrams. |
+| `renders/` | Photorealistic **KiCad 9 raytraced 3D renders** (`opensfp_kicad_3d_iso_front.png`, `opensfp_kicad_3d_iso_rear.png`, `opensfp_kicad_3d_top.png`, `opensfp_kicad_3d_bottom.png`) with official KiCad 9 STEP/WRL component models, plus `gerbv` fabrication composite (`gerber_composite.png`). |
 
 ---
 

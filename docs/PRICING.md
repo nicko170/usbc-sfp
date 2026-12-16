@@ -6,10 +6,10 @@ All component prices reflect verified authorized distributor pricing (DigiKey / 
 
 | Cost Item | Qty 1 Prototype | Qty 5 Batch | Qty 25 Batch | Supplier / Notes |
 |---|---:|---:|---:|---|
-| **6-Layer Controlled-Impedance PCB** (`96×44mm`, ENIG, `JLC06161H-3313`) | $58.00 | $11.60 | $4.20 | JLCPCB (5-board min = $58 total; ENIG + 6L impedance included) |
+| **6-Layer Controlled-Impedance PCB** (`96×44mm`, ENIG, `JLC06161H-3313` VIPPO) | $58.00 | $11.60 | $4.20 | JLCPCB (5-board min = $58 total; ENIG + VIPPO + impedance included) |
 | **Electronic Components (118 parts)** | $255.37 | $228.75 | $198.27 | DigiKey & Mouser (see line-by-line BOM below) |
 | **SMT Assembly + Stencil / BGA X-Ray** | $42.00 | $19.50 | $9.80 | JLCPCB PCBA Standard + X-ray BGA inspection |
-| **CNC 6061-T6 Aluminum Heatsink Enclosure** | $28.00 | $18.00 | $11.50 | JLCPCB CNC / PCBWay CNC + 2mm thermal pads |
+| **CNC 6061-T6 Aluminum Heatsink Enclosure** | $28.00 | $18.00 | $11.50 | JLCPCB CNC / PCBWay CNC + 1.5mm 6W/mK thermal pads |
 | **Total Turnkey Cost / Unit** | **$383.37** | **$277.85** | **$223.77** | Ready to plug into USB-C & insert SFP+ optic |
 
 > **Note on Optical Transceiver (Not Included in Bridge BOM):** Standard off-the-shelf 10GBASE-SR (850nm MMF) or 10GBASE-LR (1310nm SMF) SFP+ optics cost **$14–$24** from FS.com / Finisar / Ubiquiti, and passive SFP+ DAC cables cost **$12**.
