@@ -219,6 +219,48 @@
 			)
 		)
 	)
+	(sheet
+		(at 88.9 76.2)
+		(size 50.8 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "88712b15-1e76-e8fa-5641-d6428d03e958")
+		(property "Sheetname" "mgmt"
+			(at 88.9 75.5 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "mgmt.kicad_sch"
+			(at 88.9 107.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7"
+					(page "7")
+				)
+			)
+		)
+	)
 	(sheet_instances
 		(path "/"
 			(page "1")

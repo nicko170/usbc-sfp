@@ -4240,16 +4240,26 @@
 		)
 		(uuid "3764f4b4-fbf2-e6a3-dfa6-16a610c9536b")
 	)
-	(label "USB_CC1_SENSE"
+	(global_label "USB_CC1_SENSE"
+		(shape bidirectional)
 		(at 71.12 212.09 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "7ec83170-c00e-209e-b2e4-a724945a9d6f")
+		(uuid "ff5714c2-c1b1-8066-d6e5-17b6c10fe7c0")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 212.09 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -4464,16 +4474,26 @@
 		)
 		(uuid "3691c607-2f71-37b0-c091-ea514e562fe6")
 	)
-	(label "USB_CC2_SENSE"
+	(global_label "USB_CC2_SENSE"
+		(shape bidirectional)
 		(at 71.12 252.73 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "52792b64-71ce-8eb7-15c0-23f3e34b075d")
+		(uuid "a946fbe8-7d05-6e46-73e4-1b1ef663cf2b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 252.73 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "usbc_sfp:USBLC6-2SC6")
@@ -4772,16 +4792,26 @@
 		)
 		(uuid "52d1bf45-6dcb-f3f2-e28e-8ec208ce888b")
 	)
-	(label "USB_DP"
+	(global_label "USB_DP"
+		(shape bidirectional)
 		(at 71.12 298.45 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "d3833d53-769c-511b-14c2-0946b15ba3d1")
+		(uuid "b2584a7f-1259-9f00-5f14-1cf7a43b3300")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 298.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -4879,16 +4909,26 @@
 		)
 		(uuid "319e90cb-d1d2-704a-5119-300498a99996")
 	)
-	(label "USB_DM"
+	(global_label "USB_DM"
+		(shape bidirectional)
 		(at 71.12 318.77 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "6f401788-2b50-4e6f-adad-1d74aaca89f6")
+		(uuid "cb62d54b-06c6-f883-c6f4-3eac70f9efeb")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 318.77 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "usbc_sfp:TPD4E05U06DQAR")

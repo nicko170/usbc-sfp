@@ -1546,38 +1546,68 @@
 			)
 		)
 	)
-	(label "SFP_SDA"
+	(global_label "SFP_SDA"
+		(shape bidirectional)
 		(at 71.12 43.18 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "a237d838-7c51-9ee1-ecbc-721ec776ad18")
+		(uuid "4735924d-d7a6-09da-cc54-b7909715b1cb")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "SFP_SCL"
+	(global_label "SFP_SCL"
+		(shape bidirectional)
 		(at 71.12 45.72 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "bdb160be-cbca-90b8-072c-dc194edb8673")
+		(uuid "06e7cb39-a8bf-2ed0-4183-c6729c9a8de1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 45.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "SFP_MOD_ABS"
+	(global_label "SFP_MOD_ABS"
+		(shape bidirectional)
 		(at 71.12 48.26 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "dd6890a6-2d98-924c-98ec-a318cafcff93")
+		(uuid "3d7350f9-8ea0-c49b-7e4b-2cd8dadc26f0")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 48.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "SFP_RS0_C"
 		(at 71.12 53.34 180)
@@ -1601,16 +1631,26 @@
 		)
 		(uuid "8610aa30-0aaa-a934-c621-ab3bbf81dc5c")
 	)
-	(label "SFP_TX_DISABLE"
+	(global_label "SFP_TX_DISABLE"
+		(shape bidirectional)
 		(at 71.12 58.42 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "c96caa35-1e7d-6be8-3a0e-75a97ecd6114")
+		(uuid "a1195c8b-c938-93d6-eef4-255fc275e55a")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 58.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "3V3_SFP_T"
 		(shape bidirectional)
@@ -1696,16 +1736,26 @@
 			)
 		)
 	)
-	(label "SFP_RX_LOS"
+	(global_label "SFP_RX_LOS"
+		(shape bidirectional)
 		(at 96.52 40.64 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "d25bb4db-7f0f-cf3a-9e22-a6d991e1ab35")
+		(uuid "8c76cc72-0a30-1c7e-e220-8eef4d437405")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 96.52 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "SFP_RDC_P"
 		(shape bidirectional)
@@ -1791,16 +1841,26 @@
 			)
 		)
 	)
-	(label "SFP_TX_FAULT"
+	(global_label "SFP_TX_FAULT"
+		(shape bidirectional)
 		(at 96.52 60.96 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "9617e64d-60a4-0a6c-0473-fdcafd9d9030")
+		(uuid "61434dbf-d7fb-ceba-e090-1c65e8ee550f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 96.52 60.96 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "usbc_sfp:SFP+_Cage_TE_2007194-1")
@@ -2059,16 +2119,26 @@
 			)
 		)
 	)
-	(label "PWR_EN_SFP"
+	(global_label "PWR_EN_SFP"
+		(shape bidirectional)
 		(at 71.12 96.52 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "9be307af-2946-7882-b8b1-5f730909b065")
+		(uuid "994d3c5f-f33d-6444-e8fe-bc330b13966f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 96.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "GND"
 		(shape bidirectional)
@@ -2453,16 +2523,26 @@
 			)
 		)
 	)
-	(label "PWR_EN_SFP"
+	(global_label "PWR_EN_SFP"
+		(shape bidirectional)
 		(at 71.12 151.13 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "ba2b7a10-857d-9981-05ee-ca8efc1422b2")
+		(uuid "b90b3e72-dbd0-1213-49df-75080548ddc6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 151.13 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "GND"
 		(shape bidirectional)
@@ -3796,16 +3876,26 @@
 			)
 		)
 	)
-	(label "SFP_TX_FAULT"
+	(global_label "SFP_TX_FAULT"
+		(shape bidirectional)
 		(at 71.12 374.65 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "63764d07-1b43-46e6-1d7c-4bc6a5b5aeea")
+		(uuid "33fa8997-2de2-0ceb-d059-fc376d8feb9b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 374.65 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "3V3_SFP"
 		(at 71.12 382.27 270)
@@ -3903,16 +3993,26 @@
 			)
 		)
 	)
-	(label "SFP_RX_LOS"
+	(global_label "SFP_RX_LOS"
+		(shape bidirectional)
 		(at 71.12 394.97 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "7268e55c-9b47-2ef1-dcec-7a37856a3ec7")
+		(uuid "0ea009a8-b8ac-cad9-010c-d824e65bc393")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 394.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "3V3_SFP"
 		(at 71.12 402.59 270)
@@ -4010,16 +4110,26 @@
 			)
 		)
 	)
-	(label "SFP_SDA"
+	(global_label "SFP_SDA"
+		(shape bidirectional)
 		(at 71.12 415.29 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "9c188281-e60a-747c-a1a1-78253e55ec54")
+		(uuid "e999edbf-51e8-3703-799c-49d68c4b3198")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 415.29 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "3V3_SFP"
 		(at 71.12 422.91 270)
@@ -4117,16 +4227,26 @@
 			)
 		)
 	)
-	(label "SFP_SCL"
+	(global_label "SFP_SCL"
+		(shape bidirectional)
 		(at 71.12 435.61 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "3abb1b50-4653-d85c-8f96-b8a6dce4a701")
+		(uuid "9fb5dc62-a025-bac1-fc3e-ced136c0134a")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 435.61 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "3V3_SFP"
 		(at 71.12 443.23 270)
@@ -4224,16 +4344,26 @@
 			)
 		)
 	)
-	(label "SFP_MOD_ABS"
+	(global_label "SFP_MOD_ABS"
+		(shape bidirectional)
 		(at 71.12 455.93 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "670f7675-1c2b-feab-c623-035ba766e200")
+		(uuid "d2ece802-79dc-7fa6-14cc-792fe1b2d0cf")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 455.93 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "3V3_AON"
 		(shape bidirectional)
@@ -4341,16 +4471,26 @@
 			)
 		)
 	)
-	(label "SFP_RS0"
+	(global_label "SFP_RS0"
+		(shape bidirectional)
 		(at 71.12 476.25 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "f5af748b-cf58-94e4-6984-0e0634cd19a3")
+		(uuid "3c623aaf-6deb-0a63-53c8-0255514cf532")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 476.25 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "SFP_RS0_C"
 		(at 71.12 483.87 270)
@@ -4448,16 +4588,26 @@
 			)
 		)
 	)
-	(label "SFP_RS1"
+	(global_label "SFP_RS1"
+		(shape bidirectional)
 		(at 71.12 496.57 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "dd3774f2-85a3-1c0f-1064-b07ca9c1c134")
+		(uuid "bf1042f7-6024-d7fb-f06a-1fdc6f99d660")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 496.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "SFP_RS1_C"
 		(at 71.12 504.19 270)

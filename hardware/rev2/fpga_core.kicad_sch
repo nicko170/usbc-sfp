@@ -3441,16 +3441,26 @@
 		(at 71.12 68.58)
 		(uuid "afdf27fa-9f3d-f173-97a3-04686d6ec978")
 	)
-	(label "FPGA_UART_TX"
+	(global_label "FPGA_UART_TX"
+		(shape bidirectional)
 		(at 71.12 71.12 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "16158ec2-a1da-e3cc-a895-04c87b97b560")
+		(uuid "2cfc4a11-5eb5-e9c3-9e19-a5106a1e6e98")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 71.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(no_connect
 		(at 177.8 33.02)
@@ -3468,16 +3478,26 @@
 		(at 177.8 40.64)
 		(uuid "4002c2f6-d906-e9d3-2be8-2295186581ec")
 	)
-	(label "USB_LANE_SEL"
+	(global_label "USB_LANE_SEL"
+		(shape bidirectional)
 		(at 177.8 43.18 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "d5c6920c-26bc-4ff9-6423-7147050d05a1")
+		(uuid "b20768a7-e26d-c565-876c-5f7c432a17ec")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 177.8 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "LED_ACT_FPGA"
 		(at 177.8 45.72 0)
@@ -3498,27 +3518,47 @@
 		(at 177.8 50.8)
 		(uuid "b387e691-ab73-bc47-ac4c-4b73c2c4689c")
 	)
-	(label "FPGA_UART_RX"
+	(global_label "FPGA_UART_RX"
+		(shape bidirectional)
 		(at 177.8 53.34 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "ecb896b4-2da9-19e0-afaa-7dcf7dbcad2e")
+		(uuid "32666ee9-5f7d-1a7f-733c-4b458b0f20e2")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 177.8 53.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "FPGA_IRQ_N"
+	(global_label "FPGA_IRQ_N"
+		(shape bidirectional)
 		(at 177.8 55.88 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "0ef47fd9-1f1c-6eaa-b534-a9d8f2e79720")
+		(uuid "1c2d4507-c39c-815c-bdbc-f37ca986f602")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 177.8 55.88 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(no_connect
 		(at 177.8 58.42)
@@ -3760,49 +3800,89 @@
 		)
 		(uuid "881b583f-983a-5f50-cb39-b37e1ff386f8")
 	)
-	(label "FPGA_READY"
+	(global_label "FPGA_READY"
+		(shape bidirectional)
 		(at 71.12 99.06 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "48bc44ac-3c2b-d0e2-6f19-2e8dacd7de9c")
+		(uuid "543f987e-fe43-30eb-adac-511e7b62ab14")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 99.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "JTAG_TCK"
+	(global_label "JTAG_TCK"
+		(shape bidirectional)
 		(at 71.12 101.6 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "b77eb497-8ea6-1479-2eaf-7bc6232e6b93")
+		(uuid "3c5f6623-f2ac-2bb0-585f-18e4e0b036ee")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "JTAG_TMS"
+	(global_label "JTAG_TMS"
+		(shape bidirectional)
 		(at 137.16 83.82 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "157c3fc3-e25f-3754-52fd-aad3c5fc0009")
+		(uuid "edf88816-e08d-5e3a-e7f8-372f7190364f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 137.16 83.82 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "JTAG_TDI"
+	(global_label "JTAG_TDI"
+		(shape bidirectional)
 		(at 137.16 86.36 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "939a7ab4-e101-b36b-465c-f90141656873")
+		(uuid "b727228f-8f15-24e1-0d85-2c8175139b32")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 137.16 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "JTAG_TDO_FPGA"
 		(at 137.16 88.9 0)
@@ -3815,16 +3895,26 @@
 		)
 		(uuid "2bd1eb06-fd5c-b3c1-9f93-acca643d6603")
 	)
-	(label "FPGA_DONE"
+	(global_label "FPGA_DONE"
+		(shape bidirectional)
 		(at 137.16 91.44 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "ee2d4b95-6642-39ad-a4f2-34d03c4a6eca")
+		(uuid "73994560-a024-2c2f-9e81-d9973ab5060f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 137.16 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FPGA_RECONFIG_N"
 		(at 137.16 93.98 0)
@@ -4827,16 +4917,26 @@
 			)
 		)
 	)
-	(label "FPGA_DONE"
+	(global_label "FPGA_DONE"
+		(shape bidirectional)
 		(at 71.12 250.19 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "7aa8db01-a6e2-609c-f57e-b7a43128257a")
+		(uuid "126fae7b-feec-9a74-0ab9-b6ad47b218d2")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 250.19 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "3V3"
 		(shape bidirectional)
@@ -4944,16 +5044,26 @@
 			)
 		)
 	)
-	(label "FPGA_READY"
+	(global_label "FPGA_READY"
+		(shape bidirectional)
 		(at 71.12 273.05 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "e21dfbee-9e04-4029-3e9f-963c6d363d5e")
+		(uuid "c5b408f8-2a76-e16c-7b1f-b50638dcae42")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 273.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "3V3"
 		(shape bidirectional)
@@ -5178,16 +5288,26 @@
 			)
 		)
 	)
-	(label "FPGA_RECONFIG_N_MCU"
+	(global_label "FPGA_RECONFIG_N_MCU"
+		(shape bidirectional)
 		(at 71.12 311.15 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "8fba2c5d-0fa7-3b21-7cfb-965baa08221e")
+		(uuid "138e8bd6-5bee-35fd-3195-cdcd11eff388")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 311.15 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FPGA_RECONFIG_N"
 		(at 71.12 318.77 270)
@@ -5285,16 +5405,26 @@
 			)
 		)
 	)
-	(label "JTAG_TCK"
+	(global_label "JTAG_TCK"
+		(shape bidirectional)
 		(at 71.12 331.47 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "f4a55946-b7d9-0be4-a739-16061e2a48b1")
+		(uuid "2745cad2-6a81-46af-1725-41f19a86cb88")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 331.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "GND"
 		(shape bidirectional)
@@ -5413,16 +5543,26 @@
 		)
 		(uuid "28c618e3-e1c6-1b2f-0a69-df778322d5d9")
 	)
-	(label "JTAG_TDO"
+	(global_label "JTAG_TDO"
+		(shape bidirectional)
 		(at 71.12 359.41 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "f60ba793-cd78-42e9-3ab8-119c3531faaa")
+		(uuid "0972a5e5-a4d7-1d5d-70f4-e7f017da09a9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 359.41 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "usbc_sfp:W25Q128JVSIQ")
@@ -6216,16 +6356,26 @@
 			)
 		)
 	)
-	(label "FLASH_CS_N_MCU"
+	(global_label "FLASH_CS_N_MCU"
+		(shape bidirectional)
 		(at 71.12 491.49 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "749176d7-3b26-975b-ccb5-53eca0951173")
+		(uuid "95be1a88-aaa3-a4c3-e62e-7bdf0b02ab33")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 491.49 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FLASH_CS_N"
 		(at 71.12 499.11 270)
@@ -6323,16 +6473,26 @@
 			)
 		)
 	)
-	(label "FLASH_SCK_MCU"
+	(global_label "FLASH_SCK_MCU"
+		(shape bidirectional)
 		(at 71.12 511.81 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "f5f8b1b2-5aa4-43f4-2e71-b67c8af59e89")
+		(uuid "9ff7194f-e01e-0e63-96c4-43b3cc96afcc")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 511.81 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FLASH_SCK"
 		(at 71.12 519.43 270)
@@ -6430,16 +6590,26 @@
 			)
 		)
 	)
-	(label "FLASH_MOSI_MCU"
+	(global_label "FLASH_MOSI_MCU"
+		(shape bidirectional)
 		(at 71.12 532.13 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "e754b5d5-3679-bbc5-1fea-64f275f683e6")
+		(uuid "c7a8cd1c-bfda-210e-0238-61ae3c78f969")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 532.13 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FLASH_MOSI"
 		(at 71.12 539.75 270)
@@ -6537,16 +6707,26 @@
 			)
 		)
 	)
-	(label "FLASH_MISO_MCU"
+	(global_label "FLASH_MISO_MCU"
+		(shape bidirectional)
 		(at 289.56 31.75 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "4c785c12-ad8f-6298-6346-97a64e21b20b")
+		(uuid "8dd75ea6-a10d-5eec-e928-31ac3ed2017c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 289.56 31.75 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FLASH_MISO"
 		(at 289.56 39.37 270)
