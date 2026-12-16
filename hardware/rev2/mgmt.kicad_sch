@@ -116,6 +116,264 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Connector_Generic:Conn_02x03_Odd_Even"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "J"
+				(at 1.27 5.08 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_02x03_Odd_Even"
+				(at 1.27 -5.08 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" "~"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" "Generic connector, double row, 02x03, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_2x??_*"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "Conn_02x03_Odd_Even_1_1"
+				(rectangle
+					(start -1.27 3.81)
+					(end 3.81 -3.81)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start 3.81 2.667)
+					(end 2.54 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start 3.81 0.127)
+					(end 2.54 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start 3.81 -2.413)
+					(end 2.54 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 7.62 2.54 180)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 7.62 0 180)
+					(length 3.81)
+					(name "Pin_4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 7.62 -2.54 180)
+					(length 3.81)
+					(name "Pin_6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Connector_Generic:Conn_02x05_Odd_Even"
 			(pin_names
 				(offset 1.016)
@@ -3173,26 +3431,16 @@
 			)
 		)
 	)
-	(global_label "FPGA_DONE"
-		(shape bidirectional)
+	(label "FPGA_DONE_MCU"
 		(at 121.92 48.26 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify left bottom)
 		)
-		(uuid "19cd3b91-e1e3-0f15-59d4-11ccba0a5e2b")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 121.92 48.26 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
+		(uuid "0485ce72-84a8-ea3e-e385-42ee133c13cc")
 	)
 	(global_label "SFP_SDA"
 		(shape bidirectional)
@@ -3541,26 +3789,16 @@
 			)
 		)
 	)
-	(global_label "FPGA_READY"
-		(shape bidirectional)
+	(label "FPGA_READY_MCU"
 		(at 121.92 93.98 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify left bottom)
 		)
-		(uuid "cc263094-6cee-08ed-e99d-5f3ffa98c9ab")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 121.92 93.98 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
+		(uuid "fead1d79-1cc8-c27f-b95f-810cbb09c51c")
 	)
 	(global_label "PWR_EN_SFP"
 		(shape bidirectional)
@@ -7238,7 +7476,7 @@
 			)
 		)
 	)
-	(global_label "JTAG_TMS"
+	(global_label "GND"
 		(shape bidirectional)
 		(at 182.88 165.1 180)
 		(fields_autoplaced yes)
@@ -7259,9 +7497,13 @@
 			)
 		)
 	)
-	(global_label "JTAG_TCK"
+	(no_connect
+		(at 182.88 167.64)
+		(uuid "29978371-5357-0c35-8a13-82e7cc42e449")
+	)
+	(global_label "GND"
 		(shape bidirectional)
-		(at 182.88 167.64 180)
+		(at 182.88 170.18 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7269,9 +7511,9 @@
 			)
 			(justify right)
 		)
-		(uuid "c8cb70eb-0bbe-246c-9464-a7497d4c8531")
+		(uuid "f1ca3192-ecd5-c9cd-a8f9-91bdfae50ad1")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 182.88 167.64 0)
+			(at 182.88 170.18 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7279,10 +7521,6 @@
 				(hide yes)
 			)
 		)
-	)
-	(no_connect
-		(at 182.88 170.18)
-		(uuid "da08e775-5946-d60a-28ba-3bfc30ba90ec")
 	)
 	(label "SWDIO"
 		(at 195.58 160.02 0)
@@ -7306,47 +7544,13 @@
 		)
 		(uuid "7c46c111-e5e4-4deb-502f-c424ff400248")
 	)
-	(global_label "JTAG_TDO"
-		(shape bidirectional)
-		(at 195.58 165.1 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "ed383cda-3076-0508-c763-90ea912f7c19")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 195.58 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
+	(no_connect
+		(at 195.58 165.1)
+		(uuid "f0265939-c956-8c7e-65bc-ab14891bdaaa")
 	)
-	(global_label "JTAG_TDI"
-		(shape bidirectional)
-		(at 195.58 167.64 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "654d06c4-f145-c87e-827f-88863838989f")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 195.58 167.64 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
+	(no_connect
+		(at 195.58 167.64)
+		(uuid "24e5d97c-afa0-edff-d577-e6df3a2b090b")
 	)
 	(label "RUN"
 		(at 195.58 170.18 0)
@@ -7358,6 +7562,775 @@
 			(justify left bottom)
 		)
 		(uuid "b817e41d-6457-5a55-4227-8168a36d8459")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 182.88 185.42 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "167f3976-5e39-5f67-abb7-35968c1172bc")
+		(property "Reference" "R608"
+			(at 185.42 179.07 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 185.42 180.87 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 185.42 185.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 185.42 185.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 185.42 185.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C11702"
+			(at 185.42 185.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF1001TCE"
+			(at 185.42 185.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "d5a5d82f-888f-5e0e-b211-56436ad7c4b2")
+		)
+		(pin "2"
+			(uuid "ecfddc82-d111-dab8-f12d-a176eb4e241b")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/88712b15-1e76-e8fa-5641-d6428d03e958"
+					(reference "R608")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FPGA_DONE_MCU"
+		(at 182.88 181.61 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "6479f0ca-7cbb-abfd-e1a6-445c66cc3f59")
+	)
+	(global_label "FPGA_DONE"
+		(shape bidirectional)
+		(at 182.88 189.23 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "bc337000-f1aa-7474-3055-84150c95388a")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 189.23 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 182.88 205.74 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "777f326a-5a29-7a8b-f40d-5aecda954351")
+		(property "Reference" "R609"
+			(at 185.42 199.39 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 185.42 201.19 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 185.42 205.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 185.42 205.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 185.42 205.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C11702"
+			(at 185.42 205.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF1001TCE"
+			(at 185.42 205.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "09c18766-0bf7-464d-9265-24182db30d5c")
+		)
+		(pin "2"
+			(uuid "13aaf995-de55-00d5-ef81-a2a569dfe5cd")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/88712b15-1e76-e8fa-5641-d6428d03e958"
+					(reference "R609")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FPGA_READY_MCU"
+		(at 182.88 201.93 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "6fd23440-daad-9462-a6a9-ba0e7b8748f7")
+	)
+	(global_label "FPGA_READY"
+		(shape bidirectional)
+		(at 182.88 209.55 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9d760b85-6ed8-c971-c3f3-e27993c800f9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 209.55 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_02x03_Odd_Even")
+		(at 187.96 226.06 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "e5905942-1e04-f7f2-fdd3-69b1d91e3245")
+		(property "Reference" "J602"
+			(at 198.12 220.98 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "TC2030-IDC-NL"
+			(at 198.12 222.78 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical"
+			(at 198.12 226.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 198.12 226.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Generic connector, double row, 02x03, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 198.12 226.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" ""
+			(at 198.12 226.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "b3517df9-2613-b8db-bf06-f67252488537")
+		)
+		(pin "3"
+			(uuid "01c51e00-d82b-2ab9-b30a-824f49a81d80")
+		)
+		(pin "5"
+			(uuid "836d0fe5-641d-8716-b177-cd2550a63e33")
+		)
+		(pin "2"
+			(uuid "974629d2-1df5-3249-1d08-8996a8296845")
+		)
+		(pin "4"
+			(uuid "024d856a-59f2-12bb-c265-5f2595f85b72")
+		)
+		(pin "6"
+			(uuid "79df458f-589a-d497-8874-8a17bb32fe4a")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/88712b15-1e76-e8fa-5641-d6428d03e958"
+					(reference "J602")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "3V3_VCCIO"
+		(shape bidirectional)
+		(at 182.88 223.52 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "1c872405-4b3e-7f9e-3afe-1ff20e6292d6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 223.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "GND"
+		(shape bidirectional)
+		(at 182.88 226.06 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "50507e25-d6d2-ccb2-ac95-494e76ed9e1f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 226.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "JTAG_TDO"
+		(shape bidirectional)
+		(at 182.88 228.6 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ba49cc42-cc80-6f72-4868-e8ac1f8be901")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 228.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(label "JTAG_TMS_TC"
+		(at 195.58 223.52 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "411abd45-bbd4-64da-e207-10c97c83efcf")
+	)
+	(label "JTAG_TCK_TC"
+		(at 195.58 226.06 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "04b8b1ba-df4a-4bcb-bf90-c528f882f417")
+	)
+	(label "JTAG_TDI_TC"
+		(at 195.58 228.6 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "36343af7-3966-1688-afff-dded54bec3d4")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 182.88 243.84 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "bf4c7cda-7d71-1595-7363-f3964122447e")
+		(property "Reference" "R610"
+			(at 185.42 237.49 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "33"
+			(at 185.42 239.29 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 185.42 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 185.42 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 185.42 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25105"
+			(at 185.42 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF330JTCE"
+			(at 185.42 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "20c16b72-c498-d907-6e07-39ce190d4220")
+		)
+		(pin "2"
+			(uuid "872619d5-1509-d3cb-169c-108811538866")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/88712b15-1e76-e8fa-5641-d6428d03e958"
+					(reference "R610")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "JTAG_TCK_TC"
+		(at 182.88 240.03 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "28feb328-9098-a83f-dc5f-3c3d0c47624c")
+	)
+	(global_label "JTAG_TCK"
+		(shape bidirectional)
+		(at 182.88 247.65 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "8076854b-eab5-a936-a40a-b22ad9dfd4fd")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 247.65 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 182.88 264.16 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f850151e-4e8d-e5ea-80ba-ab03f0ba48ef")
+		(property "Reference" "R611"
+			(at 185.42 257.81 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "33"
+			(at 185.42 259.61 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 185.42 264.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 185.42 264.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 185.42 264.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25105"
+			(at 185.42 264.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF330JTCE"
+			(at 185.42 264.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "6e259f44-c18d-9619-e618-9b84b794be15")
+		)
+		(pin "2"
+			(uuid "bb797632-00ab-55e8-10da-b2fdd9dc63a7")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/88712b15-1e76-e8fa-5641-d6428d03e958"
+					(reference "R611")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "JTAG_TMS_TC"
+		(at 182.88 260.35 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "8b4d16db-d465-8407-f3b7-7cf300a98ef3")
+	)
+	(global_label "JTAG_TMS"
+		(shape bidirectional)
+		(at 182.88 267.97 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3f9225bc-44dc-43a1-d146-5859373763d9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 267.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 182.88 284.48 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "2c2590e4-6f86-0b58-0db9-1ed2eef2d31e")
+		(property "Reference" "R612"
+			(at 185.42 278.13 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "33"
+			(at 185.42 279.93 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 185.42 284.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 185.42 284.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 185.42 284.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25105"
+			(at 185.42 284.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF330JTCE"
+			(at 185.42 284.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "cfb2131f-44d4-020d-3d54-5dff143c2d53")
+		)
+		(pin "2"
+			(uuid "6a62eb87-9913-cd19-0b19-935cf4d2235c")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/88712b15-1e76-e8fa-5641-d6428d03e958"
+					(reference "R612")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "JTAG_TDI_TC"
+		(at 182.88 280.67 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "17cfa9ab-0835-c9d3-ea72-6c94a2ff2f53")
+	)
+	(global_label "JTAG_TDI"
+		(shape bidirectional)
+		(at 182.88 288.29 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "36ffcfed-0f21-48fd-922c-3fb24a7d8556")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 288.29 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(text "RP2040 minimal design (Raspberry Pi 'Hardware design with RP2040' 2.x): 100 nF per IOVDD/DVDD pin, 1 uF on VREG_VIN and VREG_VOUT, 12 MHz ABM8-272-T3 with 15 pF loads ((10 pF - 3 pF stray) x 2 = 14 pF) and 1k in series with XOUT, 27R on USB D+/D- (sheet usbc), W25Q128JV on QSPI, BOOTSEL = QSPI_SS via 1k."
 		(exclude_from_sim no)

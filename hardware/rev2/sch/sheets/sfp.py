@@ -50,5 +50,6 @@ def sheet():
         b.R("4.7k", n, rail, note=f"SFF-8431 host pull-up 4.7k-10k to {rail}")
     b.R("1k", "SFP_RS0", "SFP_RS0_C", note="series: RS0 may be grounded in the module")
     b.R("1k", "SFP_RS1", "SFP_RS1_C", note="series: RS1 often tied to Vee (SFF-8431 2.4.3)")
+    b.R("4.7k", "SFP_TX_DISABLE", "3V3_SFP", note="laser off by default (review 2026-12-16)")
     b.flag("3V3_SFP_T", "3V3_SFP_R")
     return b.sheet

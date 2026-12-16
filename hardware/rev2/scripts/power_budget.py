@@ -36,7 +36,7 @@ RAILS = {
         ("W25Q128JVSIQ boot flash", 8, 25, "W25Q128JV rev J sec 9.4 ICC3 15-20 mA, ICC4-7 25 mA max"),
         ("pull-ups, PG, LEDs (2x 2 mA)", 3, 5, "this design: LED resistors sized for <= 2 mA"),
     ], vin_rail="VBUS", kind="ldo"),
-    "3V3": Rail("TLV62569PDDCR #1 (C398365)", 3.327, 2.0, [
+    "3V3": Rail("TLV62569PDDCR #1 (C398365)", 3.318, 2.0, [
         ("VCCX", 10, 50, "DS981 Table 3-24 4.8 mA @1.8 V static; " + EST),
         ("VCCIO1-4", 20, 40, "DS981 Table 3-24 5 mA static; " + EST),
         ("FPGA config flash W25Q128JV", 8, 25, "W25Q128JV rev J sec 9.4"),
@@ -53,17 +53,17 @@ RAILS = {
         ("0V9_TQ LDO input (VDDTQ0)", 80, 100, "= 0V9_TQ load"),
         ("1V2 LDO input (VDD12M)", 5, 10, "= 1V2 load"),
     ], eff=0.85, eff_src=TLV62569_EFF),
-    "0V9_CORE": Rail("TLV62569PDDCR #3 (C398365)", 0.9, 2.0, [
+    "0V9_CORE": Rail("TLV62569PDDCR #3 (C398365)", 0.96, 2.0, [
         ("VCC core", 300, 600, DS981 + " 40 mA static; dynamic " + EST),
         ("VDDAM (MIPI analog, unused)", 2, 10, EST),
     ], eff=0.80, eff_src=TLV62569_EFF),
     "1V8_SDS": Rail("TPS7A2018PDBVR (C963430)", 1.8, 0.300, [
         ("VDDHAQ0", 60, 70, "SerDes 0.4 W split, " + EST),
     ], vin_rail="3V3", kind="ldo"),
-    "0V9_AQ": Rail("TLV75801PDBVR #1 (C2877852)", 0.9059, 0.500, [
+    "0V9_AQ": Rail("TLV75801PDBVR #1 (C2877852)", 0.9362, 0.500, [
         ("VDDAQ0", 180, 200, "SerDes 0.4 W split, " + EST),
     ], vin_rail="1V8", kind="ldo"),
-    "0V9_TQ": Rail("TPS7A2009PDBVR (C2861215)", 0.9, 0.300, [
+    "0V9_TQ": Rail("TLV75801PDBVR #3 (C2877852)", 0.9362, 0.500, [
         ("VDDTQ0", 80, 100, "SerDes 0.4 W split, " + EST),
     ], vin_rail="1V8", kind="ldo"),
     "1V2": Rail("TLV75801PDBVR #2 (C2877852)", 1.21, 0.500, [
@@ -79,10 +79,11 @@ VBUS_RAILS = ("3V3", "1V8", "0V9_CORE")
 
 # Feedback references (datasheet, section) and dividers: (vfb, R1 top, R2 bottom)
 FEEDBACK = {
-    "3V3": (0.6, 100e3, 22e3, "TLV62569 SLVSDG1C Electrical Characteristics VFB 0.588/0.6/0.612 V"),
+    "3V3": (0.6, 45.3e3, 10e3, "TLV62569 SLVSDG1C Electrical Characteristics VFB 0.588/0.6/0.612 V"),
     "1V8": (0.6, 20e3, 10e3, "TLV62569 VFB 0.6 V"),
-    "0V9_CORE": (0.6, 10e3, 20e3, "TLV62569 VFB 0.6 V"),
-    "0V9_AQ": (0.55, 33e3, 51e3, "TLV758P SBVS3xx Electrical Characteristics VFB 0.55 V"),
+    "0V9_CORE": (0.6, 12e3, 20e3, "TLV62569 VFB 0.6 V; 0.96 V (review 2026-12-16: dev kit runs 0.95 V)"),
+    "0V9_AQ": (0.55, 33e3, 47e3, "TLV758P SBVS3xx Electrical Characteristics VFB 0.55 V"),
+    "0V9_TQ": (0.55, 33e3, 47e3, "TLV758P VFB 0.55 V (U108 swapped from TPS7A2009, review 2026-12-16)"),
     "1V2": (0.55, 12e3, 10e3, "TLV758P VFB 0.55 V"),
 }
 
@@ -97,7 +98,7 @@ UG1224_RANGE = {
 STARTUP_US = {
     "3V3": (900, "TLV62569 tSS 900 us (PDDC)"), "1V8": (900, "TLV62569 tSS 900 us"),
     "0V9_CORE": (900, "TLV62569 tSS 900 us"), "1V8_SDS": (750, "TPS7A20 SBVS338H tSTR 750 us typ"),
-    "0V9_TQ": (750, "TPS7A20 tSTR 750 us typ"), "0V9_AQ": (500, "TLV758P tSTR 500 us typ"),
+    "0V9_TQ": (500, "TLV758P tSTR 500 us typ"), "0V9_AQ": (500, "TLV758P tSTR 500 us typ"),
     "1V2": (500, "TLV758P tSTR 500 us typ"),
 }
 
@@ -108,7 +109,7 @@ TJ_MAX, T_AMB = 125.0, 50.0
 # Dropout, max over temperature at the relevant current (datasheet tables)
 LDO_DROPOUT_V = {
     "1V8_SDS": (0.205, 0.300, "TPS7A20 VDO 1.5<=VOUT<2.5 V DBV, 300 mA: 205 mV"),
-    "0V9_TQ": (0.690, 0.300, "TPS7A20 VDO 0.8<=VOUT<1.0 V, 300 mA: 690 mV"),
+    "0V9_TQ": (0.570, 0.500, "TLV758P VDO 1.0<=VOUT<1.2 V, 500 mA: 570 mV max (lowest row printed)"),
     "0V9_AQ": (0.570, 0.500, "TLV758P VDO 1.0<=VOUT<1.2 V, 500 mA: 570 mV max (lowest row printed)"),
     "1V2": (0.400, 0.500, "TLV758P VDO 1.2<=VOUT<1.5 V, 500 mA: 400 mV max"),
 }

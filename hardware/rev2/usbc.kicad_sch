@@ -535,6 +535,198 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "usbc_sfp:PESD24VS1UL"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "D"
+				(at 0 2.54 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "PESD24VS1UL,315"
+				(at 0 -2.54 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" "Diode_SMD:D_SOD-882"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/PESDXS1UL_SER.pdf"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" "24V unidirectional ESD diode, 23 pF, DFN1006-2 (SOD882) -- USB-C CC1/CC2 (20 V tolerant)"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "LCSC" "C477994"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "MPN" "PESD24VS1UL,315"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Manufacturer" "Nexperia"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Verification" "Nexperia PESDXS1UL series datasheet (LCSC C477994 copy) Table 2 pinning: 1 = K (marking bar), 2 = A; VRWM 24 V, VBR 26.5-27.5 V, Cd 23 pF typ, VCL 36 V at 1 A; Fig 10 reflow footprint DFN1006-2: lands 0.4 x 0.7, paste 0.3 x 0.6 -- KiCad D_SOD-882 pads 0.4 x 0.7 at +-0.35 (pad 1 = K) match"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_keywords" "diode"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_fp_filters" "TO-???* *_Diode_* *SingleDiode* D_*"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "PESD24VS1UL_0_1"
+				(polyline
+					(pts
+						(xy -1.27 -1.27)
+						(xy -1.27 1.27)
+						(xy -0.762 1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.27 0)
+						(xy -1.27 0)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.27 -1.27)
+						(xy 1.27 1.27)
+						(xy -1.27 0)
+						(xy 1.27 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "PESD24VS1UL_1_1"
+				(pin passive line
+					(at -3.81 0 0)
+					(length 2.54)
+					(name "K"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 3.81 0 180)
+					(length 2.54)
+					(name "A"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "usbc_sfp:SMF5.0A"
 			(pin_numbers
 				(hide yes)
@@ -5788,6 +5980,276 @@
 		(uuid "fd408ab4-1c24-2fdd-d8ca-56398ba67c9b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 71.12 425.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "usbc_sfp:PESD24VS1UL")
+		(at 76.2 439.42 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "8137a08a-5899-fe55-e140-576bd5887a93")
+		(property "Reference" "D402"
+			(at 82.55 436.88 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PESD24VS1UL,315"
+			(at 82.55 438.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-882"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/PESDXS1UL_SER.pdf"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "24V unidirectional ESD diode, 23 pF, DFN1006-2 (SOD882) -- USB-C CC1/CC2 (20 V tolerant)"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C477994"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "PESD24VS1UL,315"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Manufacturer" "Nexperia"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Verification" "Nexperia PESDXS1UL series datasheet (LCSC C477994 copy) Table 2 pinning: 1 = K (marking bar), 2 = A; VRWM 24 V, VBR 26.5-27.5 V, Cd 23 pF typ, VCL 36 V at 1 A; Fig 10 reflow footprint DFN1006-2: lands 0.4 x 0.7, paste 0.3 x 0.6 -- KiCad D_SOD-882 pads 0.4 x 0.7 at +-0.35 (pad 1 = K) match"
+			(at 82.55 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "50b7240f-d70a-32d9-6e71-d6b4e0042329")
+		)
+		(pin "2"
+			(uuid "b81885d9-0acb-53f3-a30a-9a0516189a99")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/23c348e6-3ecd-2af4-843f-670f46e5e1db"
+					(reference "D402")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "USB_CC1"
+		(at 72.39 439.42 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e97c1f3a-9972-1449-4713-56a182982f5c")
+	)
+	(global_label "GND"
+		(shape bidirectional)
+		(at 80.01 439.42 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "83aea37b-e63f-9360-fb83-de776bddd745")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 80.01 439.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "usbc_sfp:PESD24VS1UL")
+		(at 76.2 452.12 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f156e5b9-5248-b305-3956-a3d306635f82")
+		(property "Reference" "D403"
+			(at 82.55 449.58 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PESD24VS1UL,315"
+			(at 82.55 451.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-882"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/PESDXS1UL_SER.pdf"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "24V unidirectional ESD diode, 23 pF, DFN1006-2 (SOD882) -- USB-C CC1/CC2 (20 V tolerant)"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C477994"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "PESD24VS1UL,315"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Manufacturer" "Nexperia"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Verification" "Nexperia PESDXS1UL series datasheet (LCSC C477994 copy) Table 2 pinning: 1 = K (marking bar), 2 = A; VRWM 24 V, VBR 26.5-27.5 V, Cd 23 pF typ, VCL 36 V at 1 A; Fig 10 reflow footprint DFN1006-2: lands 0.4 x 0.7, paste 0.3 x 0.6 -- KiCad D_SOD-882 pads 0.4 x 0.7 at +-0.35 (pad 1 = K) match"
+			(at 82.55 452.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "57833863-276b-ec3f-a72e-af404a177f36")
+		)
+		(pin "2"
+			(uuid "bf14d52a-3516-12b0-69cb-67bbea9cb051")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/23c348e6-3ecd-2af4-843f-670f46e5e1db"
+					(reference "D403")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "USB_CC2"
+		(at 72.39 452.12 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "4d84bb3f-a580-dd89-ffb6-8fa741a158a6")
+	)
+	(global_label "GND"
+		(shape bidirectional)
+		(at 80.01 452.12 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "a64d0284-ab02-acfa-86ee-40bd43eef43e")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 80.01 452.12 0)
 			(effects
 				(font
 					(size 1.27 1.27)

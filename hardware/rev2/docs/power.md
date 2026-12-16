@@ -86,7 +86,7 @@ above 1.0 W unless CC advertises ≥ 1.5 A, and refuses anything above 1.5 W out
 3. PWR_EN_CORE → 0V9_CORE, 0V9_AQ, 0V9_TQ, 1V2. VCCX before VCC (UG984 2.3).
 4. RP2040 waits for PWR_PG, then releases FPGA_RECONFIG_N (held ≥ 1 ms after power is stable, UG984 3.1).
 
-Ramp rates (V / start-up time): 3V3 3.7, 1V8 2.0, 0V9 1.0, 1V8_SDS 2.4, 0V9_AQ 1.8, 0V9_TQ 1.2,
+Ramp rates (V / start-up time): 3V3 3.7, 1V8 2.0, 0V9 1.1, 1V8_SDS 2.4, 0V9_AQ 1.9, 0V9_TQ 1.9,
 1V2 2.4 mV/µs — all within 0.1–15 mV/µs.
 
 ## SFP hot plug (Review Focus 2)
@@ -120,3 +120,27 @@ plus bulk per group:
 
 Placement rule (Task 12): each 100 nF within 2 mm (via-to-ball path) of its ball, on the bottom side
 under the BGA.
+
+## Schematic review 2026-12-16 (applied)
+
+| Item | Change | Evidence |
+|---|---|---|
+| Core/SerDes rails at the bottom of 0.87–1.03 V | 0V9_CORE 12k/20k → 0.96 V; 0V9_AQ 33k/47k → 0.936 V; U108 is now a TLV75801 with the same divider (0.936 V). R1 of all three is taken **after** the 0R link (remote sense); a 1k bridge across each link keeps the loop closed (≈ +3 %) if the link is lifted for bring-up | UG1224E Power table; Gowin DK runs 0.95 V; `test_feedback_dividers`, `test_power_sheet_netlist` |
+| Core buck COUT | 2 × 22 µF | TLV62569 SLVSDG1C Table 4 (VOUT < 1.2 V) |
+| 3V3 nominal | 45.3k/10k → 3.318 V (E24 Basic values only reach 3.327 V; 45.3k C26980 is Extended) | `power_budget.FEEDBACK` |
+| 3V3 / 0V9_CORE isolation links | 0805 0R (C17477, 2 A) | `test_power_sheet_netlist` |
+| VCCX / VCCIO feeds | own 600 Ω beads (GZ1608D601TF, 200 mA, Basic) from 3V3 → `3V3_VCCX`, `3V3_VCCIO`; BGA decaps moved behind them | UG984 2.4 Fig 2-1/2-2 |
+| Shared config flash | RP2040-side series 33 → 100 Ω | see timing below |
+| Flash/MSPI on AUX | flash VCC = 3V3 (TLV62569 #1, PWR_EN_AUX); MSPI balls K13/K14/L13/L14/M13/M14 are bank 2, VCCIO2 = 3V3_VCCIO ← 3V3 (AUX). With PWR_EN_CORE off the FPGA core is unpowered and its IO are hot-socket Hi-Z (DS981 Table 3-10) | pinout CSV bank column |
+
+**SPI timing at 20 MHz through 100 Ω.** Load on each RP2040-driven line: flash input ≤ 6 pF (W25Q128JV
+CIN), FPGA IO ≈ 5 pF (estimate, DS981 gives none for GW5AT-15), ~30 mm trace ≈ 3 pF → ≈ 14 pF.
+τ = 100 Ω × 14 pF = 1.4 ns, 10–90 % = 3.1 ns. Read path: SCK edge delay 3.1 ns + flash tCLQV 6 ns
+(W25Q128JV 9.6) + MISO through 100 Ω into the RP2040 pin (≈ 8 pF, τ 0.8 ns, 1.8 ns) ≈ 11 ns < 25 ns
+(half period at 20 MHz), so 20 MHz holds with > 2× margin. Firmware may run up to 20 MHz; no drop needed.
+
+**VBUS TVS (justified, kept SMF5.0A).** Every 5 V-standoff TVS has VBR ≥ 6.0 V (SMF5.0A: 6.4–7.0 V), so
+none clamps below the 6 V absolute maximum of TPS22918/TLV62569 at surge current. The threat at a USB-C
+receptacle is ESD (IEC 61000-4-2, ns) and hot-plug ringing, not 8/20 µs surge: the 220 Ω bead and
+1 µF + 100 nF after the TVS, and TPS22918's own 2 kV HBM rating, take the residual ns pulse. A
+"flat-clamp" part would only lower the clamp at tens of amps, which this port never sees.

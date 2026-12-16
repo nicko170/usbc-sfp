@@ -308,6 +308,14 @@ PARTS = [
          verify="JCET B5817W-B5819W datasheet p.3 'SOD-123 Suggested Pad Layout' (0.8x1.0 pads, 3.24 c-c); KiCad "
                 "D_SOD-123 pads 0.9x1.2 at +-1.65 cover it; marking bar = cathode = pad 1",
          status="verified (stock land covers vendor land)"),
+    dict(name="PESD24VS1UL", lcsc="C477994", mpn="PESD24VS1UL,315", mfr="Nexperia",
+         datasheet="https://assets.nexperia.com/documents/data-sheet/PESDXS1UL_SER.pdf",
+         desc="24V unidirectional ESD diode, 23 pF, DFN1006-2 (SOD882) -- USB-C CC1/CC2 (20 V tolerant)",
+         source=("stock", "Device", "D_Zener"), footprint="Diode_SMD:D_SOD-882", ds_pins={"1": "K", "2": "A"},
+         verify="Nexperia PESDXS1UL series datasheet (LCSC C477994 copy) Table 2 pinning: 1 = K (marking bar), 2 = A; "
+                "VRWM 24 V, VBR 26.5-27.5 V, Cd 23 pF typ, VCL 36 V at 1 A; Fig 10 reflow footprint DFN1006-2: lands "
+                "0.4 x 0.7, paste 0.3 x 0.6 -- KiCad D_SOD-882 pads 0.4 x 0.7 at +-0.35 (pad 1 = K) match",
+         status="verified"),
     dict(name="KT-0603R", lcsc="C2286", mpn="KT-0603R", mfr="Hubei KENTO",
          datasheet=LCSC_DS.format("011ec3e8cb1e825f6961d29bc4db4c7a", "C2286"),
          desc="Red LED 0603 -- JLC BASIC part",

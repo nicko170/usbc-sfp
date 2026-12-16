@@ -75,8 +75,11 @@ def test_refclk_osc(net):
         for pin, pol in (("4", "P"), ("5", "N")):
             c = _caps_between(net, o[pin], f"{rc}_{pol}")
             assert len(c) == 1 and c[0].value == "100n"
-            # no external termination across the pair (internal, as the Gowin dev kit)
-            assert not [p for p in net.parts_on(f"{rc}_{pol}") if p.lib_id == "Device:R"]
+            # no fitted termination (internal, as the Gowin dev kit); a DNP 100R across the pair is the
+            # option the 2026-12-16 review asked for
+            rs = [p for p in net.parts_on(f"{rc}_{pol}") if p.lib_id == "Device:R"]
+            assert len(rs) == 1 and rs[0].dnp and rs[0].value == "100"
+            assert set(rs[0].pins.values()) == {f"{rc}_P", f"{rc}_N"}
         vdd = o["6"]
         assert any(p.lib_id == "Device:FerriteBead" and "3V3" in p.pins.values() for p in net.parts_on(vdd))
         assert {"100n", "10n"} <= {p.value for p in net.parts_on(vdd) if p.lib_id == "Device:C"}

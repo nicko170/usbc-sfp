@@ -93,5 +93,8 @@ def sheet():
          prefix="Y")
     b.R("10k", "CLK25_OE", "CLK25_VDD", note="OE high = enabled (SCTF datasheet p.1)")
     b.R("22", "CLK_FABRIC_OSC", "CLK_FABRIC", note="UG984 Fig 5-1 22R series at the oscillator")
+    for rc in ("REFCLK0", "REFCLK1"):
+        b.R("100", f"{rc}_P", f"{rc}_N", dnp=True,
+            note="DNP 100R across the pair at the balls: fit if the GTR12 refclk input proves unterminated")
     b.flag("REFCLK0_VDD", "REFCLK1_VDD", "CLK25_VDD")
     return b.sheet

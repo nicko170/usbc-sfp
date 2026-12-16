@@ -10,6 +10,7 @@ SRC = "JLCPCB parts API (componentLibraryType), queried 2026-12-16"
 FP = {
     ("R", "0402"): "Resistor_SMD:R_0402_1005Metric",
     ("R", "0603"): "Resistor_SMD:R_0603_1608Metric",
+    ("R", "0805"): "Resistor_SMD:R_0805_2012Metric",
     ("C", "0402"): "Capacitor_SMD:C_0402_1005Metric",
     ("C", "0603"): "Capacitor_SMD:C_0603_1608Metric",
     ("FB", "0603"): "Inductor_SMD:L_0603_1608Metric",
@@ -20,6 +21,10 @@ FP = {
 TABLE = {
     ("R", "0", "0402"): ("C17168", "0402WGF0000TCE", True, "1/16 W", ""),
     ("R", "0", "0603"): ("C21189", "0603WAF0000T5E", True, "1/10 W, 0 ohm link (rail isolation)", ""),
+    ("R", "0", "0805"): ("C17477", "0805W8F0000T5E", True, "1/8 W, 0 ohm link rated 2 A (rail isolation)", ""),
+    ("R", "100", "0402"): ("C25076", "0402WGF1000TCE", True, "1%", ""),
+    ("R", "45.3k", "0402"): ("C26980", "0402WGF4532TCE", False, "1%",
+                             "3V3 buck R1 for 3.318 V nominal (review 2026-12-16); E24 Basic values give 3.327 V"),
     ("R", "22", "0402"): ("C25092", "0402WGF220JTCE", True, "1%", ""),
     ("R", "27", "0402"): ("C25100", "0402WGF270JTCE", False, "1%",
                           "RP2040 datasheet sec 2.9 / HW design guide specify 27 ohm USB series R; no Basic 27R"),

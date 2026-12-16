@@ -20,7 +20,7 @@
 	(fp_line (start -0.8 -1.05) (end -0.4 -1.45) (stroke (width 0.1) (type solid)) (layer "F.Fab") (uuid "8dd9402b-ca5b-5362-89ea-6ddd084b2f44"))
 	(fp_line (start -0.2 -1.56) (end 0.2 -1.56) (stroke (width 0.12) (type solid)) (layer "F.SilkS") (uuid "2b440123-c9f9-5e49-9ecd-5b8b51217be5"))
 	(fp_line (start -0.2 1.56) (end 0.2 1.56) (stroke (width 0.12) (type solid)) (layer "F.SilkS") (uuid "c83c9cc7-abcb-5efc-921e-9390f2ea3475"))
-	(fp_poly (pts (xy -1.6 -1.6) (xy -1 -1.6) (xy -1.3 -1.35)) (stroke (width 0.12) (type solid)) (fill yes) (layer "F.SilkS") (uuid "de28970a-a859-5c2c-af8d-55a9cb3ae3e7"))
+	(fp_poly (pts (xy -1.6 -1.85) (xy -1 -1.85) (xy -1.3 -1.6)) (stroke (width 0.12) (type solid)) (fill yes) (layer "F.SilkS") (uuid "de28970a-a859-5c2c-af8d-55a9cb3ae3e7"))
 	(fp_rect (start -2.1 -1.75) (end 2.1 1.75) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "c348328d-fdf5-58a1-af31-b4cd65d0bf66"))
 	(fp_text user "${REFERENCE}" (at 0 0 90) (layer "F.Fab") (uuid "199455c8-312e-5f25-90b7-d19e9e53c956")
 		(effects (font (size 0.5 0.5) (thickness 0.075))))

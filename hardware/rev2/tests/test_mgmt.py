@@ -69,15 +69,33 @@ def test_gpio_allocation_unique(net):
         assert GPIO[g] == n                                       # UART0, I2C0, SPI1 function pins
 
 
+# ARM CoreSight / Cortex Debug 10-pin (1.27 mm) connector, as wired by Tag-Connect's TC2050-ARM2010 cable:
+# 1 VTref, 2 SWDIO, 3 GND, 4 SWCLK, 5 GND, 6 SWO, 7 KEY, 8 TDI/NC, 9 GNDDetect, 10 nRESET
+ARM10 = {"1": "3V3_AON", "2": "SWDIO", "3": "GND", "4": "SWCLK", "5": "GND", "6": "NC", "7": "NC", "8": "NC",
+         "9": "GND", "10": "RUN"}
+
+
 def test_tag_connect_tc2050(net):
     tc = [p for p in net.parts if "TC2050-IDC-NL" in p.fields.get("Footprint", "")]
     assert len(tc) == 1
-    v = set(tc[0].pins.values())
-    assert {"JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "SWCLK", "SWDIO", "RUN", "GND", "3V3_AON"} <= v
-    assert sum(1 for x in tc[0].pins.values() if x == "NC") == 1          # one spare
+    assert tc[0].pins == ARM10                                    # stock cable: 3/5/9 grounded, no JTAG here
     from conftest import HW
     doc = (HW / "docs" / "bringup_notes.md").read_text()
     for pad, n in tc[0].pins.items():
+        assert f"| {pad} | {n}" in doc, pad
+
+
+def test_tag_connect_tc2030_jtag(net):
+    tc = [p for p in net.parts if "TC2030-IDC-NL" in p.fields.get("Footprint", "")]
+    assert len(tc) == 1
+    pins = tc[0].pins
+    assert pins["3"] == "GND" and pins["5"] == "JTAG_TDO" and pins["1"] == "3V3_VCCIO"
+    for pad, n in (("2", "JTAG_TMS"), ("4", "JTAG_TCK"), ("6", "JTAG_TDI")):
+        assert pins[pad] == f"{n}_TC"
+        assert [p for p in net.parts_on(n) if p.value == "33" and f"{n}_TC" in p.pins.values()], n
+    from conftest import HW
+    doc = (HW / "docs" / "bringup_notes.md").read_text()
+    for pad, n in pins.items():
         assert f"| {pad} | {n}" in doc, pad
 
 

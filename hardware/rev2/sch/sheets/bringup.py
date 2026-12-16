@@ -23,4 +23,10 @@ def sheet():
         a = f"LED_{label}_A"
         b.R("1k", drive, a, note=f"{label} LED current limit")
         b.ic("KT-0603R", {"2": a, "1": "GND"}, prefix="D", note=f"{label} LED")
+    # two M2 mounting holes, plated and GND-connected (plan Task 12); no BOM part
+    from netlist_model import Part
+    for _ in range(2):
+        b.add(Part(b.ref("H"), "Mechanical:MountingHole_Pad", "M2",
+                   {"Footprint": "MountingHole:MountingHole_2.2mm_M2_Pad_Via", "LCSC": ""}, {"1": "GND"},
+                   note="M2 mounting hole, GND"))
     return b.sheet

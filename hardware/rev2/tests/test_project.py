@@ -26,7 +26,7 @@ def test_lib_tables_resolve():
 
 
 def _mm(v):
-    m = re.fullmatch(r"([0-9.]+)mm", v)
+    m = re.fullmatch(r"(-?[0-9.]+)mm", v)
     assert m, v
     return float(m.group(1))
 

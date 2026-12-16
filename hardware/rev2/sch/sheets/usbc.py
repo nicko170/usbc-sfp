@@ -60,5 +60,8 @@ def sheet():
     # ---- shield ----------------------------------------------------------------------------------------
     b.R("1M", "USB_SHIELD", "GND")
     b.C("4.7n", "USB_SHIELD")
+    # ---- CC ESD (review 2026-12-16): 24 V standoff tolerates a CC-to-VBUS(20 V) short --------------------
+    for i in (1, 2):
+        b.ic("PESD24VS1UL", {"1": f"USB_CC{i}", "2": "GND"}, prefix="D", note="CC ESD, VRWM 24 V, 23 pF")
     b.flag("VBUS_C")
     return b.sheet
