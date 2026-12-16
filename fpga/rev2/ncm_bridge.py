@@ -37,7 +37,11 @@ from usb3_core.descriptors import USB3Descriptors, DEVICE_CLASS_IAD
 from usb3_core.cdc_ecm     import add_cdc_ecm_strings
 from usb3_core.cdc_ncm     import cdc_ncm_interfaces, add_cdc_ncm_requests
 
-from ncm_bridge_estimate import gw5at15_platform, REV2_QUAD_CSR, merge_liteeth_lane_into_quad, _CRG
+from migen.genlib.resetsync import AsyncResetSynchronizer
+from litex.soc.cores.clock.gowin_gw5a import GW5APLL
+
+from ncm_bridge_estimate import REV2_QUAD_CSR, merge_liteeth_lane_into_quad
+from rev2_platform import Platform, CLK_FABRIC_FREQ
 
 from ip.datapath10g import NCM10GDatapath
 from ip import usb3_overlay
@@ -81,6 +85,24 @@ def ncm_descriptors(cfg):
     add_cdc_ncm_requests(d, ntb_in_max_size=cfg.ntb_in_max, ntb_out_max_size=8*cfg.bank_words)
     return d
 
+# CRG ----------------------------------------------------------------------------------------------
+
+class _CRG(LiteXModule):
+    """sys from the 25 MHz CLK_FABRIC oscillator (fabric PLL), power-on reset."""
+    def __init__(self, platform, sys_clk_freq):
+        self.cd_sys = ClockDomain()
+        self.cd_por = ClockDomain(reset_less=True)
+        clk = platform.request("clk_fabric")
+        platform.add_period_constraint(clk, 1e9/CLK_FABRIC_FREQ)
+        por = Signal(16, reset=2**16 - 1)
+        self.comb += self.cd_por.clk.eq(clk)
+        self.sync.por += If(por != 0, por.eq(por - 1))
+        self.pll = pll = GW5APLL(devicename=platform.devicename, device=platform.device, name="pll")
+        self.comb += pll.reset.eq(por != 0)
+        pll.register_clkin(clk, CLK_FABRIC_FREQ)
+        pll.create_clkout(self.cd_sys, sys_clk_freq)
+        pll.add_generated_clock_constraints(platform)
+
 # Bridge -------------------------------------------------------------------------------------------
 
 class NCMBridge(SoCMini):
@@ -94,7 +116,7 @@ class NCMBridge(SoCMini):
             csr_data_width=32)
 
         # Side channel (C2): UARTBone at 3 Mbaud, C4 registers.
-        self.add_uartbone(name="uartbone", uart_name="serial", baudrate=3_000_000)
+        self.add_uartbone(name="uartbone", uart_name="fpga_uart", baudrate=3_000_000)
         self.ctrl = CtrlCSR()
 
         # USB3 PHY ---------------------------------------------------------------------------------
@@ -179,7 +201,9 @@ class NCMBridge(SoCMini):
         activity = Signal()
         self.comb += activity.eq(ncm.ev["usb_tx_frames"] | ncm.ev["eth_tx_frames"])
         self.leds = LEDs(sys_clk_freq, usb.stable.o & ncm.link_up, activity,
-            pads=[platform.request("user_led", i) for i in range(2)])
+            pads=[platform.request("led_link_fpga"), platform.request("led_act_fpga")])
+        # FPGA_IRQ_N: inactive on rev A (the RP2040 polls usb_status/eth_status).
+        self.comb += platform.request("fpga_irq_n").eq(1)
 
 def serdes_owner(top):
     return top.usb3_serdes_raw
@@ -216,7 +240,7 @@ def main():
             (None if v == "None" else int(v))})
     out = args.output_dir or os.path.join(HERE, "build", f"ncm_{args.config}")
     gw5at15_liteeth()
-    platform = gw5at15_platform()
+    platform = Platform()
     for kv in args.gowin_opt:
         k, v = kv.split("=")
         platform.toolchain.options[k] = v

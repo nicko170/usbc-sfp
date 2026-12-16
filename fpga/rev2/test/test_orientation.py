@@ -103,9 +103,8 @@ class TestLaneSelectWiring(unittest.TestCase):
     def test_gtr12_lane1_ports_and_upar(self):
         # Elaborate the product top and check the quad instance drives lane 1 from the PHY.
         import ncm_bridge as nb
-        from ncm_bridge_estimate import gw5at15_platform
         nb.gw5at15_liteeth()
-        top = nb.NCMBridge(gw5at15_platform(), cfg=nb.REVA, eth_lane=2,
+        top = nb.NCMBridge(nb.Platform(), cfg=nb.REVA, eth_lane=2,
             csr_config=open(nb.REV2_QUAD_CSR).read())
         p = top.usb3_serdes_raw.gtr12.gtr12_params
         self.assertIs(p["i_FABRIC_LN1_TXDATA_I"], p["i_FABRIC_LN0_TXDATA_I"])
