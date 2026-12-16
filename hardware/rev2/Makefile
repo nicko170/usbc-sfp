@@ -35,7 +35,8 @@ fab:
 	bash scripts/fab.sh
 
 stock:
-	$(PY) scripts/jlc_stock.py generated/fab/bom_jlc.csv
+	$(PY) scripts/jlc_bom_cpl.py
+	$(PY) scripts/jlc_stock.py generated/fab/bom_jlc.csv 20
 
 cost:
 	$(PY) scripts/cost.py

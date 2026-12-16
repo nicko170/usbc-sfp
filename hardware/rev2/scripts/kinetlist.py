@@ -32,6 +32,7 @@ def read_components(path):
         props = {str(sexp.kid(p, "name")[1]): str(sexp.kid(p, "value")[1])
                  for p in sexp.kids(c, "property") if sexp.kid(p, "value")}
         fp = sexp.kid(c, "footprint")
+        dnp = any(str(sexp.kid(p, "name")[1]) == "dnp" for p in sexp.kids(c, "property"))
         out[ref] = {"value": str(sexp.kid(c, "value")[1]), "footprint": str(fp[1]) if fp else "",
-                    "fields": fl, "props": props}
+                    "fields": fl, "props": props, "dnp": dnp}
     return out

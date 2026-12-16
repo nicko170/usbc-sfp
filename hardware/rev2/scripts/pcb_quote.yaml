@@ -1,0 +1,8 @@
+# JLCPCB bare-board price for the rev2 board (6 layers, JLC06161H-3313, 1.6 mm, ENIG, via-in-pad).
+# `live`: totals in USD per quantity, recorded from a live JLC quote (with `live_date`).
+# The cart quote API (/api/overseas-shop-cart/.../calculationGoodsCostsNew) returned "system error"
+# from this host on 2026-12-16, so the live quote is PENDING: the owner records it from a browser.
+live_date: null
+live: {}
+# Spec sec 9 (approved 2026-12-16): "6L PCB ~ $4-6/board". Upper bound used until the live quote exists.
+spec_estimate_per_board: 6.0

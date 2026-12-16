@@ -1,0 +1,48 @@
+{
+ "data": {
+  "componentPageInfo": {
+   "list": [
+    {
+     "componentCode": "C25744",
+     "componentModelEn": "0402WGF1002TCE",
+     "stockCount": 32392102,
+     "componentPrices": [
+      {
+       "startNumber": 1,
+       "endNumber": 999,
+       "productPrice": 0.0009
+      },
+      {
+       "startNumber": 1000,
+       "endNumber": 2999,
+       "productPrice": 0.0007
+      },
+      {
+       "startNumber": 3000,
+       "endNumber": 9999,
+       "productPrice": 0.0006
+      },
+      {
+       "startNumber": 10000,
+       "endNumber": 49999,
+       "productPrice": 0.0005
+      },
+      {
+       "startNumber": 50000,
+       "endNumber": 50199,
+       "productPrice": 0.0005
+      },
+      {
+       "startNumber": 50200,
+       "endNumber": -1,
+       "productPrice": 0.0005
+      }
+     ],
+     "componentLibraryType": "base",
+     "preferredComponentFlag": false
+    }
+   ]
+  }
+ },
+ "_captured": "2026-12-16 JLC parts API"
+}
