@@ -56,6 +56,7 @@ USB_PID = 0xf1be # pid.codes PR #1467 (C6, 2026-12-16).
 @dataclass(frozen=True)
 class NCMBridgeConfig:
     link_words     : int = 1      # 1: USB core 32-bit @125 MHz (no PIPE CDC/word pairs), 2: 64-bit @62.5 MHz.
+    sys_mhz        : int = 0      # sys clock (0: 125/link_words); link_words=1 below 125 MHz: PIPE in pipe_cd.
     max_burst      : int = 4      # Bulk IN/OUT max burst (1 KiB slot per packet, 64-bit BSRAM).
     bank_words     : int = 1024   # NTB OUT bank (64-bit words): dwNtbOutMaxSize = 8*bank_words.
     ring_words     : int = 2048   # RX frame ring (64-bit words).
@@ -109,7 +110,8 @@ class NCMBridge(SoCMini):
     def __init__(self, platform, cfg=REVA, eth_lane=2, csr_config=None):
         usb3_clk_freq = 125e6
         lw            = cfg.link_words
-        sys_clk_freq  = usb3_clk_freq/lw
+        sys_clk_freq  = cfg.sys_mhz*1e6 if cfg.sys_mhz else usb3_clk_freq/lw
+        pipe_cd       = (lw == 2) or (sys_clk_freq != usb3_clk_freq)
         usb3_overlay.install() # usb3_pipe overlays (ip/usb3_overlay.py).
         self.crg = _CRG(platform, sys_clk_freq)
         SoCMini.__init__(self, platform, sys_clk_freq, ident="", with_ctrl=False,
@@ -130,7 +132,7 @@ class NCMBridge(SoCMini):
             upar_clk      = self.crg.cd_sys.clk,
             xcvr_cd       = "gtr12",
             xcvr_clk_freq = sys_clk_freq,
-            tx_cdc        = (lw == 1),
+            tx_cdc        = not pipe_cd,
             csr_config    = csr_config)
         self.usb3_serdes_raw = serdes
         self.cd_gtr12 = ClockDomain()
@@ -138,7 +140,7 @@ class NCMBridge(SoCMini):
             self.cd_gtr12.clk.eq(self.crg.cd_sys.clk),
             self.cd_gtr12.rst.eq(ResetSignal("sys")),
         ]
-        if lw == 1:
+        if not pipe_cd:
             self.usb3_serdes = serdes
             self.usb3_phy = phy = USB3PHY(serdes,
                 sys_clk_freq = sys_clk_freq,
@@ -150,10 +152,10 @@ class NCMBridge(SoCMini):
             self.usb3_phy = phy = USB3PHY(serdes,
                 sys_clk_freq  = sys_clk_freq,
                 role          = "device",
-                link_words    = 2,
+                link_words    = lw,
                 pipe_cd       = "tx",
                 pipe_clk_freq = usb3_clk_freq,
-                pipe_rx_depth = cfg.pipe_rx_depth,
+                pipe_rx_depth = cfg.pipe_rx_depth or (256 if lw == 1 else None),
                 with_u1u2     = False)
 
         lane_sel = Constant(0, 1)

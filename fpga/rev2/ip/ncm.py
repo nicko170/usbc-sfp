@@ -52,7 +52,7 @@ def be_count(be):
 class AsyncDescFIFO(LiteXModule):
     """Async FIFO (write: wcd, read: sys), gray pointers, distributed RAM. Write side: we/din,
     room2 (at least 2 free entries). Read side: level (entries available), rd_index -> rd_data
-    (asynchronous read at base + rd_index), commit/commit_n (release entries)."""
+    (synchronous read at base + rd_index: one cycle), commit/commit_n (release entries)."""
     def __init__(self, width, depth=16, wcd="eth_rx"):
         ab = log2_int(depth)
         self.we      = Signal()
@@ -67,8 +67,9 @@ class AsyncDescFIFO(LiteXModule):
         # # #
 
         mem = Memory(width, depth)
+        mem.attr = {("syn_ramstyle", "block_ram")}
         wp  = mem.get_port(write_capable=True, clock_domain=wcd)
-        rp  = mem.get_port(async_read=True)
+        rp  = mem.get_port()  # Synchronous read: rd_data one cycle after rd_index (block RAM).
         self.specials += mem, wp, rp
 
         wptr   = Signal(ab + 1)
@@ -305,7 +306,7 @@ class NCMInBuilder(LiteXModule):
         # Descriptor fields at index i, registered (timings, 125 MHz): ent one cycle after i,
         # dg_words two, the fit of one more datagram four (ready(k): values k cycles old valid).
         ent = Record(fields)
-        self.sync += ent.raw_bits().eq(fifo.rd_data)
+        self.comb += ent.raw_bits().eq(fifo.rd_data) # Registered by the FIFO memory.
         dg_words = Signal(9)  # Datagram words in the NTB: ceil((4*s4 + len - 4)/8).
         self.sync += dg_words.eq((ent.len + Cat(C(0, 2), ent.s4) + 3) >> 3)
 
