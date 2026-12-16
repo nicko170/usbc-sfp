@@ -1,0 +1,7 @@
+# cocotb configuration (invoked by Makefile with the venv on PATH). MIT License.
+TOPLEVEL_LANG       = verilog
+TOPLEVEL            = ncm_endpoints_top
+COCOTB_TEST_MODULES = test_endpoints_cocotb
+VERILOG_SOURCES     = $(BUILD)/ncm_endpoints_top.v
+SIM_BUILD           = $(BUILD)/sim_build_$(SIM)
+include $(shell cocotb-config --makefiles)/Makefile.sim
