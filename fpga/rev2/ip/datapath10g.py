@@ -131,11 +131,17 @@ class NCM10GDatapath(LiteXModule):
         ]
         self.inb = inb = ResetInserter()(NCMInBuilder(desc, bulk_in.sink, ring_words,
             max_datagrams=max_datagrams, ntb_in_size=control.ntb_in_size))
+        # Abort the NTB in progress (and its queued Bulk IN packets) on a function reset or when
+        # the IN path gets disabled (link down, inactive): the frames are then discarded.
+        in_en_d = Signal()
+        abort   = Signal()
+        self.sync += in_en_d.eq(inb.enable)
+        self.comb += abort.eq(control.reset | (in_en_d & ~inb.enable))
         self.comb += [
-            inb.reset.eq(control.reset),
+            inb.reset.eq(abort),
             inb.reset_seq.eq(control.reset),
             rrp.adr.eq(inb.ring_adr), rrp.re.eq(inb.ring_re), inb.ring_dat.eq(rrp.dat_r),
-            bulk_in.flush.eq(control.reset),
+            bulk_in.flush.eq(abort),
         ]
         rel_g = Signal(aw)
         rel_s = Signal(aw)

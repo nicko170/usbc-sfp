@@ -169,3 +169,115 @@ class TestDatapath10G32(TestDatapath10G):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestDatapathPolicy(unittest.TestCase):
+    """Task 5 policies: whole-frame drops on overrun, flush on link down / USB inactive."""
+    def run_policy(self, scenario, dw=32):
+        dut = DUT(dw=dw, ring_words=512)
+        wb = dw//8
+        res = {"ntbs": []}
+        def send(ntb):
+            src = dut.bout.source
+            pk = [ntb[i:i+1024] for i in range(0, len(ntb), 1024)]
+            for p in pk:
+                words = [p[i:i+wb] for i in range(0, len(p), wb)]
+                for j, w in enumerate(words):
+                    yield src.valid.eq(1)
+                    yield src.data.eq(int.from_bytes(bytes(w) + bytes(wb - len(w)), "little"))
+                    yield src.be.eq((1 << len(w)) - 1)
+                    yield src.last.eq(j == len(words) - 1)
+                    yield
+                    while not (yield src.ready):
+                        yield
+            yield src.valid.eq(0)
+        def read(cycles):
+            sink = dut.bin.sink
+            cur = []
+            yield sink.ready.eq(1)
+            for _ in range(cycles):
+                yield
+                if (yield sink.valid):
+                    d = (yield sink.data)
+                    cur += list(d.to_bytes(wb, "little"))
+                    if (yield sink.last):
+                        res["ntbs"].append(cur)
+                        cur = []
+            yield sink.ready.eq(0)
+        def activate():
+            yield dut.ep0.configured.eq(1)
+            yield dut.ep0.interface.eq(1)
+            yield dut.ep0.alt_setting.eq(1)
+            yield dut.ep0.set_interface.eq(1)
+            yield
+            yield dut.ep0.set_interface.eq(0)
+            for _ in range(3000):
+                yield
+        def gen():
+            yield from activate()
+            yield from scenario(dut, send, read, res)
+        run_simulation(dut, gen(), clocks={"sys": 16, "eth_tx": 16, "eth_rx": 16})
+        return [d for n in res["ntbs"] for d in parse_ntb16(n)], dut
+
+    def test_ingress_overrun_drops_whole_frames(self):
+        rng = random.Random(14)
+        frames = [[rng.randrange(256) for _ in range(400)] for _ in range(12)]
+        def sc(dut, send, read, res):
+            # Host not reading: 12 frames of 400 B into a 4 KB ring, then read everything.
+            for i in range(0, 12, 4):
+                yield from send(ntb16_linux(frames[i:i+4], max_datagrams=4))
+            for _ in range(4000):
+                yield
+            res["drops"] = 0
+            yield from read(6000)
+        got, _ = self.run_policy(sc)
+        self.assertTrue(0 < len(got) < len(frames), len(got))
+        for g in got:
+            self.assertIn(g, [pad60(f) for f in frames]) # Intact frames only.
+
+    def test_link_down_flushes(self):
+        rng = random.Random(15)
+        old = [[rng.randrange(256) for _ in range(200)] for _ in range(3)]
+        new = [[rng.randrange(256) for _ in range(150)] for _ in range(2)]
+        def sc(dut, send, read, res):
+            yield from send(ntb16(old))   # Queued in the ring (host not reading).
+            for _ in range(2000):
+                yield
+            yield dut.pma.link.eq(0)      # Line down: block lock and PCS status lost.
+            for _ in range(3000):
+                yield
+            yield dut.pma.link.eq(1)
+            for _ in range(5000):
+                if (yield dut.dp.link_up):
+                    break
+                yield
+            yield from send(ntb16(new))
+            for _ in range(2000):
+                yield
+            yield from read(4000)
+        got, _ = self.run_policy(sc)
+        self.assertEqual(got, [pad60(f) for f in new])
+
+    def test_usb_reenumerate_flushes(self):
+        rng = random.Random(16)
+        old = [[rng.randrange(256) for _ in range(200)] for _ in range(3)]
+        new = [[rng.randrange(256) for _ in range(150)] for _ in range(2)]
+        def sc(dut, send, read, res):
+            yield from send(ntb16(old))
+            for _ in range(2000):
+                yield
+            # Re-enumeration: unconfigured, configured, alternate setting 1 again.
+            yield dut.ep0.configured.eq(0)
+            for _ in range(500):
+                yield
+            yield dut.ep0.configured.eq(1)
+            yield dut.ep0.set_interface.eq(1)
+            yield
+            yield dut.ep0.set_interface.eq(0)
+            for _ in range(500):
+                yield
+            yield from send(ntb16(new))
+            for _ in range(2000):
+                yield
+            yield from read(4000)
+        got, _ = self.run_policy(sc)
+        self.assertEqual(got, [pad60(f) for f in new])
