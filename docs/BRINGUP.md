@@ -14,9 +14,9 @@ Test points, isolation links and the lane-3 loopback pads are named by the schem
 
 1. **Visual and X-ray report check.** Compare the assembler's X-ray report (BGA voids, bridging) and photos with the CPL and the BOM. Pass: no bridging, no missing parts, pin-1 orientation matches the silkscreen on U-FPGA, RP2040, connectors.
 
-2. **Rails, one at a time.** Feed 5 V from the bench supply into VBUS, current limit **0.3 A**, then repeat at **0.6 A**, with only one isolation link closed at a time (RP2040 3V3 always-on first, then AUX 3V3/1V8, then 0V9 core and transceiver). Pass: each rail within **+/-3 %** of nominal (3.3 V, 1.8 V, 0.9 V), no supply current above the limit, nothing warm to the touch. Record the measured value per rail. Sequence expected per C3: PWR_EN_AUX, then PWR_EN_CORE, then PWR_PG, then RECONFIG_N released.
+2. **Rails, one at a time.** Feed 5 V from the bench supply into VBUS, current limit **0.3 A**, then repeat at **0.6 A**, with only one isolation link closed at a time (RP2040 3V3 always-on first, then AUX 3V3/1V8, then 0V9 core and transceiver). Pass: each rail within **+/-3 %** of nominal (3.3 V, 1.8 V, 0.9 V), no supply current above the limit, nothing warm to the touch. Record the measured value per rail. Sequence expected per C3: PWR_EN_AUX, then PWR_EN_CORE, then PWR_PG (debounced), then READY released ≥ 1 ms later (RECONFIG_N stays high throughout, amended C3).
 
-3. **RP2040 enumerates.** Plug into the host with no FPGA bitstream. Pass: `lsusb -d 1209:0002` shows "OpenSFP-USB Mgmt" and `opensfp-ctl status` prints `proto 2` (the CLI refuses a mismatched firmware with a clear message) and `fpga unconfigured` or `off`. If the board is blank: hold BOOTSEL and copy `opensfp_mgmt.uf2` to the RPI-RP2 drive.
+3. **RP2040 enumerates.** Plug into the host with no FPGA bitstream. Pass: `lsusb -d 1209:f1a5` shows "OpenSFP-USB Mgmt" and `opensfp-ctl status` prints `proto 2` (the CLI refuses a mismatched firmware with a clear message) and `fpga unconfigured` or `off`. If the board is blank: hold BOOTSEL and copy `opensfp_mgmt.uf2` to the RPI-RP2 drive.
 
 4. **JTAG IDCODE.** `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002 --detect`. Pass: IDCODE `0x0001681b` (GW5AT-15).
 
