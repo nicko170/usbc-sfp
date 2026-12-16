@@ -5,14 +5,16 @@
 # patch); the patched source is executed into the module and the classes it defines are rebound
 # where other modules imported them by name.
 #
-# Timing patches (sys 125 MHz, link_words=1, docs/TIMING.md):
-# - link: Header Packet sequence number compared with rx_seq when its last word arrives (with the
-#   CRC checks, registered), not at hp_check: the compare carry chain was the head of the
-#   hp_accept -> dpp_new -> CRC-32/timers/DPP-parser paths (the worst sys paths). rx_seq only
-#   changes on hp_accept/reset, never between a Header Packet's last word and its check.
-# Not patched (tried): U0 registered in the link layer breaks upstream's recovery/bulk/LPM suites
-# (the link layer relies on U0 in the LTSSM's cycle); the link reset registered costs +700 logic in
-# Gowin synthesis (sync-reset mapping of the endpoint registers) and sys 113 MHz.
+# Timing patches (sys 125 MHz, link_words=1, docs/TIMING.md "Changes (round 2)"), each commented
+# at its entry below: link (HP sequence match, TX words PipeReady, TX DPP CRC-32 retimed, RX DPP
+# CRC-32 residue check, HP registers loaded in TX IDLE, Rx Header Buffers room), PHY (LTSSM status
+# and TS requests registered from the LTSSM next state: cycle-exact), Protocol Layer (registered
+# header dispatch, registered TX arbitration grant), endpoints (Bulk IN candidate/jobs room, Bulk
+# OUT ERDY/reader, IN writer full, Sequence Numbers reset), RX word aligner input register.
+# Validated by the upstream suites of make upstream and test/test_usb3_srcpatch.py.
+# Not patched (tried in round 1): U0 delayed by a register in the link layer (not the cycle-exact
+# next-state decode) broke the recovery/bulk/LPM suites; the link reset registered in the link
+# cost +700 logic in Gowin synthesis.
 # MIT License.
 
 import sys
