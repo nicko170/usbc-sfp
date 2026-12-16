@@ -9,6 +9,7 @@ SHELL := /bin/bash
 STRICT ?= 0
 export STRICT
 SUB := tools/run_sub.sh
+PYTEST := $(firstword $(wildcard .venv/bin/pytest /root/dev/tid/usbc-sfp/.venv/bin/pytest) pytest) -q
 
 .PHONY: all test kernel-test bitstream firmware fab ctl-release bootstrap check-csr gen-csr clean \
         t-hw t-fpga t-rp2040 t-ctl t-sim t-rev1 t-csr
@@ -21,7 +22,7 @@ t-hw:     ; @$(SUB) hw hardware/rev2 check
 t-fpga:   ; @$(SUB) fpga fpga/rev2 test
 t-rp2040: ; @$(SUB) rp2040 firmware/rp2040 test
 t-ctl:
-	@if cargo test --manifest-path software/opensfp-ctl/Cargo.toml; then bash tools/bringup/test_scripts.sh && echo "[ctl] PASS"; else echo "[ctl] FAIL"; exit 1; fi
+	@if cargo test --manifest-path software/opensfp-ctl/Cargo.toml; then bash tools/bringup/test_scripts.sh && $(PYTEST) tools && echo "[ctl] PASS"; else echo "[ctl] FAIL"; exit 1; fi
 t-sim:    ; @$(SUB) sim sim test
 t-rev1:
 	@if bash tools/check_no_rev1.sh; then echo "[rev1] PASS"; else echo "[rev1] FAIL"; exit 1; fi
