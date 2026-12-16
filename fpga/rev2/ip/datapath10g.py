@@ -15,6 +15,8 @@ from migen.genlib.cdc import MultiReg, PulseSynchronizer
 
 from litex.gen import *
 
+from litex.soc.interconnect import stream
+
 from liteeth.phy.serial.baser.pcs.tx import PCSTXInterface
 from liteeth.phy.serial.baser.pcs.rx import PCSRXInterface
 
@@ -24,13 +26,17 @@ from ip.eth10g import NTBTXFramer, RXFramer
 from ip.ncm    import NCMControl, NCMOutWriter, NCMInBuilder, AsyncDescFIFO, gray, ungray
 
 class Events(LiteXModule):
-    """Pulses from another clock domain -> sys pulses (toggle synchronizers)."""
+    """Pulses from another clock domain -> sys pulses (toggle synchronizers), registered in the
+    source domain first (timings: event decodes are deep)."""
     def __init__(self, cd, events):
         self.out = {}
         for name, sig in events.items():
             ps = PulseSynchronizer(cd, "sys")
             self.add_module(f"ps_{name}", ps)
-            self.comb += ps.i.eq(sig)
+            r = Signal(name=f"ev_{name}_r")
+            sync = getattr(self.sync, cd)
+            sync += r.eq(sig)
+            self.comb += ps.i.eq(r)
             self.out[name] = ps.o
 
 class NCM10GDatapath(LiteXModule):
@@ -129,7 +135,12 @@ class NCM10GDatapath(LiteXModule):
             desc.we.eq(rxf.desc_valid), desc.din.eq(rxf.desc_data),
             rxf.desc_room.eq(desc.room2),
         ]
-        self.inb = inb = ResetInserter()(NCMInBuilder(desc, bulk_in.sink, ring_words,
+        # IN builder -> Bulk IN through a skid buffer (timings: the endpoint FIFO level compare
+        # behind ready no longer reaches the builder's 64-bit word registers). Flushed on abort.
+        self.in_buf = in_buf = ResetInserter()(stream.Buffer(bulk_in.sink.description,
+            pipe_valid=True, pipe_ready=True))
+        self.comb += in_buf.source.connect(bulk_in.sink)
+        self.inb = inb = ResetInserter()(NCMInBuilder(desc, in_buf.sink, ring_words,
             max_datagrams=max_datagrams, ntb_in_size=control.ntb_in_size))
         # Abort the NTB in progress (and its queued Bulk IN packets) on a function reset or when
         # the IN path gets disabled (link down, inactive): the frames are then discarded.
@@ -138,7 +149,7 @@ class NCM10GDatapath(LiteXModule):
         self.sync += in_en_d.eq(inb.enable)
         self.comb += abort.eq(control.reset | (in_en_d & ~inb.enable))
         self.comb += [
-            inb.reset.eq(abort),
+            inb.reset.eq(abort), in_buf.reset.eq(abort),
             inb.reset_seq.eq(control.reset),
             rrp.adr.eq(inb.ring_adr), rrp.re.eq(inb.ring_re), inb.ring_dat.eq(rrp.dat_r),
             bulk_in.flush.eq(abort),

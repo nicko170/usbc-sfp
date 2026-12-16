@@ -46,7 +46,7 @@ from rev2_platform import Platform, CLK_FABRIC_FREQ
 from ip.datapath10g import NCM10GDatapath
 from ip import usb3_overlay
 from ip.lane_select import add_lane_select
-from ip.csr_regs    import CtrlCSR, USBCSR, ETHCSR, LEDs, add_runtime_serial
+from ip.csr_regs    import CtrlCSR, USBCSR, ETHCSR, LEDs, add_runtime_serial, RegisteredCSRBridge
 from ip.ncm         import add_ntb_input_size_readback
 
 # Configuration ------------------------------------------------------------------------------------
@@ -114,7 +114,7 @@ class _CRG(LiteXModule):
 
 # Bridge -------------------------------------------------------------------------------------------
 
-class NCMBridge(SoCMini):
+class NCMBridge(RegisteredCSRBridge, SoCMini):
     def __init__(self, platform, cfg=REVA, eth_lane=2, csr_config=None):
         usb3_clk_freq = 125e6
         lw            = cfg.link_words

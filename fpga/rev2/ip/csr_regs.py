@@ -143,6 +143,12 @@ def hex_char(nibble):
     """ASCII hex digit (uppercase) of a 4-bit value."""
     return Mux(nibble < 10, nibble + ord("0"), nibble + (ord("A") - 10))
 
+class RegisteredCSRBridge:
+    """SoC mixin: registered Wishbone -> CSR bridge (timings: the CSR decode fan-out behind the
+    UARTBone address; LiteX registers it only in SDRAM SoCs). One more cycle per CSR access."""
+    def add_csr_bridge(self, name="csr", origin=None, with_register=False):
+        return super().add_csr_bridge(name=name, origin=origin, with_register=True)
+
 def patch_ep0_rom(top, ep0, descriptors, key, words):
     """Replace the control endpoint ROM data words of one request response on read (its read port
     data intercepted): key = (bmRequestType, bRequest, wValue), words = 32-bit expressions (LE byte

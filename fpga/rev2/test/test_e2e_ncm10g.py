@@ -29,6 +29,8 @@ from test.model.device import PairsPHY
 from test.test_core_cdc_ncm import ntb16, ntb16_linux, parse_ntb16
 
 from ncm_bridge import ncm_descriptors, NCMBridgeConfig
+from ip import usb3_overlay
+usb3_overlay.install() # Product overlays/patches (ip/usb3_overlay.py).
 from ip.datapath10g import NCM10GDatapath
 from ip.csr_regs import add_runtime_serial
 from ip.ncm import add_ntb_input_size_readback
