@@ -1,0 +1,23 @@
+# Build artifacts
+*.o
+*.d
+*.vvp
+*.vcd
+*.fst
+*.elf
+*.bin
+*.hex
+*.map
+*.json.tmp
+fpga/build/*
+!fpga/build/.gitkeep
+firmware/build/*
+!firmware/build/.gitkeep
+software/opensfp-ctl/target/
+
+# Python / OS
+__pycache__/
+*.pyc
+.DS_Store
+*.bak
+*-backups/
