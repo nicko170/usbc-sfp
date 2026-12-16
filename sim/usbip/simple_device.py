@@ -6,7 +6,7 @@ import struct
 
 from .backend import DIR_IN, SPEED_SUPER, DeviceSummary
 
-VID, PID = 0x1209, 0x0001
+VID, PID = 0x1209, 0xF1BE
 
 
 def _str_desc(s: str) -> bytes:

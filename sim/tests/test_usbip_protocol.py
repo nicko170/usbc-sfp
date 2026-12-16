@@ -10,7 +10,7 @@ from usbip.backend import DIR_IN, DIR_OUT, DeviceSummary
 from usbip.server import (BASIC, CMD_SUBMIT, CMD_UNLINK, HEADER_LEN, OP_HDR, OP_REQ_DEVLIST, OP_REQ_IMPORT,
                           RET_SUBMIT, RET_UNLINK, UsbipServer, pack_devlist)
 
-SUMMARY = DeviceSummary(vid=0x1209, pid=0x0001, bcd_device=0x0102, dev_class=0, num_configurations=1,
+SUMMARY = DeviceSummary(vid=0x1209, pid=0xF1BE, bcd_device=0x0102, dev_class=0, num_configurations=1,
                         interfaces=[(0x02, 0x0D, 0x00), (0x0A, 0x00, 0x01)], speed=5)
 
 
@@ -42,7 +42,7 @@ def test_devlist_reply_layout():
     busnum, devnum, speed = struct.unpack(">III", dev[288:300])
     assert speed == 5
     vid, pid, bcd = struct.unpack(">HHH", dev[300:306])
-    assert (vid, pid, bcd) == (0x1209, 0x0001, 0x0102)
+    assert (vid, pid, bcd) == (0x1209, 0xF1BE, 0x0102)
     cls, sub, proto, cfgval, ncfg, nif = dev[306:312]
     assert (ncfg, nif) == (1, 2)
     ifs = b[12 + 312:]
