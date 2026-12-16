@@ -24,10 +24,15 @@ def main(out="/tmp/sch-render", only=()):
         if only and name not in only:
             continue
         html = svg / f"{name}.html"
+        # A4/A3 sheets at 2400 px wide; bigger paper scales up so text stays the same size in pixels
+        import re
+        wmm = float(re.search(r'width="([0-9.]+)mm"', f.read_text()[:2000]).group(1))
+        W = max(2400, int(2400 * wmm / 420.0)) if wmm > 430 else 2400
+        H = int(W / 1.4142)
         html.write_text(f'<html><body style="margin:0;background:#fff"><img src="{f.name}" '
-                        f'style="width:2400px;height:1697px;object-fit:contain"></body></html>')
+                        f'style="width:{W}px;height:{H}px;object-fit:contain"></body></html>')
         subprocess.run(["chromium", "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-                        "--window-size=2400,1697", "--default-background-color=ffffffff",
+                        f"--window-size={W},{H}", "--default-background-color=ffffffff",
                         f"--screenshot={out / (name + '.png')}", f"file://{html}"],
                        check=True, capture_output=True, timeout=120)
         print(out / f"{name}.png")
