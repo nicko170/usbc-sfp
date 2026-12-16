@@ -84,6 +84,7 @@ def measure(nntb=3, frame=1514, per_ntb=5):
     in_gbps = payload/((res["in_last"] - res["in_first"])/SYS_HZ)/1e9
     return out_gbps, in_gbps, res
 
+@unittest.skipUnless(os.environ.get("OPENSFP_SLOW"), "slow (set OPENSFP_SLOW=1)")
 class TestThroughput(unittest.TestCase):
     def test_datapath_not_the_bottleneck(self):
         out_gbps, in_gbps, res = measure()
