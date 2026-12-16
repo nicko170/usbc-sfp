@@ -44,6 +44,8 @@ void fpga_ctrl_power(fpga_ctrl_t *f, bool on) {
         if (f->state == FPGA_ST_OFF || f->state == FPGA_ST_FAULT) {
             f->rail_idx = 0;
             f->t_mark = f->now;
+            f->pg_seen = false;
+            f->ops.reconfig_n_low(f->ops.ctx, true);   /* held until debounced PG (C3) */
             enter(f, FPGA_ST_POWERING);
         }
     } else {
@@ -88,13 +90,21 @@ void fpga_ctrl_release(fpga_ctrl_t *f, bool reconfigure) {
     enter(f, reconfigure ? FPGA_ST_CONFIGURING : FPGA_ST_UNCONFIGURED);
 }
 
+bool fpga_ctrl_rails_good(const fpga_ctrl_t *f) {
+    return f->state == FPGA_ST_CONFIGURING || f->state == FPGA_ST_RUNNING ||
+           f->state == FPGA_ST_UNCONFIGURED || f->state == FPGA_ST_HOLD;
+}
+
 bool fpga_ctrl_flash_owned(const fpga_ctrl_t *f) { return f->flash_owned; }
 
 void fpga_ctrl_poll(fpga_ctrl_t *f, uint32_t now) {
     f->now = now;
     bool pg = f->ops.power_good ? f->ops.power_good(f->ops.ctx) : true;
 
-    if (powered(f) && !pg) {
+    if (!f->pg_seen || pg != f->pg_level) { f->pg_seen = true; f->pg_level = pg; f->t_pg = now; }
+    bool pg_stable = due(now, f->t_pg + FPGA_PG_DEBOUNCE_MS);
+
+    if (powered(f) && !pg && pg_stable) {     /* glitches shorter than the debounce are ignored */
         f->power_faults++;
         all_off(f);
         enter(f, FPGA_ST_FAULT);
@@ -114,8 +124,9 @@ void fpga_ctrl_poll(fpga_ctrl_t *f, uint32_t now) {
                 f->t_mark = now;
             }
         } else if (due(now, f->t_mark + f->rail_settle_ms[f->n_rails ? f->n_rails - 1 : 0])) {
-            if (pg) {
-                enter(f, FPGA_ST_CONFIGURING);   /* POR starts MSPI configuration by itself */
+            if (pg && pg_stable) {
+                f->ops.reconfig_n_low(f->ops.ctx, false);   /* release: FPGA starts MSPI config */
+                enter(f, FPGA_ST_CONFIGURING);
             } else if (due(now, f->t_mark + f->rail_settle_ms[f->n_rails ? f->n_rails - 1 : 0] +
                                     FPGA_PG_TIMEOUT_MS)) {
                 f->power_faults++;
