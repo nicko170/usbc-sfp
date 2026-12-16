@@ -32,7 +32,8 @@ def apply(board, fps, ses=SES, grid=True, pours=True):
         import cleanup
         import gridroute
         gridroute.apply(board)
-        n = cleanup.apply(board)
+        import route_hs
+        n = cleanup.apply(board, protect=route_hs.hs_nets(board))
         if n:
             print(f"lowspeed: removed {n} dead-end vias/tracks")
     if pours:

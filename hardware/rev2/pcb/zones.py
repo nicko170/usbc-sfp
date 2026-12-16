@@ -28,7 +28,11 @@ MIN_W = 0.15
 # (0.65 mm antipads at 0.5 mm pitch) and cut every CORE ball off its plane
 PLANE_CLR = 0.075         # = the DRU's BGA_FANOUT copper clearance; outside it the DRU rules dominate
 PLANE_MIN_W = 0.08        # webs between 0.5 mm-pitch vias: 0.5 - 2 x (0.125 + 0.075) = 0.1 mm
-BGA_MARGIN = 0.3          # BGA_FANOUT rule area: ball field + 0.3 mm (the escape-via ring stays outside)
+# BGA_FANOUT rule area: ball field + 0.65 mm, so it encloses the ring-0 dog-bone vias (0.5 mm out, r 0.125). Outside
+# the area a plane keeps 0.2 mm from a via hole (0.15 mm antipad gap), which at 0.5 mm pitch merges into a wall:
+# the dog-bone column east of U1 cut the L4 CORE feed arm off the ball field. The router keeps the strict rules
+# up to its own (smaller) BGA box, so only the plane antipads use the fan-out values around that ring.
+BGA_MARGIN = 0.65
 
 # L4 power regions (board mm polygons); priority: higher wins where they overlap
 # CORE is kept compact (ball field, its decap pockets and the feed arm to R105/R126) so that L4 around the

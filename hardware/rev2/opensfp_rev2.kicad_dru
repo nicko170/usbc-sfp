@@ -43,12 +43,14 @@
 (rule "JLC copper to board edge"
 	(constraint edge_clearance (min 0.3mm)))
 
+# Written symmetric: the zone filler evaluates hole clearance with A = zone, B = via (DRC uses A = via), so an
+# A-only condition never reached the filler and the planes kept 0.075 mm antipads outside the ball field.
 (rule "JLC via hole to track outside BGA fan-out"
-	(condition "A.Type == 'Via' && !A.intersectsArea('BGA_FANOUT')")
+	(condition "(A.Type == 'Via' && !A.intersectsArea('BGA_FANOUT')) || (B.Type == 'Via' && !B.intersectsArea('BGA_FANOUT'))")
 	(constraint hole_clearance (min 0.2mm)))
 
 (rule "JLC PTH to track"
-	(condition "A.isPlated() && A.Type == 'Pad'")
+	(condition "(A.isPlated() && A.Type == 'Pad') || (B.isPlated() && B.Type == 'Pad')")
 	(constraint hole_clearance (min 0.28mm)))
 
 (rule "JLC silk to pad"

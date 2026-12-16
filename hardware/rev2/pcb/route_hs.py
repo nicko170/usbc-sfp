@@ -223,3 +223,15 @@ def hs_balls(path=YAML):
     """U1 balls owned by routes.yaml (pairs + dogbones): fanout.py leaves them alone."""
     spec = load(path)
     return set(spec.get("u1_balls") or []) | {d["ball"] for d in spec.get("dogbones") or []}
+
+
+def hs_nets(board, path=YAML):
+    """nets with copper laid by this module (pairs incl. the nets behind their series parts, power strips):
+    pcb/cleanup.py never trims their locked copper (dogbones of plane / low-speed balls stay trimmable)"""
+    spec = load(path)
+    names = {pw["net"] for pw in spec.get("power") or []}
+    for p in spec["pairs"].values():
+        names |= {p["p"], p["n"]}
+        for st in p["path"]:
+            names |= {st[k] for k in ("p_net", "n_net") if st.get(k)}
+    return {find_net(board, n) for n in names}

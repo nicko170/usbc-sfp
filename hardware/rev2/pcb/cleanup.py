@@ -6,7 +6,7 @@ dead ends at their source, sweeping until stable:
     net) is removed;
   * a track end that touches nothing is pulled back to the farthest connection point along the track (a
     T-junction of another track of the net, or a via); a track with none is removed.
-Copper that is fully connected (all high-speed routes) is never changed.
+Locked copper of the high-speed nets (pcb/route_hs.hs_nets) is never changed; unused fan-out escapes go.
 """
 import math
 
@@ -26,11 +26,13 @@ def _proj(p, a, b):
     return math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]), t
 
 
-def _sweep_net(board, net, segs, vias, pads, zones):
+def _sweep_net(board, net, segs, vias, pads, zones, protect=frozenset()):
     """one pass over a net; returns True if something changed"""
     S = [(t, _xy(t.GetStart()), _xy(t.GetEnd()), t.GetLayer(), pcbnew.ToMM(t.GetWidth()) / 2) for t in segs]
     V = [(v, _xy(v.GetPosition()), pcbnew.ToMM(v.GetWidth(pcbnew.F_Cu)) / 2) for v in vias]
     for (v, c, r) in V:
+        if v.IsLocked() and v.GetNetname() in protect:     # high-speed copper (route_hs) is never touched
+            continue
         layers = set()
         for (t, a, b, L, hw) in S:
             if L in layers:
@@ -49,6 +51,8 @@ def _sweep_net(board, net, segs, vias, pads, zones):
             board.Remove(v)
             return True
     for i, (t, a, b, L, hw) in enumerate(S):
+        if t.IsLocked() and t.GetNetname() in protect:
+            continue
         others = [s for j, s in enumerate(S) if j != i and s[3] == L]
 
         def connected(p):
@@ -84,7 +88,7 @@ def _sweep_net(board, net, segs, vias, pads, zones):
     return False
 
 
-def apply(board):
+def apply(board, protect=frozenset()):
     zones_all = [z for z in board.Zones() if not z.GetIsRuleArea()]
     pads_all = {}
     for p in board.GetPads():
@@ -100,7 +104,7 @@ def apply(board):
         for n in nets:
             segs, vias = bynet[n]
             while _sweep_net(board, n, segs, vias, pads_all.get(n, []),
-                             [z for z in zones_all if z.GetNetCode() == n]):
+                             [z for z in zones_all if z.GetNetCode() == n], protect):
                 removed += 1
                 mine = [t for t in board.GetTracks() if t.GetNetCode() == n]
                 segs = [t for t in mine if t.GetClass() != "PCB_VIA"]

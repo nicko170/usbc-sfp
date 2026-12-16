@@ -884,32 +884,74 @@ def main(src, out=OUT, rounds=8):
 
 
 def apply(board, path=OUT):
-    """add the saved grid routes to a board (pcb/lowspeed.py)"""
+    """add the saved grid routes to a board (pcb/lowspeed.py), then heal() their joints"""
     from geom import track, via
     if not Path(path).exists():
         return
     d = json.loads(Path(path).read_text())
     if d.get("board") != signature(board):
         raise RuntimeError(f"{path} was routed for a different pre-routed board: run `make -C hardware/rev2 route`")
-    vias = {}
-    for t in board.GetTracks():
-        if t.GetClass() == "PCB_VIA":
-            vias.setdefault(t.GetNetname(), []).append((*bxy(t.GetPosition()), mm(t.GetWidth(pcbnew.F_Cu)) / 2))
-    for (n, x, y, dd, dr) in d["vias"]:
-        vias.setdefault(n, []).append((x, y, dd / 2))
-
-    def snap(n, x, y):
-        """a route that ends on a via's copper ends at its centre (KiCad connects track ends to via centres)"""
-        for (vx, vy, r) in vias.get(n, ()):
-            if math.hypot(x - vx, y - vy) <= r + 1e-6:
-                return vx, vy
-        return x, y
+    added = []
     for (n, L, x0, y0, x1, y1, w) in d["tracks"]:
-        a, b = snap(n, x0, y0), snap(n, x1, y1)
-        if a != b:
-            track(board, n, L, [a, b], w)
+        added += track(board, n, L, [(x0, y0), (x1, y1)], w) or []
     for (n, x, y, dd, dr) in d["vias"]:
         via(board, n, x, y, d=dd, drill=dr)
+    print(f"gridroute: healed {heal(board, added)} joints", flush=True)
+
+
+def heal(board, added, reach=0.35):
+    """The router joins copper on its 0.05 mm raster; simplifying a path into straight segments can leave a joint
+    a few um off what KiCad's connectivity counts as connected (a track end inside a via / pad / on another
+    track's copper). Moving the end onto the via centre (as before) could collapse a short link segment and
+    cut a T-junction, so ends are never moved: every router track end that is not inside same-net copper of its
+    layer gets a link stub to the nearest such copper within `reach` (it stays inside the net's raster
+    footprint), and an end inside a via gets a stub to the via centre."""
+    from geom import track
+    bynet = {}
+    for t in board.GetTracks():
+        rec = bynet.setdefault(t.GetNetname(), ([], []))
+        if t.GetClass() == "PCB_VIA":
+            rec[1].append((bxy(t.GetPosition()), mm(t.GetWidth(pcbnew.F_Cu)) / 2))
+        else:
+            rec[0].append((t, bxy(t.GetStart()), bxy(t.GetEnd()), t.GetLayer(), mm(t.GetWidth()) / 2))
+    pads = {}
+    for p in board.GetPads():
+        pads.setdefault(p.GetNetname(), []).append(p)
+
+    def proj(p, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L2 = dx * dx + dy * dy
+        u = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+        q = (a[0] + u * dx, a[1] + u * dy)
+        return math.dist(p, q), q
+    n_heal = 0
+    for t in added:
+        n = t.GetNetname()
+        segs, vias = bynet.get(n, ([], []))
+        L, hw = t.GetLayer(), mm(t.GetWidth()) / 2
+        lname = board.GetLayerName(L)
+        for e in (bxy(t.GetStart()), bxy(t.GetEnd())):
+            hit = [(math.dist(e, c), c) for (c, r) in vias if math.dist(e, c) <= r - 1e-4]
+            if hit:
+                dmin, c = min(hit)
+                if dmin > 1e-4:
+                    track(board, n, lname, [e, c], 2 * hw)
+                    n_heal += 1
+                continue
+            v = pcbnew.VECTOR2I(pcbnew.FromMM(e[0] + ORIGIN[0]), pcbnew.FromMM(e[1] + ORIGIN[1]))
+            if any(p.IsOnLayer(L) and p.HitTest(v) for p in pads.get(n, ())):
+                continue
+            if any(o is not t and oL == L and proj(e, a, b)[0] <= ohw - 1e-4 for (o, a, b, oL, ohw) in segs):
+                continue
+            cand = [proj(e, a, b) for (o, a, b, oL, ohw) in segs if o is not t and oL == L]
+            cand += [(math.dist(e, c), c) for (c, r) in vias]
+            cand += [(math.dist(e, bxy(p.GetPosition())), bxy(p.GetPosition())) for p in pads.get(n, ())
+                     if p.IsOnLayer(L)]
+            cand = [c for c in cand if 1e-4 < c[0] <= reach]
+            if cand:
+                track(board, n, lname, [e, min(cand)[1]], 2 * hw)
+                n_heal += 1
+    return n_heal
 
 
 if __name__ == "__main__":

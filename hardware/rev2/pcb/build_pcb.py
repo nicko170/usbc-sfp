@@ -52,10 +52,20 @@ def build(upto="lowspeed", out=PCB):
     if n >= 6:
         import lowspeed
         lowspeed.apply(board, fps)
-    if n >= 5:
-        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(out), board)
     outline.patch_stackup(out)
+    if n >= 5:
+        # fill from the saved board loaded with its project: a NewBoard() never reads the .kicad_dru, and the
+        # zone filler takes its antipads from those rules (via hole to plane 0.2 mm outside BGA_FANOUT)
+        import shutil
+        for ext in (".kicad_pro", ".kicad_dru"):
+            src, dst = PCB.with_suffix(ext), Path(out).with_suffix(ext)
+            if src.resolve() != dst.resolve():
+                shutil.copy(src, dst)
+        board = pcbnew.LoadBoard(str(out))
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+        pcbnew.SaveBoard(str(out), board)
+        outline.patch_stackup(out)
     return out
 
 
