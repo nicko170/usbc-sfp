@@ -107,12 +107,17 @@ def units_of(lib_id):
     return sorted(u for u in us if u > 0) or [1]
 
 
+def placed_units(part):
+    return part.units or units_of(part.lib_id)
+
+
 def validate(part):
-    pins = symbol_pins(part.lib_id)
+    us = placed_units(part)
+    pins = [p for p in symbol_pins(part.lib_id) if p[6] in [0, *us]]
     nums = {p[0] for p in pins}
     unknown = set(part.pins) - nums
     if unknown:
-        raise ValueError(f"{part.ref}: pins {sorted(unknown)} not in symbol {part.lib_id}")
+        raise ValueError(f"{part.ref}: pins {sorted(unknown)} not in symbol {part.lib_id} units {us}")
     missing = nums - set(part.pins)
     if missing:
         raise ValueError(f"{part.ref}: symbol {part.lib_id} pins {sorted(missing)} not declared "
@@ -160,7 +165,7 @@ def layout(sheet):
     pos = {}
     col_x, y, col_w, max_y = 40.64, 30.48, 0.0, 560.0
     for p in sheet.parts:
-        for u in units_of(p.lib_id):
+        for u in placed_units(p):
             x0, x1, y0, y1 = _bbox(p.lib_id, u)
             h = (y1 - y0) + ROW_GAP + 5.08
             w = (x1 - x0) + 2 * LABEL_W
@@ -234,7 +239,7 @@ def build_sheet(sheet: Sheet, global_nets, inst_path, file_uuid, page="1"):
     max_x = 0.0
     for p in sheet.parts:
         pins = symbol_pins(p.lib_id)
-        for u in units_of(p.lib_id):
+        for u in placed_units(p):
             ox, oy = pos[(p.ref, u)]
             out.append(_symbol_instance(p, u, ox, oy, inst_path))
             seen = set()
@@ -290,6 +295,14 @@ def write_root(sheets, path: Path, title="OpenSFP-USB rev2") -> None:
     for s in sheets:
         count.update({n: 2 for n in s.power_flags})
     global_nets = {n for n, c in count.items() if c > 1}
+    # a PWR_FLAG on a net that a power-output pin already drives is an ERC error: drop those
+    driven = set()
+    for s in sheets:
+        for p in s.parts:
+            types = {num: t for num, _n, t, *_r in symbol_pins(p.lib_id)}
+            driven |= {n for num, n in p.pins.items() if types.get(num) == "power_out"}
+    for s in sheets:
+        s.power_flags = [n for n in s.power_flags if n not in driven]
     root_uuid = uid("root", path.stem)
     root = ["kicad_sch", ["version", SCH_VERSION], ["generator", Q("opensfp_rev2_emitter")],
             ["generator_version", Q("9.0")], ["uuid", Q(root_uuid)], ["paper", Q("A3")],

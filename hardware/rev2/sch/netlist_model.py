@@ -18,6 +18,7 @@ class Part:
     pins: dict = field(default_factory=dict)     # pin number -> net name ("NC" = no connect)
     dnp: bool = False
     note: str = ""                               # why this part is here (datasheet ref)
+    units: list = None                           # multi-unit symbols: units placed on this sheet
 
     def net(self, pin):
         return self.pins[pin]
