@@ -39,6 +39,9 @@ class LaneSelector(LiteXModule):
 
         a0, a1 = Signal(), Signal()
         self.specials += MultiReg(self.act0, a0), MultiReg(self.act1, a1)
+        u0    = Signal() # Registered (timings: LTSSM state decode).
+        force = Signal(2)
+        self.sync += u0.eq(self.u0), force.eq(self.force)
         a0_d, a1_d = Signal(), Signal()
         self.sync += a0_d.eq(a0), a1_d.eq(a1)
         rise_sel   = Signal()
@@ -57,10 +60,10 @@ class LaneSelector(LiteXModule):
         rcycles = max(int(reset_time*clk_freq), 2)
         rcount  = Signal(max=rcycles + 1)
         want    = Signal()
-        self.comb += Case(self.force, {
+        self.comb += Case(force, {
             1: want.eq(0),
             2: want.eq(1),
-            "default": want.eq(Mux((n_other == min_bursts) & (n_sel == 0) & ~self.u0 &
+            "default": want.eq(Mux((n_other == min_bursts) & (n_sel == 0) & ~u0 &
                 (hcount == 0) & (wcount == 0), ~self.sel, self.sel)),
         })
         self.comb += [

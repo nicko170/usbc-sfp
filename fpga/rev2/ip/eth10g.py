@@ -62,7 +62,8 @@ class NTBTXFramer(LiteXModule):
     Runs in the (clock-enabled) eth_tx domain: one block out per cycle (block_data/block_hdr,
     registered). Bank interface: bank_valid (a bank is ready, bank_sel/bank_len valid), bank_done
     (pulse: bank released). Memory: rd_adr/rd_dat (synchronous read, one cycle latency, the
-    caller ties the port read enable to the clock enable).
+    caller ties the port read enable to the clock enable); rd_dat is registered here (data two
+    cycles after its address: 161 MHz timings), decisions are taken on registered values.
 
     Two passes per datagram (FCS on the first, blocks on the second): ~5 Gb/s with 1514-byte
     frames, above the USB Gen 1 rate. Malformed NTBs/datagrams are dropped and counted, the bank
@@ -91,7 +92,8 @@ class NTBTXFramer(LiteXModule):
         # # #
 
         bank_bytes = 8*bank_words
-        w     = self.rd_dat
+        w     = Signal(64) # Read data, registered.
+        self.sync += w.eq(self.rd_dat)
         base  = Signal(aw)
         self.comb += base.eq(self.bank_sel << bw)
         radr  = Signal(bw) # Word address in the bank.
@@ -102,41 +104,51 @@ class NTBTXFramer(LiteXModule):
         ndp_end  = Signal(17)
         ndp_next = Signal(16)
         ndp_cnt  = Signal(3)
+        hdr_len  = Signal(16)
+        sig_ok   = Signal()
         ent      = Signal(17)    # Next NDP16 entry byte index.
         idx      = Signal(16)
         dlen     = Signal(16)
         s4       = Signal()
-        flen     = Signal(11)    # Frame length without FCS (padded to 60).
-        nwords   = Signal(9)     # Words of the frame (padded) in memory.
-        e        = Signal(3)     # (4*s4 + flen) % 8 (0: last word full).
+        nwords   = Signal(9)     # Index of the last word of the frame (padded).
+        e        = Signal(3)     # (4*s4 + padded length) % 8 (0: last word full).
         dend     = Signal(12)    # 4*s4 + dlen: data bytes end (byte position from the first word).
 
-        # Word read and masks ----------------------------------------------------------------------
-        # Pass word j: frame bytes [8j - 4*s4, 8j + 8 - 4*s4): data bytes below dend (data), zero
-        # bytes up to the padded length.
-        wj     = Signal(9)   # Index of the word on rd_dat.
-        widx   = Signal(9)   # Index of the word address issued (rd_dat next cycle).
-        mask   = Signal(8)   # Mask of the word on rd_dat (registered from widx: timings).
-        w0     = Signal()
-        wlt    = Signal()
-        weq    = Signal()
+        # Read pipeline: word index/mask/last/valid of the word issued (widx) follow it to w.
+        widx  = Signal(9)
+        iss   = Signal()         # Address issued this cycle (pass 1/2).
+        wj1, wj = Signal(9), Signal(9)
+        mask1, mask = Signal(8), Signal(8)
+        last1, last = Signal(), Signal()
+        v1, v2 = Signal(), Signal()
+        w0  = Signal()
+        wlt = Signal()
+        weq = Signal()
         self.comb += [
             w0.eq(widx == 0),
             wlt.eq(widx < dend[3:]),
             weq.eq(widx == dend[3:]),
         ]
-        self.sync += [mask[i].eq((~w0 | ~s4 | (i >= 4)) & (wlt | (weq & (dend[:3] > i))))
-            for i in range(8)]
+        self.sync += [
+            wj1.eq(widx), wj.eq(wj1),
+            [mask1[i].eq((~w0 | ~s4 | (i >= 4)) & (wlt | (weq & (dend[:3] > i)))) for i in range(8)],
+            mask.eq(mask1),
+            last1.eq(widx == nwords), last.eq(last1),
+            v1.eq(iss), v2.eq(v1),
+        ]
         wm = Signal(64)
         self.comb += wm.eq(Cat(*[w[8*i:8*(i + 1)] & Replicate(mask[i], 8) for i in range(8)]))
 
         # FCS --------------------------------------------------------------------------------------
         self.crc = crc = CRC32Gen64()
+        p1 = Signal() # Pass 1 words to the CRC.
         self.comb += [
             crc.data.eq(wm),
             crc.mask.eq(0xff), # Masked here (shared with the blocks).
             crc.s4.eq(s4),
             crc.pad.eq((8 - e)[:3]),
+            crc.valid.eq(v2 & p1),
+            crc.last.eq(v2 & p1 & last),
         ]
         # FCS placed at byte v = e or 8 of a 12-byte window (fwin), shifted in during pass 2: load
         # at lanes 1-4, v-1 shifts.
@@ -148,10 +160,9 @@ class NTBTXFramer(LiteXModule):
         # Block output -----------------------------------------------------------------------------
         K_IDLE, K_START, K_DATA, K_LAST, K_TA, K_TB = range(6)
         kind  = Signal(3)
-        first = Signal() # First data word (s4: preamble lanes 0-3).
         x     = Signal(64)
         ttype = Signal(8)
-        self.comb += x.eq(wm | Mux(first & s4, PRE4_WORD, 0) | Mux(kind == K_LAST, fwin[:64], 0))
+        self.comb += x.eq(wm | Mux((wj == 0) & s4, PRE4_WORD, 0) | Mux(kind == K_LAST, fwin[:64], 0))
         self.comb += Case(Mux(kind == K_TA, (v + 4)[:3], (v - 4)[:3]),
             {k: ttype.eq(BT_TERM[k]) for k in range(8)})
         self.sync += [
@@ -168,8 +179,7 @@ class NTBTXFramer(LiteXModule):
             }),
         ]
 
-        # Parser / framer FSM ----------------------------------------------------------------------
-        bad_nth = Signal()
+        # Parser / framer FSM (reads: address, wait, data in w) ------------------------------------
         self.fsm = fsm = FSM(reset_state="IDLE")
         fsm.act("IDLE",
             If(self.bank_valid,
@@ -177,26 +187,26 @@ class NTBTXFramer(LiteXModule):
                 NextState("NTH0")
             )
         )
-        # NTH0: word 0 being read.
-        fsm.act("NTH0",
-            NextValue(radr, 1),
-            NextState("NTH1")
+        fsm.act("NTH0", NextValue(radr, 1), NextState("NTH1"))
+        fsm.act("NTH1", NextState("NTH2"))
+        fsm.act("NTH2", # w: word 0.
+            NextValue(sig_ok, (w[0:32] == NCMH) & (w[32:48] == 12)),
+            NextState("NTH3")
         )
-        fsm.act("NTH1", # rd_dat: word 0.
-            NextValue(bad_nth, (w[0:32] != NCMH) | (w[32:48] != 12)),
-            NextState("NTH2")
-        )
-        fsm.act("NTH2", # rd_dat: word 1.
+        fsm.act("NTH3", # w: word 1.
             NextValue(blen, w[0:16]),
             NextValue(ndp, w[16:32]),
-            If(bad_nth | (w[0:16] > self.bank_len) | (w[0:16] > bank_bytes),
+            NextState("NTH4")
+        )
+        fsm.act("NTH4",
+            NextValue(ndp_cnt, 0),
+            If(~sig_ok | (blen > self.bank_len) | (blen > bank_bytes),
                 NextState("BAD")
             ).Else(
-                NextValue(ndp_cnt, 0),
                 NextState("NDP")
             )
         )
-        # NDP: check the NDP16 index, read its header.
+        # NDP: check the NDP16 index, read its header (two words when at byte 4 of a word).
         fsm.act("NDP",
             If((ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > blen) | (ndp_cnt == 7),
                 NextState("BAD")
@@ -205,35 +215,37 @@ class NTBTXFramer(LiteXModule):
                 NextState("NDP0")
             )
         )
-        fsm.act("NDP0", # Read in flight.
-            NextValue(radr, radr + 1),
-            NextState("NDP1")
-        )
-        # NDP1: rd_dat = word at ndp (signature and, at byte 0, wLength/wNextNdpIndex).
-        hdr_len  = Signal(16)
-        fsm.act("NDP1",
+        fsm.act("NDP0", NextValue(radr, radr + 1), NextState("NDP1"))
+        fsm.act("NDP1", NextState("NDP2"))
+        fsm.act("NDP2", # w: word at ndp.
             If(ndp[2],
-                If(w[32:64] != NCM0, NextState("BAD")).Else(NextState("NDP2"))
+                NextValue(sig_ok, w[32:64] == NCM0)
             ).Else(
+                NextValue(sig_ok, w[0:32] == NCM0),
                 NextValue(hdr_len, w[32:48]),
                 NextValue(ndp_next, w[48:64]),
-                If(w[0:32] != NCM0, NextState("BAD")).Else(NextState("NDP3"))
-            )
-        )
-        fsm.act("NDP2", # rd_dat = next word: wLength/wNextNdpIndex at byte 0.
-            NextValue(hdr_len, w[0:16]),
-            NextValue(ndp_next, w[16:32]),
+            ),
             NextState("NDP3")
         )
-        fsm.act("NDP3",
+        fsm.act("NDP3", # w: next word (wLength/wNextNdpIndex at byte 0 when ndp at byte 4).
+            If(ndp[2],
+                NextValue(hdr_len, w[0:16]),
+                NextValue(ndp_next, w[16:32]),
+            ),
+            NextState("NDP4")
+        )
+        fsm.act("NDP4",
             NextValue(ndp_end, ndp + hdr_len),
             NextValue(ent, ndp + 8),
             NextValue(ndp_cnt, ndp_cnt + 1),
-            If((hdr_len < 16) | (hdr_len[0:2] != 0) | ((ndp + hdr_len) > blen),
+            If(~sig_ok | (hdr_len < 16) | (hdr_len[0:2] != 0),
                 NextState("BAD")
             ).Else(
-                NextState("ENT")
+                NextState("NDP5")
             )
+        )
+        fsm.act("NDP5",
+            If(ndp_end > blen, NextState("BAD")).Else(NextState("ENT"))
         )
         # ENT: read the entry at ent (end of the NDP16 without terminator: end).
         fsm.act("ENT",
@@ -244,14 +256,16 @@ class NTBTXFramer(LiteXModule):
                 NextState("ENT0")
             )
         )
-        fsm.act("ENT0",
-            NextState("ENT1")
-        )
-        fsm.act("ENT1", # rd_dat = entry word.
+        fsm.act("ENT0", NextState("ENT1"))
+        fsm.act("ENT1", NextState("ENT2"))
+        fsm.act("ENT2", # w: entry word.
             NextValue(idx,  Mux(ent[2], w[32:48], w[0:16])),
             NextValue(dlen, Mux(ent[2], w[48:64], w[16:32])),
             NextValue(ent, ent + 4),
-            If(Mux(ent[2], (w[32:48] == 0) | (w[48:64] == 0), (w[0:16] == 0) | (w[16:32] == 0)),
+            NextState("ENT3")
+        )
+        fsm.act("ENT3",
+            If((idx == 0) | (dlen == 0),
                 NextState("NDP-END")
             ).Else(
                 NextState("DG0")
@@ -265,7 +279,7 @@ class NTBTXFramer(LiteXModule):
                 NextState("NDP")
             )
         )
-        # DG0/DG1/DG: datagram checks, frame geometry (registered steps: 161 MHz).
+        # DG0/DG1/DG: datagram checks, frame geometry (registered steps).
         padlen = Signal(11)
         dg_ok0 = Signal()
         dg_end = Signal(17)
@@ -280,13 +294,15 @@ class NTBTXFramer(LiteXModule):
             NextValue(dg_ok, dg_ok0 & (dg_end <= blen)),
             NextState("DG")
         )
+        frame_base = Signal(bw)
         fsm.act("DG",
             NextValue(s4, idx[2]),
-            NextValue(flen, padlen),
             NextValue(dend, Cat(C(0, 2), idx[2]) + dlen),
             NextValue(e, (Cat(C(0, 2), idx[2]) + padlen)[:3]),
-            NextValue(nwords, ((Cat(C(0, 2), idx[2]) + padlen + 7) >> 3) - 1), # Last word index.
+            NextValue(nwords, ((Cat(C(0, 2), idx[2]) + padlen + 7) >> 3) - 1),
             NextValue(radr, idx[3:]),
+            NextValue(frame_base, idx[3:]),
+            NextValue(widx, 0),
             If(~dg_ok,
                 self.ev_bad_dg.eq(1),
                 NextState("ENT")
@@ -294,60 +310,53 @@ class NTBTXFramer(LiteXModule):
                 self.ev_drop.eq(1),
                 NextState("ENT")
             ).Else(
-                NextValue(widx, 0),
                 NextState("P1")
             )
         )
-        # P1: pass 1, words read for the FCS (word widx on rd_dat one cycle after its address).
-        frame_base = Signal(bw)
-        p1_v   = Signal()
-        self.sync += If(fsm.ongoing("DG"), frame_base.eq(idx[3:]))
+        # P1: pass 1, words to the FCS.
         fsm.act("P1",
+            p1.eq(1),
             crc.init.eq(widx == 0), # s4 registered in DG.
+            iss.eq(1),
             NextValue(radr, radr + 1),
             NextValue(widx, widx + 1),
-            NextValue(p1_v, 1),
             If(widx == nwords,
-                NextState("P1-END")
+                NextState("P1-WAIT")
             )
         )
-        fsm.act("P1-END",
-            NextValue(p1_v, 0),
-            NextState("P1-WAIT")
-        )
-        self.sync += If(fsm.ongoing("P1") | fsm.ongoing("P1-END"), wj.eq(widx)).Elif(fsm.ongoing("DG"), wj.eq(0))
-        self.comb += [
-            crc.valid.eq(p1_v),
-            crc.last.eq(p1_v & (wj == nwords)),
-        ]
         fsm.act("P1-WAIT",
+            p1.eq(1),
             NextValue(radr, frame_base),
-            If(crc.done,
-                NextValue(widx, 0),
-                NextState("P2-START")
+            NextValue(widx, 0),
+            If(crc.done & ~v1 & ~v2,
+                NextState("P2-PRE")
             )
         )
-        # P2: Start block, then the words as blocks, then the terminate.
+        # P2: word 0 issued, Start block (word 1 issued), then the words as blocks, terminate.
+        fsm.act("P2-PRE",
+            iss.eq(1),
+            NextValue(radr, radr + 1),
+            NextValue(widx, 1),
+            NextState("P2-START")
+        )
         fsm.act("P2-START",
             kind.eq(K_START),
+            iss.eq(1),
             NextValue(fwin, Cat(C(0, 8), crc.value, C(0, 56))),
             NextValue(fshift, (v - 1)[:3]),
             NextValue(radr, radr + 1),
-            NextValue(widx, 1),
-            NextValue(first, 1),
+            NextValue(widx, widx + 1),
             NextState("P2")
         )
         self.sync += If(~fsm.ongoing("P2-START") & (fshift != 0),
             fwin.eq(Cat(C(0, 8), fwin[:88])),
             fshift.eq(fshift - 1),
         )
-        is_last = Signal()
-        self.comb += is_last.eq(wj == nwords)
-        fsm.act("P2", # rd_dat: word wj.
+        fsm.act("P2", # w: word wj.
+            iss.eq(1),
             NextValue(radr, radr + 1),
             NextValue(widx, widx + 1),
-            NextValue(first, 0),
-            If(is_last,
+            If(last,
                 If(v <= 3,
                     kind.eq(K_TA),
                     NextState("P2-END")
@@ -359,7 +368,6 @@ class NTBTXFramer(LiteXModule):
                 kind.eq(K_DATA)
             )
         )
-        self.sync += If(fsm.ongoing("P2-START") | fsm.ongoing("P2"), wj.eq(widx))
         fsm.act("P2-TB",
             kind.eq(K_TB),
             NextState("P2-END")

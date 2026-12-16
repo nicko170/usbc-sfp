@@ -225,7 +225,7 @@ def main():
     parser.add_argument("--config",     default="revA", choices=list(CONFIGS))
     parser.add_argument("--set",        default=[], action="append", metavar="KNOB=VALUE",
         help="Override a NCMBridgeConfig knob (ex: --set max_burst=8).")
-    parser.add_argument("--gowin-opt",  default=[], action="append", metavar="OPT=VALUE",
+    parser.add_argument("--gowin-opt",  default=["place_option=3", "route_option=2"], action="append", metavar="OPT=VALUE",
         help="Gowin set_option (ex: opt_goal=area).")
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--build",      action="store_true", help="Gowin synthesis + P&R + bitstream.")
