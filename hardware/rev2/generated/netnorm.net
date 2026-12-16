@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "/root/dev/tid/usbc-sfp-wt/sch/hardware/rev2/opensfp_rev2.kicad_sch")
-    (date "2026-12-16T12:36:57+0100")
+    (date "2026-12-16T12:41:04+0100")
     (tool "Eeschema 9.0.8+1")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
@@ -117,7 +117,7 @@
         (comment (number "9") (value ""))))
     (sheet (number "8") (name "/bringup/") (tstamps "/830ff091-c410-0d4b-d397-3dc95a6b9bdd/")
       (title_block
-        (title "OpenSFP-USB rev2 -- bringup")
+        (title "OpenSFP-USB rev2 -- Bring-up: test points, LEDs, mounting")
         (company "nicko170 / OpenSFP-USB")
         (rev "A")
         (date "2026-12-16")

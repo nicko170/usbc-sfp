@@ -78,6 +78,7 @@ def items(path):
     frame, tb = geom.frame(paper)
     libs = {str(s[1]): s for s in sexp.kids(sexp.kid(tree, "lib_symbols") or [], "symbol")}
     texts, bodies, wires, grid, bad, graphics = [], [], [], [], [], []
+    pinpts = {}
     for s in sexp.kids(tree, "symbol"):
         lib_id = str(sexp.kid(s, "lib_id")[1])
         at = sexp.kid(s, "at")
@@ -93,6 +94,8 @@ def items(path):
             for px, py in (a, b):
                 ext = [min(ext[0], px), min(ext[1], py), max(ext[2], px), max(ext[3], py)]
         bodies.append((geom.place_box(ext, x, y, rot, mir), ref))
+        pinpts[len(bodies) - 1] = {tuple(round(v, 2) for v in geom.to_sch(x, y, rot, a[0], a[1], mir))
+                                   for a, _b in _lib_pins(lsym, unit)}
         grid.append(((x, y), ref))
         for name, p in props.items():
             if _hidden(p):
@@ -145,7 +148,7 @@ def items(path):
             at = sexp.kid(j, "at")
             grid.append(((_f(at, 1), _f(at, 2)), kind))
     return dict(frame=frame, tb=tb, texts=texts, bodies=bodies, wires=wires, grid=grid, bad=bad,
-                graphics=graphics)
+                graphics=graphics, pinpts=pinpts)
 
 
 def check(path):
@@ -194,7 +197,10 @@ def check(path):
         for j in range(i + 1, len(B)):
             if geom.overlap(B[i][0], B[j][0]):
                 out.append(f"symbol overlap: {B[i][1]} / {B[j][1]}")
+        own = it["pinpts"].get(i, set())
         for a, b in it["wires"]:
+            if tuple(round(v, 2) for v in a) in own or tuple(round(v, 2) for v in b) in own:
+                continue      # a wire leaving this symbol's own pin (library art may overhang the pin)
             if geom.seg_hits_box((a, b), B[i][0], eps=0.15):
                 out.append(f"wire through symbol: {B[i][1]} {a}->{b}")
     return out

@@ -207,6 +207,8 @@ def field_positions(part, unit, x, y, rot, mode, mirror=False):
         return [(bx1 + g, cy - p / 2 - 0.1, "left"), (bx1 + g, cy + p / 2 + 0.1, "left")]
     if mode == "left":
         return [(bx0 - g, cy - p / 2 - 0.1, "right"), (bx0 - g, cy + p / 2 + 0.1, "right")]
+    if mode == "right_of":     # horizontal part: ref + value stacked to its right
+        return [(bx1 + g, cy - p / 2 - 0.1, "left"), (bx1 + g, cy + p / 2 + 0.1, "left")]
     if mode == "split":
         return [(cx, by0 - g - 0.4, "center"), (cx, by1 + g + 0.4, "center")]
     if mode == "above":
