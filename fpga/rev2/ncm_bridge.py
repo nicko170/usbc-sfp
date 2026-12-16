@@ -243,6 +243,9 @@ def main():
     out = args.output_dir or os.path.join(HERE, "build", f"ncm_{args.config}")
     gw5at15_liteeth()
     platform = Platform()
+    # Multi boot (docs/MULTIBOOT.md): golden fallback at 0x800000, next image at 0x000000.
+    platform.toolchain.options.update({"multi_boot": 1, "multiboot_address_width": 24,
+        "multiboot_spi_flash_address": "0x000000"})
     for kv in args.gowin_opt:
         k, v = kv.split("=")
         platform.toolchain.options[k] = v
