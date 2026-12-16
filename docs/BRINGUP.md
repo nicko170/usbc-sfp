@@ -18,9 +18,9 @@ Test points, isolation links and the lane-3 loopback pads are named by the schem
 
 3. **RP2040 enumerates.** Plug into the host with no FPGA bitstream. Pass: `lsusb -d 1209:f1a5` shows "OpenSFP-USB Mgmt" and `opensfp-ctl status` prints `proto 2` (the CLI refuses a mismatched firmware with a clear message) and `fpga unconfigured` or `off`. If the board is blank: hold BOOTSEL and copy `opensfp_mgmt.uf2` to the RPI-RP2 drive.
 
-4. **JTAG IDCODE.** `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002 --detect`. Pass: IDCODE `0x0001681b` (GW5AT-15).
+4. **JTAG IDCODE.** `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5 --detect`. Pass: IDCODE `0x0001681b` (GW5AT-15).
 
-5. **PRBS lane-3 loopback.** SRAM-load the PRBS test bitstream (Plan 01) with a loopback link fitted on the lane-3 pads: `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002 prbs.fs`. Pass: **0 errors over 10^12 bits** (about 100 s at 10.3125 Gbps, so run at least 200 s). Record the error counter at start and end.
+5. **PRBS lane-3 loopback.** SRAM-load the PRBS test bitstream (Plan 01) with a loopback link fitted on the lane-3 pads: `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5 prbs.fs`. Pass: **0 errors over 10^12 bits** (about 100 s at 10.3125 Gbps, so run at least 200 s). Record the error counter at start and end.
 
 6. **Flash program.** `opensfp-ctl flash write opensfp_rev2.fs --golden`, then power-cycle. Pass: `opensfp-ctl status` shows `fpga running`, `ctrl_id 0x0F5F0002`, and `update image: valid`. Then unplug during a second `flash write`: the board must still boot the golden image and report `update image: invalid (interrupted)`.
 
