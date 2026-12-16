@@ -40,8 +40,213 @@ PATCHES = {
             rx_hp_seqer.eq(hp_check & hp_ok & ~lbad_wait &
                 (~hp_seq_ok | ~rx_buffer.sink.ready)),
             hp_accept.eq(hp_check & hp_ok & ~lbad_wait & hp_seq_ok & rx_buffer.sink.ready),"""),
+        # TX words: PipeReady before the PipeValid (link_words=1): the TX FSM/DPP ready is a
+        # register, not the PHY ready (LTSSM tx_ready decode) through the PipeValid.
+        ("""        self.tx_pipe = tx_pipe = stream.PipeValid(
+            phy_layout() if lw == 1 else link_pairs_layout(lw))
+        self.comb += [
+            tx_pipe.sink.valid.eq(tx_valid),
+            tx_pipe.sink.first.eq(tx_first),
+            tx_pipe.sink.last.eq(tx_last),
+            tx_pipe.sink.data.eq(Cat(swap_data(tx_word), swap_data(tx_word2),
+                *[swap_data(w) for w in tx_words][:max(lw - 2, 0)])),
+            tx_pipe.sink.ctrl.eq(swap_ctrl(tx_ctrl)),
+            tx_pipe.sink.words.eq(Mux(tx_two, 2, 1)) if lw == 2 else [],
+            tx_pipe.sink.words.eq(Mux(tx_nw != 0, tx_nw, 1)) if lw == 4 else [],
+            tx_pipe.source.connect(phy.sink),
+        ]
+        tx_ready = tx_pipe.sink.ready
+""",
+         """        self.tx_pipe = tx_pipe = stream.PipeValid(
+            phy_layout() if lw == 1 else link_pairs_layout(lw))
+        tx_pipe_in = tx_pipe.sink
+        if lw == 1: # OpenSFP: registered ready.
+            self.tx_pipe_ready = tx_pipe_ready = stream.PipeReady(phy_layout())
+            self.comb += tx_pipe_ready.source.connect(tx_pipe.sink)
+            tx_pipe_in = tx_pipe_ready.sink
+        self.comb += [
+            tx_pipe_in.valid.eq(tx_valid),
+            tx_pipe_in.first.eq(tx_first),
+            tx_pipe_in.last.eq(tx_last),
+            tx_pipe_in.data.eq(Cat(swap_data(tx_word), swap_data(tx_word2),
+                *[swap_data(w) for w in tx_words][:max(lw - 2, 0)])),
+            tx_pipe_in.ctrl.eq(swap_ctrl(tx_ctrl)),
+            tx_pipe_in.words.eq(Mux(tx_two, 2, 1)) if lw == 2 else [],
+            tx_pipe_in.words.eq(Mux(tx_nw != 0, tx_nw, 1)) if lw == 4 else [],
+            tx_pipe.source.connect(phy.sink),
+        ]
+        tx_ready = tx_pipe_in.ready
+"""),
+        # TX DPP words (link_words=1): PipeValid (registered words to the TX framer) and the CRC-32
+        # retimed on the words entering it: the CRC of a DPP's last word is a register when the
+        # framer outputs it (no CRC-32 equations between the DPP words and the TX words).
+        ("""        if lw == 1:
+            tx_dpp = self.tx_dpp
+        else:""",
+         """        if lw == 1:
+            # OpenSFP: registered DPP words (as the words pairs/quads pipes: not reset, the TX
+            # framer consumes DPP words up to a last one), the CRC-32 computed on its input (the
+            # Protocol Layer's registered DPP words). Its ready is the TX framer's (registered
+            # ready of tx_pipe_ready, not the PHY's).
+            self.tx_dpp_pipe_valid = tx_dpp_pipe_valid = stream.PipeValid(dpp_layout(dw))
+            self.comb += self.tx_dpp.connect(tx_dpp_pipe_valid.sink)
+            tx_dpp    = tx_dpp_pipe_valid.source
+            tx_dpp_in = tx_dpp_pipe_valid.sink
+        else:"""),
+        ("""        self.crc32_tx = crc32_tx = CRC32(data_width=dw, cascade=crc32_cascade)
+        self.comb += [
+            crc32_tx.data.eq(tx_dpp.data),
+            crc32_tx.bytes.eq(tx_dpp.bytes),
+        ]
+        # Words quads: last words of 1-4 bytes on data[0:32] (DPPQuadSplitter).
+        crc_next  = crc32_tx.next_value32 if lw == 4 else crc32_tx.next_value
+""",
+         """        self.crc32_tx = crc32_tx = CRC32(data_width=dw, cascade=crc32_cascade)
+        if lw == 1:
+            # OpenSFP: CRC-32 of the words entering tx_dpp_pipe_valid (TXDPPCRC32: its value is
+            # the CRC of the DPP up to the word in the pipe; restarted after a last word): crc_next
+            # is a register when the TX framer outputs a last word. (crc32_tx unused: pruned.)
+            self.crc32_tx_retimed = crc_rt = TXDPPCRC32()
+            self.comb += [
+                crc_rt.ce.eq(tx_dpp_in.valid & tx_dpp_in.ready),
+                crc_rt.data.eq(tx_dpp_in.data),
+                crc_rt.bytes.eq(tx_dpp_in.bytes),
+                crc_rt.last.eq(tx_dpp_in.last),
+            ]
+            crc_next = crc_rt.value
+        else:
+            self.comb += [
+                crc32_tx.data.eq(tx_dpp.data),
+                crc32_tx.bytes.eq(tx_dpp.bytes),
+            ]
+            # Words quads: last words of 1-4 bytes on data[0:32] (DPPQuadSplitter).
+            crc_next  = crc32_tx.next_value32 if lw == 4 else crc32_tx.next_value
+"""),
+        ("""            tx_ctrl.eq(0b1111),
+            crc32_tx.clear.eq(1),
+            If(tx_ready, NextState("DPP-DATA"))""",
+         """            tx_ctrl.eq(0b1111),
+            crc32_tx.clear.eq(1) if lw != 1 else [], # OpenSFP: lw=1 CRC-32 retimed.
+            If(tx_ready, NextState("DPP-DATA"))"""),
+        ("""            If(tx_dpp.valid & tx_ready,
+                crc32_tx.ce.eq(1),
+                If(tx_dpp.last,""",
+         """            If(tx_dpp.valid & tx_ready,
+                crc32_tx.ce.eq(1) if lw != 1 else [], # OpenSFP: lw=1 CRC-32 retimed.
+                If(tx_dpp.last,"""),
+        # RX DPP CRC-32 (link_words=1): residue check. The CRC runs on whole words (4 bytes: one
+        # equation set instead of the 1-4 bytes sets), through the DPP data and its CRC; the bytes
+        # after the CRC in its last word (DPP length % 4 = r != 0: r CRC bytes then the DPPEND
+        # framing) are masked to zeros: the CRC of data + CRC + zeros(4 - r) is a constant per r
+        # (rx_crc_residues). The check is registered (rx_dpp_done/ok one cycle after the DPP end:
+        # no other DPP status event can follow a DPP end within a cycle).
+        ("""                crc32_rx.data.eq(Cat(rx_data, Mux(dpp_two, rx_data1, 0))[:dw]),
+                crc32_rx.bytes.eq(Mux(dpp_two, 8, dpp_pb)),""",
+         """                crc32_rx.data.eq(Cat(rx_data, Mux(dpp_two, rx_data1, 0))[:dw] if lw != 1 else
+                    rx_data & rx_crc_keep), # OpenSFP: lw=1 residue check.
+                crc32_rx.bytes.eq(Mux(dpp_two, 8, dpp_pb) if lw != 1 else 4),"""),
+        ("""        self.crc32_rx = crc32_rx = CRC32(data_width=dw, cascade=crc32_cascade)
+""",
+         """        self.crc32_rx = crc32_rx = CRC32(data_width=dw, cascade=crc32_cascade)
+        # OpenSFP (lw=1): CRC bytes kept, the bytes after the CRC masked (DPP end word).
+        rx_crc_keep = Signal(32)
+        self.comb += If(rem_ne0 | (dpp_off == 0),
+            rx_crc_keep.eq(0xffffffff)
+        ).Else(
+            Case(dpp_off, {r: rx_crc_keep.eq((1 << 8*r) - 1) for r in [1, 2, 3]})
+        )
+"""),
+        ("""                    dpp_end.eq(1),
+""",
+         """                    dpp_end.eq(1),
+                    crc32_rx.ce.eq(lw == 1), # OpenSFP: CRC bytes of the DPP end word (residue).
+"""),
+        ("""            self.rx_dpp_done.eq(dpp_end | dpp_missing | dpp_cut |
+                (hp_check & hp_accept & hp_is_dp & hp_dl)),
+            self.rx_dpp_ok.eq(dpp_end & (dpp_crc == crc32_rx.value)),""",
+         """            self.rx_dpp_done.eq((dpp_end if lw != 1 else dpp_end_d) | dpp_missing | dpp_cut |
+                (hp_check & hp_accept & hp_is_dp & hp_dl)),
+            self.rx_dpp_ok.eq(dpp_end & (dpp_crc == crc32_rx.value) if lw != 1 else
+                dpp_end_d & rx_crc_res_ok),"""),
+        ("""        dpp_cut = Signal()
+""",
+         """        dpp_cut = Signal()
+        # OpenSFP (lw=1): residue check registered (DPP end + 1 cycle).
+        dpp_end_d     = Signal()
+        rx_crc_res_ok = Signal()
+        self.sync += dpp_end_d.eq(dpp_end)
+        self.comb += Case(dpp_off, {r: rx_crc_res_ok.eq(crc32_rx.value == v)
+            for r, v in enumerate(rx_crc_residues())})
+"""),
+    ],
+    "usb3_core.protocol": [
+        # Header Packet dispatch strobe without the endpoints' TP response decode: a Header Packet
+        # is processed when the TP responses FIFO has room, response or not (the FIFO drains to the
+        # Link Layer independently of the RX path: no deadlock; a stall only while 4 responses are
+        # queued).
+        ("""            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & (~resp_any | resp.sink.ready)),""",
+         """            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & resp.sink.ready), # OpenSFP"""),
     ],
 }
+
+def TXDPPCRC32():
+    """CRC-32 of DPP words (link_words=1) as they enter a pipe (ce: word accepted, bytes 0-4,
+    data[0:8] first, last: last word of its DPP). value: CRC of the accepted words of the current
+    DPP (registered state; after a last word: that DPP's CRC, the next word restarts from the
+    initial value). One equation set per byte count, a single consumer (the state)."""
+    from migen import Signal, Cat, Case, Replicate, If
+    from litex.gen import LiteXModule
+    from usb3_pipe.crc import crc_next, crc_value
+    class _TXDPPCRC32(LiteXModule):
+        def __init__(self):
+            self.ce    = Signal()
+            self.data  = Signal(32)
+            self.bytes = Signal(3)
+            self.last  = Signal()
+            self.value = Signal(32)
+            poly  = 0x04c11db7
+            state = Signal(32, reset=0xffffffff)
+            fresh = Signal(reset=1) # Next word starts a DPP: state from the initial value.
+            base  = Signal(32)
+            new   = Signal(32)
+            self.comb += [
+                base.eq(state | Replicate(fresh, 32)), # Initial value: all ones.
+                Case(self.bytes, {**{n: new.eq(Cat(*crc_next(32, poly, base, self.data[:8*n])))
+                    for n in [1, 2, 3, 4]}, "default": new.eq(base)}),
+                self.value.eq(crc_value(32, state)),
+            ]
+            self.sync += If(self.ce, state.eq(new), fresh.eq(self.last))
+    return _TXDPPCRC32()
+
+def rx_crc_residues():
+    """CRC-32 value (crc32.value) after the DPP data, its CRC and (4 - r) % 4 zero bytes, for
+    r = DPP length % 4 (0-3): independent of the data (checked on two payloads)."""
+    import random, zlib
+    from usb3_pipe.crc import crc_equations
+    poly = 0x04c11db7
+    eqs  = crc_equations(32, poly, 8)
+    def step(state, byte):
+        x = state | (byte << 32)
+        return sum((bin(m & x).count("1") & 1) << j for j, m in enumerate(eqs))
+    def value(state):
+        return sum((((state >> (31 - i)) & 1) ^ 1) << i for i in range(32))
+    res = []
+    for r in range(4):
+        vals = set()
+        for seed in (1, 2):
+            rng  = random.Random(seed)
+            data = bytes(rng.randrange(256) for _ in range(40 + r + seed*4))
+            st   = 0xffffffff
+            for b in data:
+                st = step(st, b)
+            crc = value(st)
+            assert crc == zlib.crc32(data)
+            for b in list(crc.to_bytes(4, "little")) + [0]*((4 - r) % 4):
+                st = step(st, b)
+            vals.add(value(st))
+        assert len(vals) == 1
+        res.append(vals.pop())
+    return res
 
 def _rebind(old, new):
     for m in list(sys.modules.values()):
@@ -64,6 +269,9 @@ def install():
             src = src.replace(old, new)
         before = {k: v for k, v in mod.__dict__.items()
             if isinstance(v, type) and v.__module__ == name}
+        # Helpers used by the patched link.
+        mod.__dict__["rx_crc_residues"] = rx_crc_residues
+        mod.__dict__["TXDPPCRC32"] = TXDPPCRC32
         exec(compile(src, mod.__file__, "exec"), mod.__dict__)
         mod._opensfp_srcpatch = True
         for k, old in before.items():

@@ -153,7 +153,9 @@ class NCM10GDatapath(LiteXModule):
         rel_s = Signal(aw)
         self.sync += rel_g.eq(gray(inb.rel_adr))
         self.specials += MultiReg(rel_g, rel_s, "eth_rx")
-        self.comb += rxf.rel_adr.eq(ungray(rel_s, aw))
+        # Gray decode registered (timings: the decode ripple was the head of the ring room path);
+        # one more cycle of lag on the released address only underestimates the room.
+        self.sync.eth_rx += rxf.rel_adr.eq(ungray(rel_s, aw))
 
         # Status / enables -------------------------------------------------------------------------
         link_rx = pcs_rx.rx_status

@@ -138,13 +138,17 @@ class NTBTXFramer(LiteXModule):
             last1.eq(widx == nwords), last.eq(last1),
             v1.eq(iss), v2.eq(v1),
         ]
+        # w & mask, registered with w (w <= rd_dat, mask <= mask1 on the same cycles): the byte
+        # masks off the FCS contribution path (timings).
         wm = Signal(64)
-        self.comb += wm.eq(Cat(*[w[8*i:8*(i + 1)] & Replicate(mask[i], 8) for i in range(8)]))
+        self.sync += wm.eq(Cat(*[self.rd_dat[8*i:8*(i + 1)] & Replicate(mask1[i], 8) for i in range(8)]))
 
         if mode == "blocks": # (stream32: no FCS/blocks logic, the MAC adds them.)
             # FCS ----------------------------------------------------------------------------------
             self.crc = crc = CRC32Gen64()
-            p1 = Signal() # Pass 1 words to the CRC.
+            p1 = Signal() # Pass 1 words to the CRC (registered: set entering P1, cleared leaving P1-WAIT).
+            p1_first = Signal() # First P1 cycle (registered: widx == 0 in P1).
+            self.comb += crc.init.eq(p1_first)
             self.comb += [
                 crc.data.eq(wm),
                 crc.mask.eq(0xff), # Masked here (shared with the blocks).
@@ -350,6 +354,7 @@ class NTBTXFramer(LiteXModule):
                 self.ev_drop.eq(1),
                 NextState("ENT")
             ).Else(
+                [NextValue(p1, 1), NextValue(p1_first, 1)] if mode == "blocks" else [],
                 NextState("P1" if mode == "blocks" else "S0")
             )
         )
@@ -358,8 +363,7 @@ class NTBTXFramer(LiteXModule):
         if mode == "blocks":
             # P1: pass 1, words to the FCS.
             fsm.act("P1",
-                p1.eq(1),
-                crc.init.eq(widx == 0), # s4 registered in DG.
+                NextValue(p1_first, 0), # crc.init (s4 registered in DG).
                 iss.eq(1),
                 NextValue(radr, radr + 1),
                 NextValue(widx, widx + 1),
@@ -370,10 +374,10 @@ class NTBTXFramer(LiteXModule):
                 )
             )
             fsm.act("P1-WAIT",
-                p1.eq(1),
                 NextValue(radr, frame_base),
                 NextValue(widx, 0),
                 If(crc.done & ~v1 & ~v2,
+                    NextValue(p1, 0),
                     NextState("P2-PRE")
                 )
             )
