@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "/root/dev/tid/usbc-sfp-wt/sch/hardware/rev2/opensfp_rev2.kicad_sch")
-    (date "2026-12-16T12:26:48+0100")
+    (date "2026-12-16T12:30:44+0100")
     (tool "Eeschema 9.0.8+1")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
@@ -37,7 +37,7 @@
         (comment (number "9") (value ""))))
     (sheet (number "3") (name "/fpga_core/") (tstamps "/f7ea43b8-4c2b-4b6d-d45f-9598b7b81b46/")
       (title_block
-        (title "OpenSFP-USB rev2 -- fpga_core")
+        (title "OpenSFP-USB rev2 -- FPGA configuration, JTAG, IO banks")
         (company "nicko170 / OpenSFP-USB")
         (rev "A")
         (date "2026-12-16")
