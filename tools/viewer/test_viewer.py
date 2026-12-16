@@ -98,7 +98,11 @@ def run_checks(url: str, c: Checker, width: int, height: int) -> None:
             page.wait_for_timeout(1500)
             st = page.evaluate("window.__viewer.views.board.stats()")
             c.ok(st["glbLoaded"] and not st["error"], f"GLB loaded ({st['components']} components, layers {st['layerCounts']})")
-            c.ok(st["layerCounts"].get("copper", 0) >= 2, f"copper split into {st['layerCounts'].get('copper', 0)} layers")
+            lay = m.get("layout", {})
+            if lay.get("tracks") or lay.get("zones"):
+                c.ok(st["layerCounts"].get("copper", 0) >= 2, f"copper split into {st['layerCounts'].get('copper', 0)} layers")
+            else:
+                c.ok(st["layerCounts"].get("pad", 0) >= 2, f"unrouted board: pads split into {st['layerCounts'].get('pad', 0)} copper layers")
             c.ok(st["nonBlank"] > 0.15 and st["distinctColors"] > 40,
                  f"WebGL canvas shows the board: {st['nonBlank']:.0%} covered, {st['distinctColors']} colours, {st['drawCalls']} draw calls")
             shot(page, c, "board-iso")

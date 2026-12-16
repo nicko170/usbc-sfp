@@ -120,7 +120,7 @@ def install_web(out: Path) -> None:
         if (jsm / sub).exists():
             shutil.copytree(jsm / sub, vend / "three/jsm" / sub, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("*.wasm", "draco", "basis", "ammo*", "rhino3dm", "lottie*",
-                                                          "chevrotain*", "opentype*", "mmdparser*", "tween*",
+                                                          "opentype*", "mmdparser*", "tween*",
                                                           "ktx-parse*", "zstddec*", "lil-gui*", "stats*", "potpack*"))
     shutil.copy2(three / "LICENSE", vend / "three/LICENSE")
     # placeholder for static hosting; serve.py answers /_server.json itself with live watcher state
@@ -155,6 +155,14 @@ def git_info(src: Path) -> dict:
 def stage_source(hw: Path, pcb_override: Path | None) -> Path:
     """Copy the KiCad project into a temp dir so kicad-cli cannot write into the watched source."""
     stage = Path(tempfile.mkdtemp(prefix="opensfp-viewer-"))
+    # the layout scripts rewrite the board in place: wait until it has been still for 2 s (max 30 s)
+    pcb = hw / f"{PROJ}.kicad_pcb"
+    deadline = time.time() + 30
+    while pcb.exists() and time.time() < deadline:
+        st = pcb.stat()
+        if time.time() - st.st_mtime >= 2:
+            break
+        time.sleep(1)
     for f in hw.iterdir():
         if f.is_file() and (f.name.endswith((".kicad_pro", ".kicad_sch", ".kicad_pcb", ".kicad_dru"))
                             or f.name in ("fp-lib-table", "sym-lib-table")):
@@ -545,6 +553,27 @@ def model_map(stage: Path, pcb_info: dict) -> dict:
     return out
 
 
+def vrml_models(stage: Path, pcb_info: dict, dist: Dist) -> list:
+    """VRML-only models (no STEP sibling): KiCad's GLB exporter cannot load these, so the page places them itself."""
+    env = {"KICAD9_3DMODEL_DIR": "/usr/share/kicad/3dmodels", "KIPRJMOD": str(stage)}
+    out = []
+    for f in pcb_info.get("footprints", []):
+        for m in f.get("models", []):
+            if not m.get("show", True):
+                continue
+            p = Path(re.sub(r"\$\{(\w+)\}", lambda mm: env.get(mm.group(1), os.environ.get(mm.group(1), "")), m["file"]))
+            if not p.is_absolute():
+                p = stage / p
+            if p.suffix.lower() != ".wrl" or not p.exists():
+                continue
+            if any(p.with_suffix(e).exists() for e in (".step", ".stp", ".STEP")):
+                continue
+            out.append({"ref": f["ref"], "url": dist.put_file(p, "wrl"), "file": p.name, "x": f["x"], "y": f["y"],
+                        "rot": f["rot"], "side": f["side"], "offset": m["offset"], "rotation": m["rotation"],
+                        "scale": m["scale"]})
+    return out
+
+
 def build_glb(stage: Path, cache: Path, dist: Dist, problems: list, pcb_info: dict | None = None) -> dict | None:
     pcb = stage / f"{PROJ}.kicad_pcb"
     key = file_hash([pcb, *sorted((stage / "lib").glob("**/*.step")), *sorted((stage / "lib").glob("**/*.kicad_mod"))])
@@ -557,10 +586,15 @@ def build_glb(stage: Path, cache: Path, dist: Dist, problems: list, pcb_info: di
         p = run(["kicad-cli", "pcb", "export", "glb", "--force", "--subst-models", "--include-tracks", "--include-pads",
                  "--include-zones", "--include-inner-copper", "--include-silkscreen", "--include-soldermask",
                  "-o", str(raw), str(pcb)], cwd=stage, timeout=1200)
-        if p.returncode != 0 or not raw.exists():
+        if not raw.exists() or raw.stat().st_size < 1024:
             problems.append("GLB export failed: " + (p.stderr or p.stdout)[-400:])
             shutil.rmtree(cdir, ignore_errors=True)
             return None
+        if p.returncode != 0:
+            # typically VRML-only models it cannot read; those are placed by the page instead
+            msg = (p.stderr or p.stdout)
+            skipped = sorted(set(re.findall(r"No model for filename '[^']*/([^/']+)'", msg)))
+            (cdir / "export.warn").write_text(", ".join(skipped) or msg[-300:])
         log(f"GLB export {time.time() - t0:.0f}s, {raw.stat().st_size / 1e6:.1f} MB")
         models = cdir / "models.json"
         models.write_text(json.dumps(model_map(stage, pcb_info or {})))
@@ -579,25 +613,40 @@ def build_glb(stage: Path, cache: Path, dist: Dist, problems: list, pcb_info: di
         for line in (cdir / "optimize.log").read_text().splitlines():
             if line.startswith("{"):
                 meta = json.loads(line)
-    return {"url": dist.put_file(final, "glb"), "bytes": final.stat().st_size, "meta": meta}
+    warn = (cdir / "export.warn").read_text() if (cdir / "export.warn").exists() else None
+    return {"url": dist.put_file(final, "glb"), "bytes": final.stat().st_size, "meta": meta,
+            "vrml": vrml_models(stage, pcb_info or {}, dist), "export_warning": warn}
 
 
-RENDER_VIEWS = [
-    # name, label, kicad-cli args (transparent PNGs; the page puts them on its own backdrop)
-    ("top", "Top", ["--side", "top", "--zoom", "1.45"]),
-    ("bottom", "Bottom", ["--side", "bottom", "--zoom", "1.45"]),
-    ("iso-front", "Isometric, SFP+ end", ["--side", "top", "--rotate", "-50,0,-35", "--perspective", "--zoom", "1.25"]),
-    ("iso-rear", "Isometric, USB-C end", ["--side", "top", "--rotate", "-50,0,145", "--perspective", "--zoom", "1.25"]),
-]
+def render_views(pcb_info: dict | None) -> list:
+    """name, label, kicad-cli args (transparent PNGs; the page puts them on its own backdrop).
+    The isometric pair looks from the SFP+ end and from the USB-C end, wherever layout puts them."""
+    sfp_left = False
+    b = (pcb_info or {}).get("board", {})
+    if b.get("has_outline"):
+        cx = b["outline"][0] + b["outline"][2] / 2
+        for f in pcb_info.get("footprints", []):
+            if f["ref"].upper().startswith("J") and re.search(r"sfp|74441", f["fpid"] + " " + f["value"], re.I):
+                sfp_left = f["x"] < cx
+                break
+    near_sfp, near_usb = ("-50,0,145", "-50,0,-35") if sfp_left else ("-50,0,-35", "-50,0,145")
+    return [
+        ("top", "Top", ["--side", "top", "--zoom", "1.15"]),
+        ("bottom", "Bottom", ["--side", "bottom", "--zoom", "1.15"]),
+        ("iso-front", "Isometric, SFP+ end", ["--side", "top", "--rotate", near_sfp, "--perspective", "--zoom", "0.95"]),
+        ("iso-rear", "Isometric, USB-C end", ["--side", "top", "--rotate", near_usb, "--perspective", "--zoom", "0.95"]),
+    ]
 
 
-def build_renders(stage: Path, cache: Path, dist: Dist, problems: list) -> list:
+def build_renders(stage: Path, cache: Path, dist: Dist, problems: list, pcb_info: dict | None = None) -> list:
     pcb = stage / f"{PROJ}.kicad_pcb"
-    key = file_hash([pcb, *sorted((stage / "lib").glob("**/*.step"))])
+    key = file_hash([pcb, *sorted((stage / "lib").glob("**/*.step")), *sorted((stage / "lib").glob("**/*.wrl"))])
+    out = []
+    views = render_views(pcb_info)
+    key = hashlib.sha256((key + json.dumps(views)).encode()).hexdigest()[:16]
     cdir = cache / f"render-{key}"
     cdir.mkdir(parents=True, exist_ok=True)
-    out = []
-    for name, label, args in RENDER_VIEWS:
+    for name, label, args in views:
         png = cdir / f"{name}.png"
         if not png.exists():
             t0 = time.time()
@@ -717,7 +766,7 @@ def main(argv=None) -> int:
                 publish("3d")
             if not a.no_renders and placed:
                 t = time.time()
-                manifest["renders"] = build_renders(stage, cache, dist, problems)
+                manifest["renders"] = build_renders(stage, cache, dist, problems, pcb)
                 manifest["timings"]["renders"] = round(time.time() - t, 1)
             manifest["timings"]["total"] = round(time.time() - started, 1)
             publish("complete")

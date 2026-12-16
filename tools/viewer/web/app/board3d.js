@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { VRMLLoader } from 'three/addons/loaders/VRMLLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -131,6 +132,7 @@ export function create(root, app) {
     try {
       const gltf = await loader.loadAsync(url, (e) => { if (e.total) meter.style.width = `${Math.round(e.loaded / e.total * 100)}%`; });
       install(gltf.scene);
+      await addVrml(app.manifest?.glb?.vrml || []);
       glbUrl = url;
       state.glbLoaded = true;
       state.error = null;
@@ -150,6 +152,8 @@ export function create(root, app) {
     for (const k of Object.keys(layers)) layers[k] = [];
     comps.clear();
     model = gscene;
+    world.position.set(0, 0, 0);
+    for (const h of [...world.children]) if (h.userData.vrml) world.remove(h);
     model.scale.setScalar(1000);
     world.add(model);
     model.updateMatrixWorld(true);
@@ -256,6 +260,49 @@ export function create(root, app) {
     return FALLBACK[p];
   }
 
+  // VRML-only models (KiCad's GLB export skips them): place them with KiCad's model transform
+  async function addVrml(list) {
+    if (!list.length || !model) return;
+    const loader = new VRMLLoader();
+    const all = new THREE.Box3().setFromObject(layers.board[0]?.obj || model);
+    const D = THREE.MathUtils.degToRad;
+    for (const v of list) {
+      let obj;
+      try { obj = await loader.loadAsync(v.url); } catch (e) { console.warn('VRML', v.file, e); continue; }
+      obj.traverse((m) => {
+        if (!m.isMesh) return;
+        const c = m.material?.color || new THREE.Color(0x888888);
+        const metal = c.r > 0.5 && Math.abs(c.r - c.g) < 0.08 && Math.abs(c.g - c.b) < 0.08;
+        m.material = new THREE.MeshStandardMaterial({ color: c, metalness: metal ? 0.85 : 0, roughness: metal ? 0.32 : 0.55, side: THREE.DoubleSide });
+        m.castShadow = m.receiveShadow = true;
+      });
+      const holder = new THREE.Group();                 // footprint position / rotation / side
+      holder.name = v.ref;
+      holder.userData.vrml = true;
+      holder.position.set(v.x, v.side === 'B' ? all.min.y : all.max.y, v.y);
+      holder.rotation.y = D(v.rot);
+      const flip = new THREE.Group();
+      if (v.side === 'B') flip.rotation.z = Math.PI;
+      const off = new THREE.Group();                    // model offset (KiCad x, y-north, z-up) -> (x, z, -y)
+      off.position.set(v.offset[0], v.offset[2], -v.offset[1]);
+      const rz = new THREE.Group(); rz.rotation.y = D(-v.rotation[2]);
+      const ry = new THREE.Group(); ry.rotation.z = D(v.rotation[1]);
+      const rx = new THREE.Group(); rx.rotation.x = D(-v.rotation[0]);
+      const sc = new THREE.Group(); sc.scale.set(v.scale[0], v.scale[2], v.scale[1]);
+      const unit = new THREE.Group();                   // VRML: 1 unit = 0.1 in, y-north / z-up
+      unit.scale.setScalar(2.54);
+      unit.rotation.x = -Math.PI / 2;
+      unit.add(obj); sc.add(unit); rx.add(sc); ry.add(rx); rz.add(ry); off.add(rz); flip.add(off); holder.add(flip);
+      world.add(holder);
+      comps.set(v.ref, { obj: holder, side: v.side, baseY: holder.position.y, unit: 1 });
+    }
+    state.components = comps.size;
+    buildPanel();
+    applyVisibility();
+    applyExplode();
+    dirty = true;
+  }
+
   function countOf(list, kind) { return list.filter(([k]) => k === kind).length; }
 
   function disposeTree(o) {
@@ -340,7 +387,7 @@ export function create(root, app) {
     const n = slots.length || 2;
     const s = 1 / 1000; // model is scaled to mm
     for (const l of [...layers.copper, ...layers.pad, ...layers.silk, ...layers.mask]) l.obj.position.y = l.baseY + layerOffset(l.slot) * s;
-    for (const [, c] of comps) c.obj.position.y = c.baseY + layerOffset(c.side === 'F' ? 0 : n - 1) * s;
+    for (const [, c] of comps) c.obj.position.y = c.baseY + layerOffset(c.side === 'F' ? 0 : n - 1) * (c.unit ?? s);
     // vias and through-hole barrels stretch to keep joining the layers
     const span = (layerOffset(0) - layerOffset(n - 1));
     for (const l of [...layers.via, ...layers.padtht]) {
@@ -361,7 +408,7 @@ export function create(root, app) {
     for (const f of app.data?.pcb?.footprints || []) {
       const c = app.comps.get(f.ref);
       const hay = `${f.fpid} ${f.value} ${c?.description || ''} ${c?.mpn || ''}`;
-      if (re.test(hay) && f.inside) {
+      if (re.test(hay) && /^J/i.test(f.ref)) {
         const dx = f.x - board.cx, dy = f.y - board.cy;
         // snap to the nearest board edge direction
         return Math.abs(dx) / board.w > Math.abs(dy) / board.h ? new THREE.Vector3(Math.sign(dx) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(dy) || 1);
