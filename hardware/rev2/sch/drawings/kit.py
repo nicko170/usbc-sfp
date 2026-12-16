@@ -47,3 +47,22 @@ def hseries(pg, ref, a, left_net=None, fields="split"):
         rot = 90 if left == "1" else 270
     pg.place_pin(ref, left, a, rot, fields=fields)
     return pg.P(ref, "2" if left == "1" else "1")
+
+
+def fanout(pg, items, side=1):
+    """Spread pins on a 2.54 mm pitch onto rows further apart without crossings.
+    items: [(pin_point, row_y)]; side +1 = rows run to the right, -1 = to the left.
+    Pins moving up jog in columns ordered top-first, pins moving down bottom-first, nearest the
+    symbol first. Returns {pin_point: row_start_point}."""
+    out = {}
+    ups = sorted([(p, y) for p, y in items if y < p[1]], key=lambda t: t[0][1])
+    downs = sorted([(p, y) for p, y in items if y > p[1]], key=lambda t: -t[0][1])
+    for group in (ups, downs):
+        for k, (p, y) in enumerate(group):
+            col = round(p[0] + side * (k + 1) * G, 4)
+            pg.wire(p, (col, p[1]), (col, y))
+            out[p] = (col, y)
+    for p, y in items:
+        if y == p[1]:
+            out[p] = p
+    return out
