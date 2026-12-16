@@ -1,0 +1,81 @@
+# OpenSFP-USB rev2 (Gowin GW5AT-LV15MG132) gateware.
+# Prerequisite: tools/bootstrap-gateware.sh (pinned LiteX/usb3_pipe/LiteEth stack in .venv/).
+#
+#   make            Verilog/TCL/CST/SDC of the USB3 Gen1 Bulk loopback (no vendor tools needed)
+#   make stat       + Yosys synth_gowin -family gw5a resource count of the loopback
+#   make estimate   NCM bridge (USB3 + CDC-NCM + LiteEth 10G MAC/PHY), Gowin synth+P&R (authoritative):
+#                   GW5AT-15 Gen1 single quad, and GW5AST-138B Gen1 / Gen2 64-bit / Gen2 128-bit for the
+#                   full breakdown (138K: usb3_pipe Gen 2 and LiteEth 10G are Q1/138K-only upstream)
+#   make estimate-yosys  same designs counted with Yosys synth_gowin -family gw5a (slow, ~+25% LUTs)
+#   make bitstream  Gowin synth + P&R + bitstream of the loopback (licensed Gowin EDA in GOWIN_HOME)
+#   make ncm        rev A USB3 Gen1 <-> CDC-NCM <-> 10GBASE-R bridge (ncm_bridge.py, revA config), Gowin
+#                   synth + P&R on GW5AT-LV15MG132 (fails RP0006 today: 15,634 / 15,120 logic)
+#   make breakdown  per-block Gowin synthesis (tools/block_synth.py) + ablations of the bridge
+#   make test       rev A functional tests (sized NCM function on the usb3_pipe host model, MAC glue)
+#   make clean
+
+ROOT   := $(abspath ../..)
+PY     ?= $(ROOT)/.venv/bin/python
+YOSYS  ?= $(ROOT)/.venv/bin/yowasp-yosys
+GOWIN_HOME ?= /opt/gowin/current
+BUILD  := build
+LOOP   := usb3_gen1_loopback
+NCM    := ncm_bridge_gen1_lw2 ncm_bridge_gen2_lw2 ncm_bridge_gen2_lw4
+
+.PHONY: all verilog stat estimate estimate-yosys bitstream ncm breakdown test clean check-env
+
+all: verilog
+
+check-env:
+	@test -x $(PY) || { echo "missing $(PY): run tools/bootstrap-gateware.sh"; exit 1; }
+	@$(ROOT)/tools/bootstrap-gateware.sh --check >/dev/null || { echo "third_party/ not at pins: run tools/bootstrap-gateware.sh"; exit 1; }
+
+verilog: $(BUILD)/$(LOOP)/gateware/$(LOOP).v
+
+$(BUILD)/$(LOOP)/gateware/$(LOOP).v: $(LOOP).py $(ROOT)/tools/gateware-pins.txt | check-env
+	$(PY) $(LOOP).py --output-dir $(BUILD)/$(LOOP) > $(BUILD)/$(LOOP).log 2>&1 || { tail -30 $(BUILD)/$(LOOP).log; exit 1; }
+	@echo "generated $@"
+
+stat: verilog
+	PATH=$(dir $(PY)):$$PATH tools/yosys_gw5a_stat.sh $(BUILD)/$(LOOP)/gateware $(LOOP) $(YOSYS) 2>&1 | grep -v "^Warning: Resizing"
+
+$(BUILD)/ncm_bridge_gen%/gateware/.stamp: ncm_bridge_estimate.py $(ROOT)/tools/gateware-pins.txt | check-env
+	@mkdir -p $(dir $@)
+	$(PY) ncm_bridge_estimate.py --gen $(word 1,$(subst _lw, ,$*)) --link-words $(word 2,$(subst _lw, ,$*)) \
+		--output-dir $(BUILD)/ncm_bridge_gen$* > $(BUILD)/ncm_bridge_gen$*.log 2>&1 || { tail -30 $(BUILD)/ncm_bridge_gen$*.log; exit 1; }
+	@touch $@
+
+estimate-yosys: $(foreach n,$(NCM),$(BUILD)/$(n)/gateware/.stamp)
+	@for n in $(NCM); do echo "== $$n"; \
+		PATH=$(dir $(PY)):$$PATH tools/yosys_gw5a_stat.sh $(BUILD)/$$n/gateware $$n $(YOSYS) 2>&1 | grep -v "^Warning: Resizing"; done
+
+GOWIN_ENV := PATH=$(GOWIN_HOME)/IDE/bin:$$PATH QT_QPA_PLATFORM=offscreen
+
+estimate: | check-env
+	-$(GOWIN_ENV) $(PY) ncm_bridge_estimate.py --gen 1 --device gw5at15 --build > $(BUILD)/gowin15_gen1_lw2.log 2>&1
+	@grep -h "RP0006\|exceeds" $(BUILD)/gowin15_gen1_lw2.log || python3 tools/gowin_report.py $(BUILD)/ncm_bridge_gen1_lw2_gw5at15/gateware
+	@for v in "1 2" "2 2" "2 4"; do set -- $$v; n=gowin138_gen$$1_lw$$2; \
+		$(GOWIN_ENV) $(PY) ncm_bridge_estimate.py --gen $$1 --link-words $$2 --output-dir $(BUILD)/$$n --build > $(BUILD)/$$n.log 2>&1; \
+		echo "== $$n"; python3 tools/gowin_report.py $(BUILD)/$$n/gateware; done
+
+bitstream: | check-env
+	PATH=$(GOWIN_HOME)/IDE/bin:$$PATH QT_QPA_PLATFORM=offscreen \
+		$(PY) $(LOOP).py --output-dir $(BUILD)/$(LOOP) --build > $(BUILD)/$(LOOP)_gowin.log 2>&1 || { tail -40 $(BUILD)/$(LOOP)_gowin.log; exit 1; }
+	@python3 tools/gowin_report.py $(BUILD)/$(LOOP)/gateware
+
+ncm: | check-env
+	-$(PY) ncm_bridge.py --config revA --build > $(BUILD)/ncm_revA.log 2>&1
+	@grep -h "RP0006\|PA2017" $(BUILD)/ncm_revA_full_gw5at15/gateware/gowin.log || python3 tools/gowin_report.py $(BUILD)/ncm_revA_full_gw5at15/gateware
+
+breakdown: | check-env
+	$(PY) tools/block_synth.py --jobs 8
+	@for p in usbphy usbphy+core usbphy+core+ncm usbphy+ethphy usbphy+ethphy+mac; do for c in baseline revA; do \
+		$(PY) ncm_bridge.py --config $$c --part $$p --syn-only > /dev/null 2>&1; \
+		python3 tools/syn_summary.py $(BUILD)/ncm_$${c}_$$(echo $$p | tr + -)_gw5at15/gateware; done; done
+
+test: | check-env
+	cd $(ROOT)/third_party/usb3_pipe && $(PY) -m pytest -q -p no:cacheprovider $(CURDIR)/test/test_ncm_function.py
+	cd $(ROOT)/third_party/liteeth && $(PY) -m pytest -q -p no:cacheprovider $(CURDIR)/test/test_mac_glue.py
+
+clean:
+	rm -rf $(BUILD)
