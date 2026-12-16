@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "third_party", "usb3_pip
 from usb3_core.host_model  import *
 from usb3_core.device      import USB3DeviceCore
 from usb3_core.bulk        import USB3BulkIN, USB3BulkOUT
-from usb3_core.cdc_ncm     import NCM_GET_NTB_PARAMETERS, NCM_SET_NTB_INPUT_SIZE
+from usb3_core.cdc_ncm     import NCM_GET_NTB_PARAMETERS, NCM_SET_NTB_INPUT_SIZE, NCM_GET_NTB_INPUT_SIZE
 from usb3_core.descriptors import le32
 
 from test.model.host   import *
@@ -31,6 +31,7 @@ from test.test_core_cdc_ncm import ntb16, ntb16_linux, parse_ntb16
 from ncm_bridge import ncm_descriptors, NCMBridgeConfig
 from ip.datapath10g import NCM10GDatapath
 from ip.csr_regs import add_runtime_serial
+from ip.ncm import add_ntb_input_size_readback
 
 class LoopbackPMA(LiteXModule):
     """PMA model: TX blocks looped to RX (one cycle), clock enable gap every 33 cycles."""
@@ -74,6 +75,7 @@ class DUT(LiteXModule):
         self.serial0 = Signal(32)
         self.serial1 = Signal(32)
         add_runtime_serial(self, core.ep0, descriptors, self.serial0, self.serial1)
+        add_ntb_input_size_readback(self, core.ep0, descriptors, self.ncm.control.ntb_in_size)
 
 def pad60(d):
     return list(d) + [0]*max(0, 60 - len(d))
@@ -185,6 +187,26 @@ class TestE2ENCM10G(unittest.TestCase):
         self.assertEqual(got, [pad60(f) for f in frames])
         self.assertTrue(all(len(n) <= 2048 for n in res["ntbs"]))
         self.assertTrue(any(len(parse_ntb16(n)) > 1 for n in res["ntbs"]))
+
+    def test_get_ntb_input_size_reads_back(self):
+        # NCM 1.0 6.2.8: GET_NTB_INPUT_SIZE returns the current dwNtbInMaxSize (after a host SET),
+        # the default again after alternate setting 0 (7.2).
+        def get(host):
+            r = yield from pyhost_control_in(host, setup_packet(0xa1, NCM_GET_NTB_INPUT_SIZE, 0, 0, 4))
+            return struct.unpack("<I", bytes(r))[0]
+        def scenario(dut, host, res):
+            res["default"] = yield from get(host)
+            self.assertTrue((yield from pyhost_control_out(host,
+                setup_packet(0x21, NCM_SET_NTB_INPUT_SIZE, 0, 0, 4), list(le32(4096)))))
+            res["set"] = yield from get(host)
+            self.assertTrue((yield from pyhost_control_out(host,
+                setup_packet(0x21, NCM_SET_NTB_INPUT_SIZE, 0, 0, 4), list(le32(100000)))))
+            res["clamped"] = yield from get(host)
+            self.assertTrue((yield from pyhost_control_out(host, setup_packet(0x01, 0x0b, 0, 1, 0))))
+            res["alt0"] = yield from get(host)
+        res = self.run_e2e(scenario)
+        self.assertEqual((res["default"], res["set"], res["clamped"], res["alt0"]),
+            (16384, 4096, 16384, 16384))
 
 class TestE2ENCM10GWide(TestE2ENCM10G):
     link_words = 2

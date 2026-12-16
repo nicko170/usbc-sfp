@@ -61,9 +61,13 @@ class ControlResponder(LiteXModule):
 
         # # #
 
+        self.ntb_in_size = Signal(17) # GET_NTB_INPUT_SIZE answer (as add_ntb_input_size_readback).
         rom, entries = [], []
+        ntb_in_off = None
         for bmRequestType, bRequest, wValue, response, kind in descriptors.get_requests():
             offset = len(rom)
+            if (bmRequestType, bRequest) == (0xa1, 0x85):
+                ntb_in_off = offset
             length = 0
             if response is not None:
                 data = list(response) + [0]*((-len(response)) % 4)
@@ -138,7 +142,8 @@ class ControlResponder(LiteXModule):
                 If(self.ctrl_in.ready, NextState("STATUS"))
             ).Else(
                 self.ctrl_in.valid.eq(1),
-                self.ctrl_in.data.eq(Mux(r_kind == KIND_GETIF, cur_alt, rp.dat_r)),
+                self.ctrl_in.data.eq(Mux(r_kind == KIND_GETIF, cur_alt,
+                    Mux(rp.adr == ntb_in_off, self.ntb_in_size, rp.dat_r))),
                 self.ctrl_in.be.eq(Mux(nbytes >= 4, 0b1111, (1 << nbytes[:2]) - 1)),
                 self.ctrl_in.last.eq(nbytes <= 4),
                 If(self.ctrl_in.ready,
@@ -222,6 +227,7 @@ class NCMEndpointsTop(LiteXModule):
         ]
         self.ncm = NCM10GDatapath(ctrl, bin_, bout, intr, pma, bank_words=cfg.bank_words,
             ring_words=cfg.ring_words, ntb_in_default=cfg.ntb_in_max, count_125us=16)
+        self.comb += ctrl.ntb_in_size.eq(self.ncm.control.ntb_in_size)
         # Ports.
         self.clk = self.cd_sys.clk
         self.rst = self.cd_sys.rst

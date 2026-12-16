@@ -87,6 +87,20 @@ async def test_set_configuration_and_ncm_alt1(dut):
     assert (await control(dut, setup(0xc0, 0x55, 0, 0, 4)))[0] == 1
 
 @cocotb.test()
+async def test_ntb_input_size_set_then_get(dut):
+    # NCM 1.0 6.2.7/6.2.8: GET_NTB_INPUT_SIZE returns the value the host SET (default 16384).
+    await reset(dut)
+    await control(dut, setup(0x00, 0x09, 1, 0, 0))
+    st, d = await control(dut, setup(0xa1, 0x85, 0, 0, 4))
+    assert st == 0 and struct.unpack("<I", bytes(d))[0] == 16384, d
+    st, _ = await control(dut, setup(0x21, 0x86, 0, 0, 4), list(struct.pack("<I", 8192)))
+    assert st == 0
+    for _ in range(4):
+        await RisingEdge(dut.clk)
+    st, d = await control(dut, setup(0xa1, 0x85, 0, 0, 4))
+    assert st == 0 and struct.unpack("<I", bytes(d))[0] == 8192, d
+
+@cocotb.test()
 async def test_bulk_out_ntb_appears_on_xgmii(dut):
     await reset(dut)
     await control(dut, setup(0x00, 0x09, 1, 0, 0))

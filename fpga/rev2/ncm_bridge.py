@@ -47,6 +47,7 @@ from ip.datapath10g import NCM10GDatapath
 from ip import usb3_overlay
 from ip.lane_select import add_lane_select
 from ip.csr_regs    import CtrlCSR, USBCSR, ETHCSR, LEDs, add_runtime_serial
+from ip.ncm         import add_ntb_input_size_readback
 
 # Configuration ------------------------------------------------------------------------------------
 
@@ -220,6 +221,7 @@ class NCMBridge(SoCMini):
         self.usb = usb = USBCSR(sys_clk_freq, core.ready, core.configured, ncm.active, lane_sel, ncm.ev)
         self.eth = ETHCSR(block_lock, ncm.link_up, ncm.ev, speed=int(cfg.eth_1g))
         add_runtime_serial(self, core.ep0, descriptors, usb._serial0.storage, usb._serial1.storage)
+        add_ntb_input_size_readback(self, core.ep0, descriptors, ncm.control.ntb_in_size)
         phy_rst = Signal()
         self.sync += phy_rst.eq(Reduce("OR", phy_reset + [~usb.enabled])) # Registered (fanout).
         self.comb += phy.reset_sys.eq(phy_rst)

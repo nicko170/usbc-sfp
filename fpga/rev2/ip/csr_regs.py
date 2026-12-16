@@ -143,21 +143,21 @@ def hex_char(nibble):
     """ASCII hex digit (uppercase) of a 4-bit value."""
     return Mux(nibble < 10, nibble + ord("0"), nibble + (ord("A") - 10))
 
-def add_runtime_serial(top, ep0, descriptors, serial0, serial1, serial_index=3):
-    """iSerialNumber string descriptor (16 characters) from serial0/serial1 (64 bits, MSB first,
-    rendered as hex digits): the control endpoint ROM data words of the string are replaced on
-    read (its read port data intercepted). The descriptor string must be 16 characters."""
+def patch_ep0_rom(top, ep0, descriptors, key, words):
+    """Replace the control endpoint ROM data words of one request response on read (its read port
+    data intercepted): key = (bmRequestType, bRequest, wValue), words = 32-bit expressions (LE byte
+    order, as the ROM). Chains with other patches of the same ROM."""
     from migen.fhdl.specials import Memory
     # ROM offsets as built by USB3EndpointControl (requests in order, 4-byte words).
     rom = 0
     offset = None
     for bmRequestType, bRequest, wValue, response, kind in descriptors.get_requests():
-        if (bmRequestType, bRequest, wValue) == (0x80, 0x06, (3 << 8) | serial_index):
+        if (bmRequestType, bRequest, wValue) == key:
             offset = rom
-            assert len(response) == 34, "serial string: 16 characters"
+            assert len(response) <= 4*len(words)
         if response is not None:
             rom += (len(response) + 3)//4
-    assert offset is not None
+    assert offset is not None, f"request {key} not in the control endpoint table"
     mems  = [s for s in ep0._fragment.specials if isinstance(s, Memory)]
     assert len(mems) == 1
     mem   = mems[0]
@@ -167,11 +167,18 @@ def add_runtime_serial(top, ep0, descriptors, serial0, serial1, serial_index=3):
     port.dat_r = raw
     adr_q = Signal(len(port.adr))
     top.sync += If(port.re, adr_q.eq(port.adr))
+    cases = {offset + j: old.eq(w) for j, w in enumerate(words)}
+    cases["default"] = old.eq(raw)
+    top.comb += Case(adr_q, cases)
+
+def add_runtime_serial(top, ep0, descriptors, serial0, serial1, serial_index=3):
+    """iSerialNumber string descriptor (16 characters) from serial0/serial1 (64 bits, MSB first,
+    rendered as hex digits), patched into the control endpoint ROM on read (patch_ep0_rom). The
+    descriptor string must be 16 characters."""
+    assert len(descriptors.string(serial_index)) == 34, "serial string: 16 characters"
     nib  = [Cat(serial1, serial0)[60 - 4*i:64 - 4*i] for i in range(16)] # Character i.
     char = [Cat(hex_char(n)[:7], C(0, 9)) for n in nib]                   # UTF-16LE (16-bit).
     # Bytes: [34, 3, c0, c1, ..., c15] (2 bytes per character) -> 9 words.
     words = [Cat(C(34, 8), C(3, 8), char[0])] + \
             [Cat(char[2*j - 1], char[2*j]) for j in range(1, 8)] + [Cat(char[15], C(0, 16))]
-    cases = {offset + j: old.eq(w) for j, w in enumerate(words)}
-    cases["default"] = old.eq(raw)
-    top.comb += Case(adr_q, cases)
+    patch_ep0_rom(top, ep0, descriptors, (0x80, 0x06, (3 << 8) | serial_index), words)
