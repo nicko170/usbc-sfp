@@ -24,6 +24,7 @@ typedef struct {
     bool         (*power_good)(void *ctx);
     const char    *build_id;
     mgmt_reboot_t  pending_reboot;
+    bool           safe_mode;    /* watchdog safe mode: power/SFP commands refused */
     bool           replay_log;   /* set by `log`, consumed by main */
     char           line[96];
     size_t         n;

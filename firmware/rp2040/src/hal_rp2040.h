@@ -5,6 +5,7 @@
 #define OPENSFP_HAL_RP2040_H
 
 #include "fpga_ctrl.h"
+#include "recovery.h"
 #include "fpga_link.h"
 #include "sfp_mgmt.h"
 #include "spi_nor.h"
@@ -16,6 +17,11 @@
 void     hal_init(void);
 uint32_t hal_millis(void);
 void     hal_reboot(bool bootsel);
+reset_reason_t hal_reset_reason(void);       /* why this boot happened (watchdog timeout vs deliberate) */
+void     hal_watchdog_start(uint32_t timeout_ms);
+void     hal_watchdog_feed(void);
+uint32_t hal_scratch_read(unsigned idx);     /* watchdog scratch 0..3: survive a watchdog reset */
+void     hal_scratch_write(unsigned idx, uint32_t v);
 bool     hal_fpga_done(void *ctx);
 bool     hal_fpga_ready(void *ctx);
 bool     hal_power_good(void *ctx);

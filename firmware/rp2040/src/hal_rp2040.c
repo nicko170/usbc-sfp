@@ -123,6 +123,16 @@ void hal_reboot(bool bootsel) {
     for (;;) tight_loop_contents();
 }
 
+reset_reason_t hal_reset_reason(void) {
+    if (watchdog_enable_caused_reboot()) return RST_WATCHDOG;   /* timer expired: the loop hung */
+    if (watchdog_caused_reboot()) return RST_SOFT;              /* watchdog_reboot(): REBOOT 0 etc. */
+    return RST_POWER_ON;
+}
+void hal_watchdog_start(uint32_t timeout_ms) { watchdog_enable(timeout_ms, true); }
+void hal_watchdog_feed(void) { watchdog_update(); }
+uint32_t hal_scratch_read(unsigned idx) { return watchdog_hw->scratch[idx]; }
+void hal_scratch_write(unsigned idx, uint32_t v) { watchdog_hw->scratch[idx] = v; }
+
 void hal_fpga_uart_set_baud(uint32_t baud) { uart_set_baudrate(FPGA_UART, baud); }
 
 /* ---- SFP ---- */

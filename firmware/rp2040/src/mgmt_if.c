@@ -129,6 +129,19 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
     const uint8_t *p = f->payload;
     const uint16_t n = f->len;
     *len = 0;
+    if (m->safe_mode) {                       /* watchdog safe mode: nothing may power anything up */
+        switch (f->cmd) {
+        case MGMT_CMD_FLASH_ACQUIRE:
+        case MGMT_CMD_FPGA_RECONFIG:
+        case MGMT_CMD_SFP_CTRL:
+            return MGMT_ST_BUSY;
+        case MGMT_CMD_FPGA_POWER:
+            if (n == 1 && p[0]) return MGMT_ST_BUSY;
+            break;
+        default:
+            break;
+        }
+    }
     switch (f->cmd) {
     case MGMT_CMD_INFO:
         return do_info(m, len);

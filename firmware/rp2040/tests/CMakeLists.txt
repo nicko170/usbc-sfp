@@ -52,7 +52,12 @@ target_include_directories(test_heartbeat PRIVATE ${CMAKE_CURRENT_LIST_DIR}/fixt
 add_executable(test_heartbeat_nocsr test_heartbeat_nocsr.c uartbone_sim.c
                ${SRC}/fpga_heartbeat.c ${SRC}/fpga_link.c ${SRC}/log.c)
 
-foreach(t test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
+add_executable(test_led_recovery test_led_recovery.c ${SRC}/led_policy.c ${SRC}/recovery.c
+               ${SRC}/console.c ${SRC}/mgmt_if.c ${SRC}/sfp_mgmt.c ${SRC}/sfp_ddm.c ${SRC}/fpga_ctrl.c
+               ${SRC}/fpga_link.c ${SRC}/log.c ${SRC}/frame.c ${SRC}/crc32.c ${SRC}/flash_update.c
+               ${SRC}/image_header.c ${SRC}/spi_nor.c ${SRC}/jtag_core.c ${SRC}/djtag.c tap_sim.c)
+
+foreach(t test_led_recovery test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 

@@ -141,6 +141,8 @@ void console_exec(console_t *c, char *line) {
                 console_printf(c, "i2c read failed\r\n");
             else
                 hexdump(c, buf, sizeof buf);
+        } else if (c->safe_mode && a1) {
+            console_printf(c, "refused: safe mode (watchdog resets); `reboot` to leave\r\n");
         } else if (!strcmp(a1, "tx") && a2) {
             sfp_mgmt_set_tx_disable(c->sfp, strcmp(a2, "on") != 0);
             console_printf(c, "tx %s\r\n", c->sfp->tx_disabled ? "disabled" : "enabled");
@@ -155,7 +157,9 @@ void console_exec(console_t *c, char *line) {
             console_printf(c, "usage: sfp [raw a0|a2 | tx on|off | rate auto|low|high | budget mW]\r\n");
         }
     } else if (!strcmp(cmd, "fpga") && c->fpga) {
-        if (a1 && !strcmp(a1, "power") && a2) {
+        if (c->safe_mode && a1 && (!strcmp(a1, "power") || !strcmp(a1, "reconfig"))) {
+            console_printf(c, "refused: safe mode (watchdog resets); `reboot` to leave\r\n");
+        } else if (a1 && !strcmp(a1, "power") && a2) {
             fpga_ctrl_power(c->fpga, !strcmp(a2, "on"));
         } else if (a1 && !strcmp(a1, "reconfig")) {
             fpga_ctrl_reconfigure(c->fpga);

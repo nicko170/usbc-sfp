@@ -17,8 +17,10 @@
 #include "fpga_link.h"
 #include "fw_config.h"
 #include "hal_rp2040.h"
+#include "led_policy.h"
 #include "log.h"
 #include "mgmt_if.h"
+#include "recovery.h"
 #include "sfp_mgmt.h"
 #include "usb_descriptors.h"
 #include "usbc_power.h"
@@ -47,6 +49,9 @@ static struct {
     usbc_power_t   power;
     uint32_t       power_next;
     bool           lane_sel;
+    bool           safe_mode;     /* BOOT_SAFE: repeated watchdog resets; FPGA + SFP stay off */
+    uint32_t       run_base_s;    /* persisted runtime clock (watchdog scratch[2]) */
+    uint32_t       run_next_ms;
     sfp_deny_t     last_deny;
     console_t      con;
     fpga_heartbeat_t hb;
@@ -225,22 +230,9 @@ static void service_link(uint32_t now) {
 }
 
 static void service_leds(uint32_t now) {
-    bool on;
-    switch (g.fpga.state) {
-    case FPGA_ST_FAULT:         on = (now / 62u) & 1u; break;    /* 8 Hz */
-    case FPGA_ST_HOLD:          on = (now / 125u) & 1u; break;   /* 4 Hz: flash update */
-    case FPGA_ST_CONFIG_FAILED: on = (now / 250u) & 1u; break;   /* 2 Hz */
-    case FPGA_ST_RUNNING:       on = true; break;
-    case FPGA_ST_OFF:           on = (now % 2000u) < 50u; break; /* heartbeat blip */
-    default:                    on = (now / 500u) & 1u; break;   /* 1 Hz: powering/configuring */
-    }
-    hal_led(0, on);
-    bool link;
-    if (g.sfp.state == SFP_ST_READY && !g.sfp.pin_rx_los) link = true;
-    else if (g.sfp.state == SFP_ST_READY) link = (now / 1000u) & 1u;   /* module, no light */
-    else if (g.sfp.state == SFP_ST_ERROR || g.sfp.power_denied) link = (now / 125u) & 1u;
-    else link = false;
-    hal_led(1, link);
+    led_out_t o = led_policy(g.fpga.state, g.sfp.state, g.sfp.pin_rx_los, g.sfp.deny, g.hb.state, now);
+    hal_led(0, g.safe_mode ? led_status_safe(now) : o.status);
+    hal_led(1, o.link);          /* no-op while PIN_LED_LINK is BOARD_PIN_NONE */
 }
 
 static void log_state_changes(void) {
@@ -270,6 +262,7 @@ static void log_state_changes(void) {
 static void service_nested(void *ctx) {
     (void)ctx;
     uint32_t now = hal_millis();
+    hal_watchdog_feed();                      /* long flash erases/UARTBone waits stay alive */
     tud_task();
     flash_update_touch(&g.flash, now);        /* a long erase is host-driven progress, not silence */
     fpga_ctrl_poll(&g.fpga, now);
@@ -278,6 +271,11 @@ static void service_nested(void *ctx) {
 
 static void service(void) {
     uint32_t now = hal_millis();
+    hal_watchdog_feed();
+    if ((int32_t)(now - g.run_next_ms) >= 0) {        /* runtime clock that survives watchdog resets */
+        g.run_next_ms = now + 1000u;
+        hal_scratch_write(2, g.run_base_s + now / 1000u);
+    }
     tud_task();
     service_jtag(now);
     service_mgmt(now);
@@ -340,6 +338,16 @@ int main(void) {
                                 PIN_PWR_EN_SFP, "PWR EN SFP", PIN_PWR_PG, "PWR PGOOD"));
     hal_init();
     log_init(hal_millis);
+
+    /* Boot-time recovery decision (scratch regs survive a watchdog reset): C: 3 resets in 60 s */
+    reset_reason_t rr = hal_reset_reason();
+    if (rr == RST_POWER_ON) hal_scratch_write(2, 0);
+    g.run_base_s = hal_scratch_read(2);
+    uint32_t wd_count = rr == RST_POWER_ON ? 0 : hal_scratch_read(0);
+    uint32_t wd_win = hal_scratch_read(1);
+    g.safe_mode = recovery_decide(rr, &wd_count, &wd_win, g.run_base_s) == BOOT_SAFE;
+    hal_scratch_write(0, wd_count);
+    hal_scratch_write(1, wd_win);
     uint32_t now = hal_millis();
 
     jtag_core_init(&g.jtag, DJTAG_DEFAULT_KHZ);
@@ -376,6 +384,7 @@ int main(void) {
     g.mgmt.link_available = link_available;
     g.mgmt.build_id = MGMT_BUILD_ID;
     g.mgmt.djtag_version = DJTAG_PROTO_VERSION;
+    g.mgmt.safe_mode = g.safe_mode;
 
     console_init(&g.con);
     g.con.write = console_write;
@@ -389,8 +398,10 @@ int main(void) {
     g.con.fpga_ready = hal_fpga_ready;
     g.con.power_good = hal_power_good;
     g.con.build_id = MGMT_BUILD_ID;
+    g.con.safe_mode = g.safe_mode;
 
     tusb_init();
+    hal_watchdog_start(WATCHDOG_TIMEOUT_MS);   /* after USB init; fed in service() and every yield */
 
     LOGI("OpenSFP-USB rev2 mgmt %d.%d (%s), VBUS %lu mV", MGMT_FW_VERSION_MAJOR, MGMT_FW_VERSION_MINOR,
          MGMT_BUILD_ID, (unsigned long)hal_vbus_mv());
@@ -401,7 +412,11 @@ int main(void) {
     }
     g.lane_sel = usbc_lane_sel(&g.power, false);
     hal_set_lane_sel(g.lane_sel);
-    fpga_ctrl_power(&g.fpga, true);
+    if (g.safe_mode)
+        LOGW("SAFE MODE after %lu watchdog resets: FPGA and SFP power stay off; REBOOT 0 to leave",
+             (unsigned long)wd_count);
+    else
+        fpga_ctrl_power(&g.fpga, true);
 
     for (;;) service();
 }
