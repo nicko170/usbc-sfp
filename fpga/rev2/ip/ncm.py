@@ -196,6 +196,15 @@ class NCMOutWriter(LiteXModule):
 
         # # #
 
+        # Registered input (timings: the Bulk OUT FIFO read data/level to the bank write decisions),
+        # emptied with flush.
+        self.sink_pipe = sink_pipe = ResetInserter()(stream.PipeValid(sink.description))
+        self.comb += [
+            sink_pipe.reset.eq(self.flush),
+            sink.connect(sink_pipe.sink),
+        ]
+        sink = sink_pipe.source
+
         word  = Signal(sw + 1)       # Sink words written (bank full: overflow).
         total = Signal(bw + 5)
         pkt   = Signal(max=max_packet + 1)

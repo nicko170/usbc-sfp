@@ -102,7 +102,7 @@ class NTBTXFramer(LiteXModule):
 
         blen     = Signal(16)
         ndp      = Signal(16)
-        ndp_end  = Signal(17)
+        ndp_end  = Signal(17)    # NDP16 end - 4 (last entry start; hdr_len >= 16 checked).
         ndp_next = Signal(16)
         ndp_cnt  = Signal(3)
         hdr_len  = Signal(16)
@@ -204,7 +204,8 @@ class NTBTXFramer(LiteXModule):
             )
         )
         fsm.act("NTH0", NextValue(radr, 1), NextState("NTH1"))
-        fsm.act("NTH1", NextState("NTH2"))
+        bank_len = Signal(bw + 4) # Registered (bank_valid: bank_len stable until bank_done).
+        fsm.act("NTH1", NextValue(bank_len, self.bank_len), NextState("NTH2"))
         # Decisions on registered flags (161 MHz): compares registered in the state before.
         sig_a  = Signal()
         blen_bad = Signal()
@@ -216,7 +217,7 @@ class NTBTXFramer(LiteXModule):
         fsm.act("NTH3", # w: word 1.
             NextValue(blen, w[0:16]),
             NextValue(ndp, w[16:32]),
-            NextValue(blen_bad, (w[0:16] > self.bank_len) | (w[0:16] > bank_bytes)),
+            NextValue(blen_bad, (w[0:16] > bank_len) | (w[0:16] > bank_bytes)),
             NextState("NTH4")
         )
         fsm.act("NTH4",
@@ -270,7 +271,7 @@ class NTBTXFramer(LiteXModule):
         )
         ndp_over = Signal()
         fsm.act("NDP4",
-            NextValue(ndp_end, ndp + hdr_len),
+            NextValue(ndp_end, ndp + hdr_len - 4),
             NextValue(ndp_over, (ndp + hdr_len) > blen),
             NextValue(ent, ndp + 8),
             NextValue(ndp_cnt, ndp_cnt + 1),
@@ -287,7 +288,7 @@ class NTBTXFramer(LiteXModule):
         ent_over = Signal()
         fsm.act("ENT",
             NextValue(radr, ent[3:]),
-            NextValue(ent_over, (ent + 4) > ndp_end),
+            NextValue(ent_over, ent > ndp_end), # (ent + 4) > NDP16 end.
             NextState("ENTB")
         )
         fsm.act("ENTB",

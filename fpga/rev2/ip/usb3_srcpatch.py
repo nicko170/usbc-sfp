@@ -179,6 +179,98 @@ PATCHES = {
             for r, v in enumerate(rx_crc_residues())})
 """),
     ],
+    "usb3_pipe.phy": [
+        # LTSSM status decodes to the Link Layer registered from the LTSSM next state (pipe_cd None:
+        # same cycle as the comb decode of the state, one LUT level and the decode fan-out off the
+        # U0/tx_ready/link reset paths). LTSSM_STATE_DECODES: the states in which each output is
+        # asserted, unconditionally, and nowhere else (checked against the LTSSM FSM actions by
+        # test_usb3_srcpatch).
+        ("""        for name in USB3PHY_STATUS:
+            setattr(self, name, Signal(name=name))
+            if pipe_cd is None:
+                self.comb += getattr(self, name).eq(getattr(ltssm, name))""",
+         """        if pipe_cd is None: # OpenSFP: FSM elaborated here (next_state/encoding).
+            ltssm.finalize()
+        for name in USB3PHY_STATUS:
+            setattr(self, name, Signal(name=name))
+            if pipe_cd is None and name in LTSSM_STATE_DECODES:
+                self.sync += getattr(self, name).eq(Reduce("OR", [
+                    ltssm.fsm.next_state == ltssm.fsm.encoding[state]
+                    for state in LTSSM_STATE_DECODES[name]]))
+            elif pipe_cd is None:
+                self.comb += getattr(self, name).eq(getattr(ltssm, name))"""),
+    ],
+    "usb3_core.bulk": [
+        # Bulk IN send candidate in two registered stages (timings: the in-window/available
+        # compares of snd_seq = ack_seq + snd_ptr - ack_ptr were a chain of three adders before the
+        # candidate register): the candidate reflects the state of two cycles before, discarded
+        # after a change in either of these cycles (DPHs at least three cycles apart; a Header
+        # Packet takes five words on the link).
+        ("""        cand_ok  = Signal()
+        cand_len = Signal(bits_for(MAX_PACKET_SIZE))
+        cand_eob = Signal()
+        cand_seq = Signal(5)
+        changed  = Signal()
+        self.sync += [
+            cand_ok.eq(avail & in_win & ~fc),
+            cand_len.eq(snd_len),
+            cand_eob.eq(snd_eob),
+            cand_seq.eq(snd_seq),
+            changed.eq((self.tx_hp.valid & self.tx_hp.ready) | ack | self.reset_seq | self.flush |
+                (flushing & (inflight == 0))),
+        ]""",
+         """        cand_ok  = Signal()
+        cand_len = Signal(bits_for(MAX_PACKET_SIZE))
+        cand_eob = Signal()
+        cand_seq = Signal(5)
+        changed  = Signal()
+        # OpenSFP: first stage (state of the previous cycle), changes of the previous cycle.
+        cand1_ok  = Signal()
+        cand1_len = Signal(bits_for(MAX_PACKET_SIZE))
+        cand1_eob = Signal()
+        cand1_seq = Signal(5)
+        change    = Signal()
+        change1   = Signal()
+        self.comb += change.eq((self.tx_hp.valid & self.tx_hp.ready) | ack | self.reset_seq |
+            self.flush | (flushing & (inflight == 0)))
+        self.sync += [
+            cand1_ok.eq(avail & in_win & ~fc),
+            cand1_len.eq(snd_len),
+            cand1_eob.eq(snd_eob),
+            cand1_seq.eq(snd_seq),
+            cand_ok.eq(cand1_ok),
+            cand_len.eq(cand1_len),
+            cand_eob.eq(cand1_eob),
+            cand_seq.eq(cand1_seq),
+            change1.eq(change),
+            changed.eq(change | change1),
+        ]"""),
+        # Bulk OUT ERDY condition registered (timings: decided/free pointer differences to the
+        # Protocol Layer TX arbitration): slots freed by the reader only make it late by a cycle;
+        # not in the cycle after a DPH decision (decided may have grown: NumP not overstated).
+        ("""        self.comb += [
+            If(need_erdy & (decided != n) & (free != 0),
+                self.tx_hp.valid.eq(1),
+                self.tx_hp.dw0.eq(TYPE_TP),
+                self.tx_hp.dw1.eq(tp_dw1(TP_SUB_ERDY, ept=ept, direction=0, nump=n - decided)),
+            )
+        ]""",
+         """        erdy_ok  = Signal() # OpenSFP: registered condition and NumP.
+        erdy_n   = Signal(pbits)
+        decision = Signal()
+        self.sync += [
+            erdy_ok.eq((decided != n) & (free != 0)),
+            erdy_n.eq(n - decided),
+            decision.eq(self.hdr_strobe & dph),
+        ]
+        self.comb += [
+            If(need_erdy & erdy_ok & ~decision,
+                self.tx_hp.valid.eq(1),
+                self.tx_hp.dw0.eq(TYPE_TP),
+                self.tx_hp.dw1.eq(tp_dw1(TP_SUB_ERDY, ept=ept, direction=0, nump=erdy_n)),
+            )
+        ]"""),
+    ],
     "usb3_core.protocol": [
         # Header Packet dispatch strobe without the endpoints' TP response decode: a Header Packet
         # is processed when the TP responses FIFO has room, response or not (the FIFO drains to the
@@ -187,6 +279,15 @@ PATCHES = {
         ("""            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & (~resp_any | resp.sink.ready)),""",
          """            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & resp.sink.ready), # OpenSFP"""),
     ],
+}
+
+# LTSSM outputs that are pure state decodes (usb3_pipe.ltssm: fsm.act(state, self.<name>.eq(1))).
+LTSSM_STATE_DECODES = {
+    "u0"          : ["U0"],
+    "rx_ready"    : ["U0"],
+    "tx_ready"    : ["U0"],
+    "polling_idle": ["Polling.Idle"],
+    "hot_reset"   : ["HotReset.Active", "HotReset.Exit"],
 }
 
 def TXDPPCRC32():
@@ -272,6 +373,7 @@ def install():
         # Helpers used by the patched link.
         mod.__dict__["rx_crc_residues"] = rx_crc_residues
         mod.__dict__["TXDPPCRC32"] = TXDPPCRC32
+        mod.__dict__["LTSSM_STATE_DECODES"] = LTSSM_STATE_DECODES
         exec(compile(src, mod.__file__, "exec"), mod.__dict__)
         mod._opensfp_srcpatch = True
         for k, old in before.items():

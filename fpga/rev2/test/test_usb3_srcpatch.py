@@ -111,5 +111,44 @@ class TestSrcPatch(unittest.TestCase):
         run_simulation(dut, [host(), monitor()])
         self.assertEqual(status, expected)
 
+    def test_ltssm_state_decodes(self):
+        # The registered LTSSM status (ip/usb3_srcpatch.py "usb3_pipe.phy") equals the comb decode
+        # iff each output is assigned 1 unconditionally in exactly its listed states and assigned
+        # nowhere else (other states, conditions, LTSSM comb): checked on the FSM actions.
+        from migen.fhdl.structure import _Assign, If, Case
+        from ip import usb3_overlay
+        usb3_overlay.install()
+        from ip.usb3_srcpatch import LTSSM_STATE_DECODES
+        from usb3_pipe.ltssm import USB3LTSSM
+        ltssm = USB3LTSSM(sys_clk_freq=125e6)
+
+        def walk(stmts, top, out):
+            for st in (stmts if isinstance(stmts, (list, tuple)) else [stmts]):
+                if isinstance(st, (list, tuple)):
+                    walk(st, top, out)
+                elif isinstance(st, _Assign):
+                    out.append((st.l, st.r, top))
+                elif isinstance(st, If):
+                    walk(st.t, False, out)
+                    walk(st.f, False, out)
+                elif isinstance(st, Case):
+                    for v in st.cases.values():
+                        walk(v, False, out)
+        for name, states in LTSSM_STATE_DECODES.items():
+            sig = getattr(ltssm, name)
+            found = {}
+            for state, stmts in ltssm.fsm.actions.items():
+                out = []
+                walk(stmts, True, out)
+                for l, r, top in out:
+                    if l is sig:
+                        found.setdefault(state, []).append((getattr(r, "value", None), top))
+            self.assertEqual(sorted(found), sorted(states), name)
+            for state in states:
+                self.assertEqual(found[state], [(1, True)], (name, state))
+            out = []
+            walk(ltssm._fragment.comb, True, out)
+            self.assertFalse([1 for l, r, top in out if l is sig], name)
+
 if __name__ == "__main__":
     unittest.main()
