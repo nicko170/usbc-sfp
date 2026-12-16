@@ -73,6 +73,7 @@ set_tests_properties(openfpgaloader_detect PROPERTIES SKIP_RETURN_CODE 77 TIMEOU
 
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
+    add_test(NAME proto_doc COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_LIST_DIR}/check_proto_doc.py)
     add_test(NAME identity COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_LIST_DIR}/test_identity.py)
     add_test(NAME host_tool_selftest
              COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_LIST_DIR}/../host/opensfp_mgmt.py selftest)
