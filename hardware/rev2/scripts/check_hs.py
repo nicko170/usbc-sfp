@@ -89,8 +89,10 @@ class Board:
                 if z.IsOnLayer(LID[L]):
                     self.fills.setdefault(L, []).append(z.GetFilledPolysList(LID[L]))
         u1 = self.b.FindFootprintByReference("U1")
-        bb = u1.GetCourtyard(pcbnew.F_CrtYd).BBox()
-        self.bga = (_mm(bb.GetLeft()), _mm(bb.GetTop()), _mm(bb.GetRight()), _mm(bb.GetBottom()))
+        xs = [_mm(p.GetPosition().x) for p in u1.Pads()]
+        ys = [_mm(p.GetPosition().y) for p in u1.Pads()]
+        m = 0.6                       # ball field + one escape-via row (the fan-out vias outside ring 0)
+        self.bga = (min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m)
 
     def segs(self, net):
         return [(_xy(t.GetStart()), _xy(t.GetEnd()), LNAME.get(t.GetLayer()), _mm(t.GetWidth()))
@@ -157,8 +159,13 @@ def report(path=PCB):
         r = PairResult(name, P[0], N[0], round(lp, 3), round(ln, 3), round(abs(lp - ln), 3),
                        {s[2] for s in sp + sn}, (vp, vn), min(gaps) if gaps else 0.0, gaps,
                        {round(s[3], 4) for s in sp + sn})
-        # reference plane: sample each segment every 0.1 mm at the centreline and +-3W (outside the BGA
-        # ball field, where via antipads are unavoidable and checked by DRC hole clearance instead)
+        # reference plane: sample each segment every 0.1 mm at the centreline and +-3W, except (a) inside the
+        # BGA ball field (via antipads unavoidable, DRC hole clearance covers it), (b) within 0.45 mm of the
+        # pair's own layer-change vias or a GND stitch (the transition itself), (c) the deliberate L2 voids
+        # under AC-cap pads (tests/test_hs.py::test_ac_cap_antipad)
+        own = [(_mm(v.GetPosition().x), _mm(v.GetPosition().y)) for n in P + N + ["GND"] for v in bd.vias.get(n, [])]
+        voids = [(_mm(z.GetBoundingBox().GetLeft()), _mm(z.GetBoundingBox().GetTop()), _mm(z.GetBoundingBox().GetRight()),
+                  _mm(z.GetBoundingBox().GetBottom())) for z in bd.b.Zones() if z.GetZoneName().startswith("ACVOID_")]
         for (a, b, L, w) in sp + sn:
             ref = REF.get(L)
             if not ref:
@@ -169,7 +176,9 @@ def report(path=PCB):
             nx, ny = -dy / la, dx / la
             for i in range(n + 1):
                 x, y = a[0] + dx * i / n, a[1] + dy * i / n
-                if bd.in_bga(x, y):
+                if bd.in_bga(x, y) or any(math.hypot(x - vx, y - vy) < 0.45 for vx, vy in own):
+                    continue
+                if any(x0 - 0.3 <= x <= x1 + 0.3 and y0 - 0.3 <= y <= y1 + 0.3 for x0, y0, x1, y1 in voids):
                     continue
                 for k in ((0, 3) if L != "In2.Cu" else (0,)):
                     for sgn in ((1, -1) if k else (1,)):

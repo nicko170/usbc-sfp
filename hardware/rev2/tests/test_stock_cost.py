@@ -30,7 +30,7 @@ def test_extended_fee_counted_per_unique_part():
     rows = [R("C1", "a", 10, 1e6, 100, True, False, 0.001, ""), R("C2", "b", 1, 1e6, 10, False, False, 1.0, "")]
     one = cost.estimate(rows[:1], 10, 0, 0, 0)
     two = cost.estimate(rows, 10, 0, 0, 0)
-    # Standard PCBA: one feeder-loading fee per unique part, not per placement
+    # Economic PCBA: one feeder-loading fee per unique *extended* part (C2), Basic parts free, not per placement
     assert round(two["assembly"] - one["assembly"], 2) == cost.RULES["feeder_per_unique_part"]
 
 
@@ -39,8 +39,8 @@ def test_cost_total_formula():
     rows = [R("C1", "a", 2, 1e6, 20, True, False, 0.5, "")]
     e = cost.estimate(rows, 10, joints_per_board=100, xray_parts_per_board=1, pcb_total=50.0)
     r = cost.RULES
-    asm = (r["setup_double_side"] + r["stencil_double_side"] + r["handling_min"] + r["fixture_1_29"] +
-           r["confirm_placement"] + 1 * r["feeder_per_unique_part"] + 100 * 10 * r["smt_per_joint"] + 10 * 1.64)
+    asm = (r["setup"] + r["stencil"] + r["confirm_placement"] + 0 * r["feeder_per_unique_part"] +   # C1 is Basic
+           100 * 10 * r["smt_per_joint"] + 10 * 1.64)
     assert e["assembly"] == round(asm, 2)
     assert e["total"] == round(2 * 10 * 0.5 + 50.0 + asm, 2) and e["per_board"] == round(e["total"] / 10, 2)
 

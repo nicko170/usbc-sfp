@@ -57,6 +57,7 @@ class Obstacles:
         self.cell = 1.0
         self.vias = collections.defaultdict(list)     # cell -> [(x, y, pad_r, hole_r, net)]
         self.segs = collections.defaultdict(list)     # (layer, cell) -> [(x0, y0, x1, y1, hw, net)]
+        self.rects = collections.defaultdict(list)    # (layer, cell) -> [(x0, y0, x1, y1, net)]  SMD pads
         for t in board.GetTracks():
             if t.GetClass() == "PCB_VIA":
                 x, y = to_board(t.GetPosition())
@@ -67,6 +68,14 @@ class Obstacles:
                 self.add_seg(LNAME.get(t.GetLayer()), a, b, pcbnew.ToMM(t.GetWidth()) / 2, t.GetNetname())
         for fp in board.GetFootprints():
             for p in fp.Pads():
+                if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+                    bb = p.GetBoundingBox()
+                    x0, y0 = to_board(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
+                    x1, y1 = to_board(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
+                    L = "B.Cu" if p.IsOnLayer(pcbnew.B_Cu) else "F.Cu"
+                    for c in self._cells(x0, y0, x1, y1):
+                        self.rects[(L, c)].append((x0, y0, x1, y1, p.GetNetname()))
+                    continue
                 if p.GetDrillSize().x > 0:          # THT: treat as a big via on all layers
                     x, y = to_board(p.GetPosition())
                     r = max(pcbnew.ToMM(p.GetSize().x), pcbnew.ToMM(p.GetSize().y)) / 2
@@ -114,6 +123,23 @@ class Obstacles:
                         d = pt_seg(x, y, (x0, y0), (x1, y1))
                         if d < pr + w2 + CU_CLR - 1e-6 or d < hr + w2 + HOLE_CLR - 1e-6:
                             return False
+                for (x0, y0, x1, y1, n) in self.rects.get((layer, c), ()):
+                    if n != net:
+                        d = math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1))
+                        if d < pr + CU_CLR - 1e-6 or d < hr + HOLE_CLR - 1e-6:
+                            return False
+        return True
+
+    def rect_ok(self, layer, a, b, hw, net):
+        for c in self._cells(a[0], a[1], b[0], b[1]):
+            for (x0, y0, x1, y1, n) in self.rects.get((layer, c), ()):
+                if n == net:
+                    continue
+                # sample the segment against the rectangle
+                for k in range(11):
+                    x, y = a[0] + (b[0] - a[0]) * k / 10, a[1] + (b[1] - a[1]) * k / 10
+                    if math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) < hw + CU_CLR - 1e-6:
+                        return False
         return True
 
 
@@ -219,10 +245,78 @@ def apply(board, fps):
             if p.GetNumber() in pins and p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
                 via(board, p.GetNetname(), *to_board(p.GetPosition()), locked=True)
                 added["conn_vip"] += 1
+    # 5. plane fan-out: every SMD pad on a plane net (GND, and CORE / AQ inside their L4 planes) gets a filled
+    # via-in-pad (POFV), or a short stub + via where via-in-pad would clash; Specctra's batch router does not
+    # fan out to planes, so this is done here, deterministically
+    added["plane"], added["plane_failed"] = plane_fanout(board, fps)
     added["failed"] = failures
     if failures:
         print(f"fan-out: no escape for {failures}")
     return added
+
+
+def _inside(poly, x, y):
+    c = False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            c = not c
+    return c
+
+
+def plane_fanout(board, fps):
+    import zones
+    planes = {"GND": None, "0V9_CORE": zones.CORE, "0V9_AQ": zones.AQ}
+    obs = Obstacles(board)
+    have = {(round(x, 3), round(y, 3)) for (x, y) in
+            (to_board(t.GetPosition()) for t in board.GetTracks() if t.GetClass() == "PCB_VIA")}
+    done, failed = 0, []
+    for ref, fp in sorted(fps.items()):
+        if ref == "U1" or fp.IsFlipped():
+            continue
+        for p in fp.Pads():
+            net = p.GetNetname()
+            if net not in planes or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
+                continue
+            cx, cy = to_board(p.GetPosition())
+            poly = planes[net]
+            if poly and not _inside(poly, cx, cy):
+                continue
+            if (round(cx, 3), round(cy, 3)) in have:
+                continue
+            w, h = pcbnew.ToMM(p.GetBoundingBox().GetWidth()), pcbnew.ToMM(p.GetBoundingBox().GetHeight())
+            d, dr = (0.45, 0.25) if min(w, h) >= 0.55 and net != "GND" else (VIA_D, VIA_DRILL)
+            spots = [(cx, cy)]
+            if min(w, h) > 1.6:                       # exposed / power pads: a small via array
+                spots = [(cx + i * 0.8, cy + j * 0.8) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                         if abs(i * 0.8) < w / 2 - 0.3 and abs(j * 0.8) < h / 2 - 0.3]
+            placed = 0
+            for (x, y) in spots:
+                if obs.via_ok(x, y, net, d / 2, dr / 2):
+                    via(board, net, x, y, d=d, drill=dr, locked=True)
+                    obs.add_via(x, y, d / 2, dr / 2, net)
+                    placed += 1
+            if not placed:                            # stub out of the pad, 8 directions, 0.45..1.0 mm
+                for r in (0.45, 0.6, 0.8, 1.0):
+                    for k in range(8):
+                        a = math.radians(45 * k)
+                        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+                        if obs.via_ok(x, y, net) and obs.seg_ok("F.Cu", (cx, cy), (x, y), 0.125, net) \
+                                and obs.rect_ok("F.Cu", (cx, cy), (x, y), 0.125, net):
+                            track(board, net, "F.Cu", [(cx, cy), (x, y)], 0.25, locked=True)
+                            via(board, net, x, y, locked=True)
+                            obs.add_seg("F.Cu", (cx, cy), (x, y), 0.125, net)
+                            obs.add_via(x, y, VIA_D / 2, VIA_DRILL / 2, net)
+                            placed = 1
+                            break
+                    if placed:
+                        break
+            if placed:
+                done += 1
+            else:
+                failed.append(f"{ref}.{p.GetNumber()}")
+    if failed:
+        print(f"plane fan-out: no via for {failed}")
+    return done, failed
 
 
 def make_plan(g, obs, order):
