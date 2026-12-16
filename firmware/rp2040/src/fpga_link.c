@@ -39,6 +39,7 @@ void fpga_link_init(fpga_link_t *l, const fpga_link_ops_t *ops) {
 
 static void drain(fpga_link_t *l) {
     uint8_t junk[16];
+    l->outstanding = 0;
     while (l->ops.read(l->ops.ctx, junk, sizeof(junk))) {}
 }
 
@@ -53,8 +54,11 @@ int fpga_link_read(fpga_link_t *l, uint32_t byte_addr, uint32_t *words, uint8_t 
     while (got < want) {
         got += l->ops.read(l->ops.ctx, rx + got, want - got);
         if (got >= want) break;
-        if ((uint32_t)(l->ops.millis(l->ops.ctx) - t0) > FPGA_LINK_TIMEOUT_MS) {
+        uint32_t now = l->ops.millis(l->ops.ctx);
+        if ((uint32_t)(now - t0) > FPGA_LINK_TIMEOUT_MS) {
             l->timeouts++;
+            l->outstanding = (uint8_t)(want - got);       /* the rest may still be on its way */
+            l->outstanding_deadline = now + FPGA_LINK_TIMEOUT_MS;
             return -1;   /* caller should not retry for FPGA_LINK_RESYNC_MS (gateware resync) */
         }
         if (l->ops.yield) l->ops.yield(l->ops.ctx);
@@ -62,6 +66,23 @@ int fpga_link_read(fpga_link_t *l, uint32_t byte_addr, uint32_t *words, uint8_t 
     uartbone_decode_words(rx, words, count);
     l->ok++;
     return 0;
+}
+
+bool fpga_link_quiesce(fpga_link_t *l) {
+    if (!l->outstanding) return true;
+    uint8_t junk[16];
+    while (l->outstanding) {
+        size_t want = l->outstanding < sizeof(junk) ? l->outstanding : sizeof(junk);
+        size_t n = l->ops.read(l->ops.ctx, junk, want);   /* never more than the stale remainder */
+        if (!n) break;
+        l->outstanding = (uint8_t)(l->outstanding - n);
+    }
+    if (!l->outstanding) return true;
+    if ((int32_t)(l->ops.millis(l->ops.ctx) - l->outstanding_deadline) >= 0) {
+        l->outstanding = 0;                                /* the gateware resyncs on its own */
+        return true;
+    }
+    return false;
 }
 
 int fpga_link_write(fpga_link_t *l, uint32_t byte_addr, const uint32_t *words, uint8_t count) {

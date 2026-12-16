@@ -29,7 +29,6 @@
 #define PIN_FPGA_UART_TX            0   /* -> FPGA user I/O (UARTBone rx)                      */
 #define PIN_FPGA_UART_RX            1   /* <- FPGA user I/O (UARTBone tx); 10k pull-up on PCB  */
 #define PIN_FPGA_IRQ_N              2   /* <- FPGA user I/O, active-low event/attention         */
-#define FPGA_UART_BAUD              3000000u
 
 /* ---- FPGA configuration control (GW5AT-15, UG720/UG984) ------------------------------------ */
 #define PIN_FPGA_DONE               3   /* <- DONE (open-drain, ext 4.7k pull-up to VCCIO3)      */
@@ -55,7 +54,6 @@
 #define PIN_FLASH_CS_N              9   /* -> flash /CS (FPGA MCS_N); 10k pull-up on the flash side */
 #define PIN_FLASH_SCK               10  /* -> flash CLK (FPGA CCLK)                              */
 #define PIN_FLASH_MOSI              11  /* -> flash DI/IO0 (FPGA MOSI)                           */
-#define FLASH_SPI_HZ                20000000u
 
 /* ---- SFP+ cage management (SFF-8431 / SFF-8472). Host-side pull-ups 4.7k-10k to 3.3 V on
  *      MOD_ABS, TX_FAULT, RX_LOS, SDA, SCL. [fixed-fn] I2C0 SDA ∈ {0,4,8,...}, SCL ∈ {1,5,9,...}. */
@@ -67,7 +65,6 @@
 #define PIN_SFP_TX_DISABLE          13  /* -> high = laser off (module has its own pull-up)      */
 #define PIN_SFP_RS0                 14  /* -> rate select 0 (Rx)                                 */
 #define PIN_SFP_RS1                 15  /* -> rate select 1 (Tx)                                 */
-#define SFP_I2C_HZ                  100000u  /* SFF-8431: 100 kHz max for A0h/A2h              */
 
 /* ---- Power sequencing (UG984 §2.3: VCCX before VCC) -------------------------------------- */
 #define PIN_PWR_EN_SFP              22  /* -> SFP+ VccT/VccR load switch (soft-start, >=1 A)     */
@@ -87,5 +84,10 @@
 #define PIN_LED_LINK                BOARD_PIN_NONE  /* link LED is FPGA-driven (LED_LINK_FPGA) */
 
 #endif /* board_pins_generated.h */
+
+/* Electrical parameters are not pins: shared by the placeholder and the generated allocation. */
+#define FPGA_UART_BAUD              3000000u   /* C2: UARTBone 8N1 */
+#define FLASH_SPI_HZ                20000000u
+#define SFP_I2C_HZ                  100000u    /* SFF-8431: 100 kHz max for A0h/A2h */
 
 #endif /* OPENSFP_BOARD_PINS_H */

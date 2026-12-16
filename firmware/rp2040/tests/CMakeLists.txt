@@ -46,7 +46,13 @@ target_compile_definitions(test_flash_layout_mb1 PRIVATE FLASH_MULTIBOOT=1)
 add_executable(test_flash_layout_mb0 test_flash_layout.c nor_sim.c ${LAYOUT_SRC})
 target_compile_definitions(test_flash_layout_mb0 PRIVATE FLASH_MULTIBOOT=0)
 
-foreach(t test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
+add_executable(test_heartbeat test_heartbeat.c uartbone_sim.c
+               ${SRC}/fpga_heartbeat.c ${SRC}/fpga_link.c ${SRC}/log.c)
+target_include_directories(test_heartbeat PRIVATE ${CMAKE_CURRENT_LIST_DIR}/fixtures)
+add_executable(test_heartbeat_nocsr test_heartbeat_nocsr.c uartbone_sim.c
+               ${SRC}/fpga_heartbeat.c ${SRC}/fpga_link.c ${SRC}/log.c)
+
+foreach(t test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 

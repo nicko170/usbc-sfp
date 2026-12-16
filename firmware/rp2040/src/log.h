@@ -19,5 +19,6 @@ void   log_replay(void);
 uint32_t log_dropped(void);
 
 #define LOGI(...) log_printf(__VA_ARGS__)
+#define LOGW(...) log_printf("warn: " __VA_ARGS__)   /* format must be a string literal */
 
 #endif

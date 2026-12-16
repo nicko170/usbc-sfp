@@ -31,12 +31,22 @@ if(NOT MGMT_BUILD_ID)
 endif()
 
 set(PORTABLE_SOURCES
-    src/console.c src/crc32.c src/djtag.c src/flash_update.c src/fpga_ctrl.c src/fpga_link.c
+    src/console.c src/crc32.c src/djtag.c src/flash_update.c src/fpga_ctrl.c src/fpga_heartbeat.c src/fpga_link.c
     src/frame.c src/jtag_core.c src/log.c src/mgmt_if.c src/sfp_ddm.c src/sfp_mgmt.c src/spi_nor.c src/usbc_power.c src/image_header.c)
 set(TARGET_SOURCES src/main.c src/hal_rp2040.c src/usb_descriptors.c)
 
 add_executable(opensfp_mgmt ${PORTABLE_SOURCES} ${TARGET_SOURCES})
-target_include_directories(opensfp_mgmt PRIVATE src include src/port/rp2040)
+# C4: Plan 01's generated CSR header, if present (or an override for testing: EXTRA_CSR_DIR=...).
+set(EXTRA_CSR_DIR "" CACHE PATH "extra directory containing csr.h (tests: tests/fixtures)")
+set(GEN_CSR_DIR ${CMAKE_CURRENT_LIST_DIR}/../../fpga/rev2/generated)
+set(CSR_INCLUDES "")
+if(EXTRA_CSR_DIR)
+    list(APPEND CSR_INCLUDES ${EXTRA_CSR_DIR})
+elseif(EXISTS ${GEN_CSR_DIR}/csr.h)
+    list(APPEND CSR_INCLUDES ${GEN_CSR_DIR})
+endif()
+message(STATUS "csr.h include dirs: [${CSR_INCLUDES}] (empty = fallback ctrl_id @ 0x0, no serial hand-off)")
+target_include_directories(opensfp_mgmt PRIVATE src include src/port/rp2040 ${CSR_INCLUDES})
 target_compile_definitions(opensfp_mgmt PRIVATE
     DJTAG_PROTO_VERSION=${DJTAG_PROTO_VERSION}
     MGMT_USB_PID=${MGMT_USB_PID}

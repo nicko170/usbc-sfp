@@ -13,6 +13,7 @@
 #include "djtag.h"
 #include "flash_update.h"
 #include "fpga_ctrl.h"
+#include "fpga_heartbeat.h"
 #include "fpga_link.h"
 #include "fw_config.h"
 #include "hal_rp2040.h"
@@ -24,6 +25,7 @@
 
 #include "pico/binary_info.h"
 #include "pico/stdlib.h"
+#include "pico/unique_id.h"
 #include "tusb.h"
 #include <string.h>
 
@@ -31,12 +33,6 @@
 #define MGMT_BUILD_ID "dev"
 #endif
 
-/* LiteX CSR placement of the gateware "ctrl" block (scratch register resets to 0x12345678).
- * PLACEHOLDER until fpga/rev2 fixes its CSR map; used only as a link heartbeat. */
-#ifndef FPGA_CSR_CTRL_SCRATCH
-#define FPGA_CSR_CTRL_SCRATCH 0x00000004u
-#endif
-#define FPGA_SCRATCH_RESET    0x12345678u
 #define LINK_POLL_MS          1000u
 #define POWER_POLL_MS         100u
 
@@ -52,7 +48,9 @@ static struct {
     uint32_t       power_next;
     sfp_deny_t     last_deny;
     console_t      con;
-    bool           link_up;
+    fpga_heartbeat_t hb;
+    hb_state_t     hb_logged;
+    uint8_t        uid[8];
     uint32_t       link_next;
     bool           console_was_connected;
     bool           bridge_open;
@@ -196,6 +194,8 @@ static void service_uart_bridge(void) {
     uint32_t n;
     while ((n = tud_cdc_n_read(CDC_IDX_UART, buf, sizeof(buf))) > 0)
         hal_link_ops.write(NULL, buf, n);
+    /* a heartbeat response still in flight must not reach the host's session */
+    if (fpga_heartbeat_bridge_busy(&g.hb, &g.link)) return;
     size_t room = tud_cdc_n_write_available(CDC_IDX_UART);
     if (room > sizeof(buf)) room = sizeof(buf);
     size_t k = room ? hal_link_ops.read(NULL, buf, room) : 0;
@@ -208,17 +208,12 @@ static void service_uart_bridge(void) {
 static void service_link(uint32_t now) {
     if ((int32_t)(now - g.link_next) < 0) return;
     g.link_next = now + LINK_POLL_MS;
-    bool up = false;
-    if (!g.bridge_open && g.fpga.state == FPGA_ST_RUNNING) {
-        uint32_t v;
-        up = fpga_link_read(&g.link, FPGA_CSR_CTRL_SCRATCH, &v, 1) == 0 && v == FPGA_SCRATCH_RESET;
-        if (!up) g.link_next = now + FPGA_LINK_RESYNC_MS + LINK_POLL_MS;
-    } else if (g.bridge_open) {
-        up = g.link_up;   /* host owns the link: keep last known */
-    }
-    if (up != g.link_up) {
-        g.link_up = up;
-        LOGI("fpga uartbone link %s", up ? "up" : "down");
+    hb_state_t st = fpga_heartbeat_poll(&g.hb, &g.link, g.fpga.state == FPGA_ST_RUNNING, g.bridge_open, g.uid);
+    if (g.hb.misses && st != HB_UP) g.link_next = now + FPGA_LINK_RESYNC_MS + LINK_POLL_MS;
+    if (st != g.hb_logged) {
+        g.hb_logged = st;
+        LOGI("fpga heartbeat: %s (ctrl_id %08lx)", st == HB_UP ? "up" : st == HB_WRONG_ID ? "WRONG ID" : "down",
+             (unsigned long)g.hb.last_id);
     }
 }
 
@@ -352,6 +347,10 @@ int main(void) {
     fpga_link_ops_t lops = hal_link_ops;
     lops.yield = service_nested;
     fpga_link_init(&g.link, &lops);
+    fpga_heartbeat_init(&g.hb);
+    pico_unique_board_id_t uid;
+    pico_get_unique_board_id(&uid);
+    memcpy(g.uid, uid.id, sizeof g.uid);
 
     spi_nor_ops_t nops = hal_nor_ops;
     nops.yield = service_nested;

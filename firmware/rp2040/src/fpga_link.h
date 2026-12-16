@@ -36,6 +36,8 @@ typedef struct {
 typedef struct {
     fpga_link_ops_t ops;
     uint32_t        timeouts, ok;
+    uint8_t         outstanding;       /* response bytes still owed after a timed-out read */
+    uint32_t        outstanding_deadline;
 } fpga_link_t;
 
 /* Pure encoders (host-tested). Return bytes written to out (0 if count invalid / no room). */
@@ -46,6 +48,10 @@ void   uartbone_decode_words(const uint8_t *in, uint32_t *words, uint8_t count);
 
 void fpga_link_init(fpga_link_t *l, const fpga_link_ops_t *ops);
 int  fpga_link_read(fpga_link_t *l, uint32_t byte_addr, uint32_t *words, uint8_t count); /* 0 ok */
+/* After a timed-out read the tail of its response may still arrive. Call (non-blocking) before
+ * forwarding FPGA bytes to the host: consumes and discards only those stale bytes and returns true
+ * once none can arrive any more (all received, or FPGA_LINK_TIMEOUT_MS past the timeout). */
+bool fpga_link_quiesce(fpga_link_t *l);
 int  fpga_link_write(fpga_link_t *l, uint32_t byte_addr, const uint32_t *words, uint8_t count);
 
 #endif
