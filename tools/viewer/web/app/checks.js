@@ -123,7 +123,7 @@ export function create(root, app) {
   }
 
   function figure(v, label) { return el('div', { class: 'figure' }, el('b', {}, v), el('span', {}, label)); }
-  function stateLabel(s) { return { routed: 'routed', placed: 'placed, routing', unplaced: 'placing', 'no-board': 'not started', pending: 'reading board' }[s] || '–'; }
+  function stateLabel(s) { return { routed: 'routed', placed: 'placed, routing', unplaced: 'placing', empty: 'board empty', 'no-board': 'not started', pending: 'reading board' }[s] || '–'; }
 
   return { update() { render(); }, show() { render(); } };
 }

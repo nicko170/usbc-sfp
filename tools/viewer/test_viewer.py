@@ -33,6 +33,13 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 CHECK = HERE / "dist" / "_check"
 BROWSERS = ["/usr/bin/google-chrome", "/usr/bin/chromium"]
+MOBILE = {
+    "iphone15": {"viewport": {"width": 393, "height": 852}, "device_scale_factor": 3, "is_mobile": True, "has_touch": True,
+                 "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"},
+    "android": {"viewport": {"width": 412, "height": 915}, "device_scale_factor": 2.625, "is_mobile": True, "has_touch": True,
+                "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"},
+}
+GL_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"]
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -71,8 +78,7 @@ def shot(page, c: Checker, label: str) -> None:
 def run_checks(url: str, c: Checker, width: int, height: int) -> None:
     exe = next((b for b in BROWSERS if Path(b).exists()), None)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=exe, args=[
-            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"])
+        browser = pw.chromium.launch(executable_path=exe, args=GL_ARGS)
         page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
         errors: list[str] = []
         page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
@@ -169,8 +175,8 @@ def run_checks(url: str, c: Checker, width: int, height: int) -> None:
         # ---------------------------------------------------------------- layers
         page.keyboard.press("2")
         page.wait_for_timeout(600)
-        if m.get("layers"):
-            page.wait_for_selector("#view-layers .stack g[data-layer]", timeout=30_000)
+        if m.get("layers") and m.get("layout", {}).get("footprints"):
+            page.wait_for_selector("#view-layers .stack g[data-layer]", state="attached", timeout=30_000)
             n = page.locator("#view-layers .stack > g[data-layer]").count()
             bw = page.evaluate("document.querySelector('#view-layers .stack').getBBox().width")
             c.ok(n == len(m["layers"]) and bw > 0, f"{n} layer SVGs stacked (bbox width {bw:.1f} mm)")
@@ -214,6 +220,77 @@ def run_checks(url: str, c: Checker, width: int, height: int) -> None:
         browser.close()
 
 
+def run_mobile(url: str, c: Checker, profile: str) -> None:
+    """Phone-sized checks with touch emulation: every tab reachable, no horizontal overflow, views render."""
+    exe = next((b for b in BROWSERS if Path(b).exists()), None)
+    tag = f"m-{profile}"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=exe, args=GL_ARGS)
+        ctx = browser.new_context(**MOBILE[profile])
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+        page.goto(url, wait_until="domcontentloaded")
+        page.wait_for_selector("body[data-ready='1']", timeout=60_000)
+        m = page.evaluate("window.__viewer.manifest")
+        w = MOBILE[profile]["viewport"]["width"]
+
+        def no_overflow(where):
+            sw = page.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)")
+            c.ok(sw <= w + 1, f"[{profile}] no horizontal overflow on {where} (scrollWidth {sw} <= {w})")
+
+        tabbar = page.locator(".tabs")
+        box = tabbar.bounding_box()
+        c.ok(box is not None and box["y"] > MOBILE[profile]["viewport"]["height"] - 140, f"[{profile}] tab bar sits at the bottom")
+        for view in ("board", "layers", "schematic", "bom", "checks", "renders"):
+            btn = page.locator(f".tabs [data-view='{view}']")
+            bb = btn.bounding_box()
+            c.ok(bb is not None and bb["height"] >= 44 and bb["width"] >= 44, f"[{profile}] {view} tab is a >=44px tap target")
+            btn.tap()
+            page.wait_for_timeout(700)
+            c.ok(page.locator(f"#view-{view}").is_visible(), f"[{profile}] {view} view reachable by tapping its tab")
+            if view == "board":
+                if m.get("glb"):
+                    page.wait_for_function("window.__viewer.views.board.stats().glbLoaded", timeout=240_000)
+                    page.wait_for_timeout(1200)
+                st = page.evaluate("window.__viewer.views.board.stats()")
+                c.ok(st["nonBlank"] > (0.1 if m.get("glb") else 0.01), f"[{profile}] WebGL canvas renders ({st['nonBlank']:.0%} covered)")
+            if view == "schematic":
+                page.wait_for_selector("#view-schematic svg[data-sheet]", timeout=30_000)
+                c.ok(page.locator("#view-schematic svg[data-sheet]").is_visible(), f"[{profile}] schematic visible")
+            if view == "bom":
+                page.wait_for_selector("#bom-table tbody tr", timeout=20_000)
+                card = page.locator("#bom-table tbody tr").first.bounding_box()
+                c.ok(card is not None and card["width"] <= w, f"[{profile}] BOM rows render as cards within the screen")
+            no_overflow(view)
+            page.wait_for_timeout(300)
+            shot(page, c, f"{tag}-{view}")
+        # 3D layer drawer and inspector sheet
+        page.locator(".tabs [data-view='board']").tap()
+        page.wait_for_timeout(600)
+        if m.get("glb"):
+            page.locator(".dock-tools button.only-mobile").tap()
+            page.wait_for_timeout(500)
+            c.ok(page.locator(".layer-panel").is_visible(), f"[{profile}] 3D layer drawer opens")
+            shot(page, c, f"{tag}-board-layers")
+            page.locator(".layer-panel .insp-close").tap()
+            page.wait_for_timeout(300)
+            c.ok(not page.locator(".layer-panel").is_visible(), f"[{profile}] 3D layer drawer closes")
+        page.locator("#search-trigger").tap()
+        page.wait_for_selector("#palette:not([hidden])")
+        target = page.evaluate("window.__viewer.data.components.find(c => c.ref.startsWith('U'))?.ref")
+        page.keyboard.type(target)
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(1500)
+        c.ok(page.locator("#inspector").is_visible(), f"[{profile}] part sheet opens for {target}")
+        no_overflow("inspector")
+        shot(page, c, f"{tag}-inspector")
+        c.ok(not errors, f"[{profile}] no console errors {errors[:4]}")
+        ctx.close()
+        browser.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group()
@@ -224,6 +301,8 @@ def main() -> int:
     ap.add_argument("--name", help="screenshot prefix (default: main / live / fixture)")
     ap.add_argument("--no-build", action="store_true", help="reuse dist/_check/site-<name>")
     ap.add_argument("--size", default="1600x1000")
+    ap.add_argument("--no-mobile", action="store_true", help="skip the phone-sized runs")
+    ap.add_argument("--only-mobile", action="store_true")
     a = ap.parse_args()
     name = a.name or ("url" if a.url else "fixture" if a.pcb else "live" if a.live else "main")
     w, h = (int(v) for v in a.size.split("x"))
@@ -248,9 +327,17 @@ def main() -> int:
             c.ok(rc == 0, f"build.py exited {rc} after {time.time() - t0:.0f}s")
         url, srv = serve(site)
     try:
-        run_checks(url, c, w, h)
-    except Exception as e:  # noqa: BLE001
-        c.ok(False, f"exception: {e}")
+        if not a.only_mobile:
+            try:
+                run_checks(url, c, w, h)
+            except Exception as e:  # noqa: BLE001
+                c.ok(False, f"exception: {e}")
+        if not a.no_mobile:
+            for prof in MOBILE:
+                try:
+                    run_mobile(url, c, prof)
+                except Exception as e:  # noqa: BLE001
+                    c.ok(False, f"[{prof}] exception: {e}")
     finally:
         if srv:
             srv.shutdown()

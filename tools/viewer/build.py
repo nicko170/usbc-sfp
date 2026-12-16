@@ -310,6 +310,9 @@ def content_box(sch: Path, texts: list, vb: list | None) -> list | None:
         for mm in _COORD.finditer(body):
             xs.append(float(mm.group(1)))
             ys.append(float(mm.group(2)))
+        for mm in re.finditer(r"\(at (-?[\d.]+) (-?[\d.]+)\)\s*\(size (-?[\d.]+) (-?[\d.]+)\)", body):
+            xs.append(float(mm.group(1)) + float(mm.group(3)))  # hierarchical sheet boxes
+            ys.append(float(mm.group(2)) + float(mm.group(4)))
     if vb:
         W, H = vb[2], vb[3]
         for x, y, _, _ in texts:
@@ -318,7 +321,7 @@ def content_box(sch: Path, texts: list, vb: list | None) -> list | None:
                 ys.append(y)
     if not xs:
         return None
-    pad = 10.0
+    pad = 14.0
     x0, y0, x1, y1 = min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
     return [round(x0, 2), round(y0, 2), round(x1 - x0, 2), round(y1 - y0, 2)]
 
@@ -703,7 +706,8 @@ def main(argv=None) -> int:
             placed = bool(pcb and pcb.get("board", {}).get("has_outline") and st.get("footprints")
                           and st.get("placed_frac", 0) >= 0.8)
             routed = bool(placed and st.get("unrouted") == 0 and st.get("tracks", 0) > 0)
-            manifest["layout"] = {"state": "routed" if routed else "placed" if placed else "unplaced", **st}
+            state = "routed" if routed else "placed" if placed else "unplaced" if st.get("footprints") else "empty"
+            manifest["layout"] = {"state": state, **st}
             manifest["layers"] = layers
             publish("pcb")
             if not a.no_glb and pcb and "error" not in pcb and st.get("footprints"):

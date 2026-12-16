@@ -76,17 +76,17 @@ export function create(root, app) {
         const low = r.stock !== undefined && r.need && r.stock < r.need;
         tbody.append(el('tr', { 'data-lcsc': r.lcsc || '' },
           el('td', { class: 'refcell' }, refChips(r.refs)),
-          el('td', { class: 'num' }, String(r.qty)),
-          el('td', {}, r.value, r.description ? el('div', { class: 'dim', style: 'font-size:12px' }, r.description) : null),
-          el('td', { class: 'mono dim' }, r.footprint),
-          el('td', { class: 'mono mpn' }, r.mpn || el('span', { class: 'dim' }, '–')),
-          el('td', {}, r.lcsc ? el('a', { class: 'mono', href: lcscUrl(r.lcsc), target: '_blank', rel: 'noopener' }, r.lcsc) : el('span', { class: 'dim' }, '–')),
-          el('td', {}, r.dnp ? el('span', { class: 'tag dnp' }, 'DNP') : !r.lcsc ? el('span', { class: 'tag' }, 'no LCSC') :
+          el('td', { class: 'num', 'data-l': 'Qty' }, String(r.qty)),
+          el('td', { 'data-l': 'Value' }, r.value, r.description ? el('div', { class: 'dim', style: 'font-size:12px' }, r.description) : null),
+          el('td', { class: 'mono dim', 'data-l': 'Footprint' }, r.footprint),
+          el('td', { class: 'mono mpn', 'data-l': 'MPN' }, r.mpn || el('span', { class: 'dim' }, '–')),
+          el('td', { 'data-l': 'LCSC' }, r.lcsc ? el('a', { class: 'mono', href: lcscUrl(r.lcsc), target: '_blank', rel: 'noopener' }, r.lcsc) : el('span', { class: 'dim' }, '–')),
+          el('td', { 'data-l': 'Type' }, r.dnp ? el('span', { class: 'tag dnp' }, 'DNP') : !r.lcsc ? el('span', { class: 'tag' }, 'no LCSC') :
             r.basic === undefined ? el('span', { class: 'dim' }, '–') : el('span', { class: 'tag ' + (r.basic ? 'basic' : 'ext') }, r.basic ? 'Basic' : r.preferred ? 'Preferred' : 'Extended')),
-          el('td', { class: 'num' + (low ? ' stock-low' : '') }, r.stock !== undefined ? fmtInt(r.stock) : '–'),
-          el('td', { class: 'num' }, fmtUSD(r.unit_usd, 4)),
-          el('td', { class: 'num' }, fmtUSD(r.ext_usd, 3)),
-          el('td', { class: 'dim sheets' }, r.sheets.map((s) => sheetLabel('/' + s + '/')).join(', '))));
+          el('td', { class: 'num' + (low ? ' stock-low' : ''), 'data-l': 'JLC stock' }, r.stock !== undefined ? fmtInt(r.stock) : '–'),
+          el('td', { class: 'num', 'data-l': 'Unit' }, fmtUSD(r.unit_usd, 4)),
+          el('td', { class: 'num', 'data-l': 'Per board' }, fmtUSD(r.ext_usd, 3)),
+          el('td', { class: 'dim sheets', 'data-l': 'Sheet' }, r.sheets.map((s) => sheetLabel('/' + s + '/')).join(', '))));
       }
       const tot = rs.filter((r) => !r.dnp);
       const tfoot = el('tfoot', {}, el('tr', {},

@@ -24,6 +24,7 @@ export function create(root, app) {
   svg.append(content);
   host.append(svg, tag, el('div', { class: 'dock zoom-ctl' },
     el('button', { onclick: () => pz.zoom(1.5), title: 'Zoom in (+)' }, '+'), el('button', { onclick: () => pz.zoom(1 / 1.5), title: 'Zoom out (−)' }, '−'),
+    el('button', { class: 'only-mobile', onclick: () => document.body.classList.toggle('layers-open') }, 'Layers'),
     el('button', { onclick: () => fit(), title: 'Fit (0)' }, 'Fit'), el('button', { 'data-flip': '', onclick: () => setFlip(!flipped), 'aria-pressed': 'false', title: 'View from the bottom' }, 'Flip')));
   root.append(el('div', { class: 'pane' }, rail, host));
   const empty = el('div', { class: 'empty-state', hidden: true });
@@ -56,7 +57,7 @@ export function create(root, app) {
     const pcb = app.data?.pcb;
     layers = m.layers || [];
     const key = layers.map((l) => l.svg).join('|');
-    if (!pcb || !layers.length) {
+    if (!pcb || !layers.length || !pcb.footprints?.length) {
       empty.hidden = false;
       empty.innerHTML = '';
       empty.append(el('div', { class: 'empty-card' }, el('div', { class: 'outline' }), el('h2', {}, 'Layout in progress'),
@@ -223,6 +224,7 @@ export function create(root, app) {
     return inside;
   }
   function click({ x, y, shift }) {
+    if (document.body.classList.contains('layers-open')) { document.body.classList.remove('layers-open'); return; }
     const w = what(x, y, shift);
     app.select(w);
   }

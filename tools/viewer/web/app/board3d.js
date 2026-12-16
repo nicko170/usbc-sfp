@@ -30,16 +30,18 @@ export function create(root, app) {
 
   // ---------------------------------------------------------------- three
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const mobile = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.75 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.035).texture;
+  pmrem.dispose();
   scene.environmentIntensity = 0.85;
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 6000);
@@ -56,7 +58,7 @@ export function create(root, app) {
   scene.add(hemi);
   const key = new THREE.DirectionalLight(0xfff4e6, 2.2);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   key.shadow.radius = 6;
   key.shadow.blurSamples = 16;
   key.shadow.bias = -0.0004;
@@ -282,6 +284,7 @@ export function create(root, app) {
         el('input', { type: 'checkbox', id, checked: checked || undefined, onchange: (e) => { on(e.target.checked); applyVisibility(); } }),
         sw ? el('span', { class: 'sw', style: `background:${sw}` }) : null, label, sub ? el('span', { class: 'sub' }, sub) : null);
     };
+    panel.append(el('button', { class: 'insp-close only-mobile', 'aria-label': 'Close layers', onclick: () => document.body.classList.remove('panel-open') }, '×'));
     const nTop = [...comps.values()].filter((c) => c.side === 'F').length;
     panel.append(el('h3', {}, 'Parts'), el('div', { class: 'rows' },
       row('Top side', vis.top, (v) => { vis.top = v; }, null, String(nTop)),
@@ -371,7 +374,12 @@ export function create(root, app) {
 
   function preset(name, instant = false) {
     const R = Math.max(board.w, board.h);
-    const d = R * 1.75;
+    // distance that fits the board's bounding sphere in the narrower field of view (portrait phones too)
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    const r = 0.5 * Math.hypot(board.w, board.h, 6);
+    const d = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 0.92;
+    const portrait = camera.aspect < 0.9 && board.w > board.h;
     const target = new THREE.Vector3(0, 0, 0);
     let pos;
     const elev = (dir, deg, yaw, dist) => {
@@ -380,8 +388,8 @@ export function create(root, app) {
       return v.multiplyScalar(Math.cos(e) * dist).add(new THREE.Vector3(0, Math.sin(e) * dist, 0));
     };
     switch (name) {
-      case 'top': pos = new THREE.Vector3(0, d * 1.05, 0.001); break;
-      case 'bottom': pos = new THREE.Vector3(0, -d * 1.05, -0.001); break;
+      case 'top': pos = portrait ? new THREE.Vector3(0.001, d * 0.62, 0) : new THREE.Vector3(0, d, 0.001); break;
+      case 'bottom': pos = portrait ? new THREE.Vector3(0.001, -d * 0.62, 0) : new THREE.Vector3(0, -d, -0.001); break;
       case 'iso-front': pos = elev(sfpDir(), 36, -38, d); break;
       case 'iso-rear': pos = elev(usbDir(), 36, -38, d); break;
       case 'sfp': { const dir = sfpDir(); pos = elev(dir, 14, 0, R * 0.95); target.copy(dir).multiplyScalar(dir.x ? board.w * 0.3 : board.h * 0.3); pos.add(target); break; }
@@ -553,12 +561,22 @@ export function create(root, app) {
     return inside;
   }
 
-  let down = null;
+  let down = null, lastTap = null;
+  canvas.addEventListener('dblclick', (e) => { const h = model && pick(e, { compsOnly: true }); if (h) { app.select({ type: 'comp', ref: h.ref }); api.focusComp(h.ref); } });
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; tween = null; });
   canvas.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || !model) { down = null; return; }
     down = null;
     if (measuring) { measureClick(e); return; }
+    document.body.classList.remove('panel-open');
+    if (e.pointerType === 'touch') {
+      const now = performance.now();
+      if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+        lastTap = null;
+        const h2 = pick(e, { compsOnly: true });
+        if (h2) { app.select({ type: 'comp', ref: h2.ref }); api.focusComp(h2.ref); return; }
+      } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+    }
     const h = pick(e);
     if (!h) { app.select(null); return; }
     if (h.type === 'comp' && !e.altKey) app.select({ type: 'comp', ref: h.ref });
@@ -681,7 +699,9 @@ export function create(root, app) {
     dockButton('SFP+ edge', 'edge', () => preset('sfp'), { 'data-preset': 'sfp', 'aria-keyshortcuts': 'S' }),
     dockButton('USB-C edge', 'edge', () => preset('usb'), { 'data-preset': 'usb', 'aria-keyshortcuts': 'U' }),
   );
+  const panelBtn = dockButton('Layers', 'parts', () => { document.body.classList.toggle('panel-open'); panelBtn.setAttribute('aria-pressed', String(document.body.classList.contains('panel-open'))); }, { class: 'only-mobile', 'aria-pressed': 'false' });
   toolsDock.append(
+    panelBtn,
     dockButton('Explode', 'explode', () => toggleExplode(), { 'data-tool': 'explode', 'aria-pressed': 'false' }),
     dockButton('Measure', 'ruler', () => setMeasuring(!measuring), { 'data-tool': 'measure', 'aria-pressed': 'false' }),
     dockButton('PNG', 'cam', () => screenshot(), { 'data-tool': 'png', title: 'Save a PNG of this view (P)' }),
@@ -698,11 +718,17 @@ export function create(root, app) {
     if (!r.width || !r.height) return;
     renderer.setSize(r.width, r.height, false);
     camera.aspect = r.width / r.height;
+    // phones: the part sheet covers the lower part of the canvas, so lift the scene into the visible part
+    const insp = document.getElementById('inspector');
+    const sheetH = innerWidth <= 760 && insp && !insp.hidden ? Math.min(insp.offsetHeight, r.height * 0.7) : 0;
+    if (sheetH) camera.setViewOffset(r.width, r.height, 0, sheetH / 2, r.width, r.height);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     for (const o of overlay.children) if (o.material?.isLineMaterial) o.material.resolution.set(r.width, r.height);
     dirty = true;
   }
   new ResizeObserver(resize).observe(root);
+  addEventListener('resize', resize);
   controls.addEventListener('change', () => { dirty = true; });
 
   let raf = 0;
@@ -739,13 +765,14 @@ export function create(root, app) {
   function renderState(m) {
     const lay = m.layout || {};
     empty.hidden = true; banner.hidden = true;
-    if (!m.has_pcb) {
+    if (!m.has_pcb || lay.state === 'empty') {
       empty.hidden = false;
       empty.innerHTML = '';
       empty.append(el('div', { class: 'empty-card', 'data-state': 'layout-in-progress' },
         el('div', { class: 'outline' }, el('span', { style: 'left:12px;top:10px' }, 'Edge.Cuts'), el('span', { style: 'right:12px;bottom:10px' }, 'opensfp_rev2.kicad_pcb')),
         el('h2', {}, 'Layout in progress'),
-        el('p', {}, `There is no board file in ${m.source.mode === 'live' ? 'the PCB worktree' : 'this checkout'} yet. The 3D board appears here as soon as hardware/rev2/opensfp_rev2.kicad_pcb exists; this page reloads it by itself.`),
+        el('p', {}, m.has_pcb ? 'The board file exists but has no footprints yet (it is being regenerated). The 3D board appears here as soon as parts land on it; this page reloads by itself.'
+          : `There is no board file in ${m.source.mode === 'live' ? 'the PCB worktree' : 'this checkout'} yet. The 3D board appears here as soon as hardware/rev2/opensfp_rev2.kicad_pcb exists; this page reloads it by itself.`),
         el('p', {}, `The schematic (${m.sheets?.length || 0} sheets, ${app.data?.components?.length || 0} parts), the BOM and the checks are up to date.`),
         el('div', { class: 'insp-actions', style: 'margin-top:16px' },
           el('button', { class: 'btn primary', onclick: () => app.show('schematic') }, 'Open the schematic'),
@@ -770,7 +797,7 @@ export function create(root, app) {
   }
 
   // ---------------------------------------------------------------- public
-  return {
+  const api = {
     async update(m) {
       renderState(m);
       if (m.glb?.url && m.glb.url !== glbUrl) await load(m.glb.url);
@@ -824,4 +851,5 @@ export function create(root, app) {
     preset,
     _debug: () => ({ layers, comps, model, board }),
   };
+  return api;
 }

@@ -373,15 +373,140 @@ pre.report { white-space: pre-wrap; font: 400 11.5px/1.55 var(--mono); font-stre
   .search-trigger { min-width: 0; }
   :root { --insp-w: 300px; }
 }
+.tabs .ti { display: none; }
+.only-mobile { display: none !important; }
+
+/* ---------------------------------------------------------------- phones: bottom tab bar, sheets instead of side panels */
 @media (max-width: 760px) {
-  .ident-name { display: none; }
-  .tabs button { padding: 0 7px; font-size: 13px; }
+  :root { --bar-h: 50px; --tab-h: 58px; --safe-b: env(safe-area-inset-bottom, 0px); }
+  body { font-size: 15px; }
+  .only-mobile { display: revert !important; }
+  .no-mobile { display: none !important; }
+  .bar { gap: 10px; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); padding-top: env(safe-area-inset-top); height: calc(var(--bar-h) + env(safe-area-inset-top)); }
+  .ident-name { font-size: 15px; }
+  .search-trigger { margin-left: auto; min-width: 44px; height: 40px; justify-content: center; padding: 0 12px; }
+  .search-trigger span, .search-trigger kbd { display: none; }
+  .search-trigger svg { width: 18px; height: 18px; }
+  .build-chip { height: 40px; min-width: 44px; justify-content: center; padding: 0 10px; }
   .build-chip .chip-text { display: none; }
-  .inspector { position: absolute; right: 0; top: 0; bottom: 0; z-index: 6; box-shadow: -20px 0 40px rgba(0,0,0,.35); }
-  .rail { width: 180px; }
-  .layer-panel { width: 180px; }
-  .doc { padding: 18px 14px 40px; }
+  .build-chip .dot { width: 10px; height: 10px; }
+
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; height: calc(var(--tab-h) + var(--safe-b));
+    padding: 0 env(safe-area-inset-right) var(--safe-b) env(safe-area-inset-left);
+    background: rgba(28, 35, 42, .96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line-soft); gap: 0;
+  }
+  .tabs button {
+    flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 0; height: var(--tab-h); min-width: 0;
+    border-bottom: 0; border-top: 2px solid transparent; font-size: 11px; font-weight: 500;
+  }
+  .tabs button[aria-selected="true"] { border-top-color: var(--enig); border-bottom-color: transparent; color: var(--enig); }
+  .tabs .ti { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tabs button kbd, .tabs button .count { display: none; }
+
+  .stage { inset: calc(var(--bar-h) + env(safe-area-inset-top)) 0 calc(var(--tab-h) + var(--safe-b)) 0; }
+
+  /* bottom sheets */
+  .inspector, .sheet-drawer {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + var(--safe-b)); top: auto; width: auto; z-index: 11;
+    max-height: 64vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0;
+    box-shadow: 0 -18px 40px rgba(0,0,0,.4); padding: 22px max(18px, env(safe-area-inset-left)) 22px; overflow-y: auto;
+    animation: sheet-up .22s ease-out;
+  }
+  .inspector::before, .sheet-drawer::before {
+    content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line);
+  }
+  .insp-close { width: 44px; height: 44px; right: 6px; top: 6px; font-size: 24px; }
+  .insp-ref { font-size: 28px; }
+  .insp-actions .btn, .btn { min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .pinlist li { padding: 9px 0; }
+  .pinlist button { min-height: 32px; }
+
+  /* 3D */
+  .layer-panel { display: none; }
+  body.panel-open .layer-panel {
+    display: block; position: fixed; left: 0; right: 0; top: auto; bottom: calc(var(--tab-h) + var(--safe-b)); width: auto; z-index: 11;
+    max-height: 64vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 22px 18px 18px; background: var(--panel);
+    animation: sheet-up .22s ease-out; font-size: 15px;
+  }
+  .toggle-row { min-height: 44px; }
+  .toggle-row input { width: 20px; height: 20px; }
+  .layer-panel h3 { font-size: 13px; margin-top: 6px; }
+  .dock-views {
+    left: 8px; right: 8px; bottom: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .dock-views::-webkit-scrollbar { display: none; }
+  .dock-tools { right: 8px; bottom: 66px; flex-direction: column; }
+  .dock button { min-height: 44px; min-width: 44px; justify-content: center; font-size: 13px; }
+  .dock-tools button span { display: none; }
+  .dock .sep { display: none; }
+  .board-banner { top: 8px; font-size: 12px; padding: 6px 12px; max-width: calc(100% - 16px); overflow: hidden; }
+  .board-banner .bar-meter { display: none; }
+  .board-banner span:last-child { display: none; }
+  .hint { bottom: 70px; max-width: 90%; white-space: normal; text-align: center; }
+  .empty-state { padding: 22px; align-items: start; overflow-y: auto; }
+  .empty-card h2 { font-size: 22px; }
+  .hover-tag { display: none; }
+
+  /* schematic: sheet chips across the top */
+  .pane { flex-direction: column; }
+  #view-schematic .rail {
+    width: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--line-soft); padding: 8px 8px; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  #view-schematic .rail::-webkit-scrollbar { display: none; }
+  #view-schematic .rail h3 { display: none; }
+  .sheet-list { display: flex; gap: 6px; }
+  .sheet-list button { display: flex; gap: 6px; min-height: 40px; align-items: center; white-space: nowrap; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: 999px; }
+  .sheet-list button[aria-current="true"] { box-shadow: none; border-color: var(--enig); }
+  .sheet-list .num { display: none; }
+  .sch-note { display: none; }
+
+  /* 2D layers: the rail becomes a drawer */
+  #view-layers .rail { display: none; }
+  body.layers-open #view-layers .rail {
+    display: block; position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + var(--safe-b)); top: auto; width: auto; z-index: 11;
+    max-height: 64vh; border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 20px 14px; animation: sheet-up .22s ease-out;
+  }
+  .layer-row { grid-template-columns: 24px 18px 1fr 90px; min-height: 44px; font-size: 14px; }
+  .layer-row input[type="checkbox"] { width: 20px; height: 20px; }
+  .rail .presets button { min-height: 40px; padding: 0 12px; font-size: 13px; }
+  .zoom-ctl { right: 8px; bottom: 8px; }
+
+  /* BOM: rows become cards */
+  .doc { padding: 16px 14px calc(30px + var(--safe-b)); }
+  .doc-head { gap: 14px; margin-bottom: 14px; }
+  .doc-head h1 { font-size: 23px; }
+  .figures { margin-left: 0; gap: 18px; }
+  .figure b { font-size: 19px; }
+  .toolbar .filter { width: 100%; height: 44px; font-size: 16px; }
+  .seg button { min-height: 40px; }
+  #bom-table, #bom-table tbody, #bom-table tr, #bom-table td { display: block; width: auto; }
+  #bom-table thead { display: none; }
+  #bom-table tr { position: relative; border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 12px 8px; margin-bottom: 10px; background: var(--panel); }
+  #bom-table td { border: 0; padding: 2px 0; text-align: left !important; min-width: 0; }
+  #bom-table td.refcell { width: auto; min-width: 0; margin-bottom: 6px; }
+  #bom-table td[data-l]::before { content: attr(data-l); display: inline-block; width: 92px; color: var(--fr4-dim); font-family: var(--sans); font-size: 12.5px; font-weight: 400; }
+  #bom-table td[data-l=""]::before { display: none; }
+  #bom-table tfoot tr { background: none; border: 0; }
+  #bom-table tfoot td { display: inline-block; margin-right: 12px; }
+  .refchip { font-size: 12px; padding: 4px 8px; }
+  table.grid { font-size: 14px; }
+  .cards { grid-template-columns: 1fr; }
+  .card { padding: 14px; }
+  .bignums b { font-size: 26px; }
+  .gallery { grid-template-columns: 1fr; }
+  .viol li { padding: 9px 0; }
+
+  .palette { padding-top: calc(env(safe-area-inset-top) + 10px); }
+  #palette-input { height: 56px; font-size: 17px; }
+  #palette-results li { grid-template-columns: 60px 1fr; min-height: 48px; align-items: center; }
+  #palette-results .s { display: none; }
+  .help { display: none !important; }
+  .toast { bottom: calc(var(--tab-h) + var(--safe-b) + 12px); }
 }
+@keyframes sheet-up { from { transform: translateY(30px); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

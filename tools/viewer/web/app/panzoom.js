@@ -7,6 +7,7 @@ export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400
   let drag = null;
   const pointers = new Map();
   let pinch = null;
+  let lastFit = null, moved = false; // re-fit on resize until the user pans or zooms
 
   function apply() { target()?.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
   function rect() { return host.getBoundingClientRect(); }
@@ -33,10 +34,12 @@ export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400
     void r;
   }
   function fit(box = content, margin = 0.06) {
+    lastFit = [box, margin]; moved = false;
     vb = { x: box.x - box.w * margin, y: box.y - box.h * margin, w: box.w * (1 + 2 * margin), h: box.h * (1 + 2 * margin) };
     aspectFix(); apply();
   }
   function focus(x, y, w = content.w / 6) {
+    moved = true;
     const r = rect();
     const h = r.width && r.height ? w * (r.height / r.width) : w * 0.62;
     vb = { x: x - w / 2, y: y - h / 2, w, h };
@@ -45,6 +48,7 @@ export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400
 
   host.addEventListener('wheel', (e) => {
     e.preventDefault();
+    moved = true;
     const f = Math.exp(-(e.deltaMode ? e.deltaY * 16 : e.deltaY) * 0.0016);
     zoomAt(e.clientX, e.clientY, f);
   }, { passive: false });
@@ -64,6 +68,7 @@ export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400
     if (pinch && pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
+      moved = true;
       zoomAt(pinch.cx, pinch.cy, d / pinch.d);
       pinch.d = d;
       return;
@@ -71,7 +76,7 @@ export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400
     if (!drag) return;
     const r = rect();
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; host.classList.add('dragging'); }
+    if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; moved = true; host.classList.add('dragging'); }
     vb.x = drag.vx - dx / r.width * vb.w;
     vb.y = drag.vy - dy / r.height * vb.h;
     apply();
@@ -89,7 +94,7 @@ export function panZoom(host, svgArg, { onClick, minScale = 0.02, maxScale = 400
   host.addEventListener('pointerup', end);
   host.addEventListener('pointercancel', end);
   host.addEventListener('dblclick', (e) => zoomAt(e.clientX, e.clientY, 2));
-  new ResizeObserver(() => { aspectFix(); apply(); }).observe(host);
+  new ResizeObserver(() => { if (lastFit && !moved) fit(...lastFit); else { aspectFix(); apply(); } }).observe(host);
 
   return {
     setContent(box) { content = box; },

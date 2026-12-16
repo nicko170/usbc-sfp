@@ -122,6 +122,7 @@ export async function show(name, { push = true } = {}) {
   for (const s of document.querySelectorAll('.view')) s.hidden = s.dataset.view !== name;
   const prev = app.current;
   app.current = name;
+  document.body.classList.remove('panel-open', 'layers-open');
   if (prev && app.views[prev]) app.views[prev].hide?.();
   const v = await getView(name);
   v?.show?.();
