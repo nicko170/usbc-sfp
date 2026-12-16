@@ -4031,49 +4031,89 @@
 			)
 		)
 	)
-	(label "USB_SS_A_RX_P"
+	(global_label "USB_SS_A_RX_P"
+		(shape bidirectional)
 		(at 71.12 33.02 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "7eb4a57a-e4e1-cda5-47ee-8cc9cfba4fbf")
+		(uuid "77d7c126-31d5-4997-44f4-b1d4af27044c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "USB_SS_A_RX_N"
+	(global_label "USB_SS_A_RX_N"
+		(shape bidirectional)
 		(at 71.12 35.56 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "c9965402-87cd-1838-e2d1-3465ddc271ea")
+		(uuid "f789aa07-528d-038f-3ba1-7bcdafe502a2")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 35.56 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "USB_SS_B_RX_P"
+	(global_label "USB_SS_B_RX_P"
+		(shape bidirectional)
 		(at 71.12 38.1 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "7f788404-c81a-ea76-8265-dbfface74e64")
+		(uuid "af2cff6c-42a9-56d2-30be-35932942bbe1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 38.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
-	(label "USB_SS_B_RX_N"
+	(global_label "USB_SS_B_RX_N"
+		(shape bidirectional)
 		(at 71.12 40.64 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "d9cd68f9-5f38-a629-9c38-28f7e210738f")
+		(uuid "c01a39ac-94aa-486c-b469-b333fbd9c7f7")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "SFP_RD_P"
 		(at 71.12 43.18 180)
@@ -4347,16 +4387,26 @@
 		)
 		(uuid "9b195ade-371e-feaf-8929-9f664a0bd545")
 	)
-	(label "USB_SS_A_TXC_P"
+	(global_label "USB_SS_A_TXC_P"
+		(shape bidirectional)
 		(at 71.12 85.09 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "be497492-7e2d-da4f-07ca-6956830d4d9f")
+		(uuid "00eac6fe-5ca6-0fcb-9078-1408ddc396e6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 85.09 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -4454,16 +4504,26 @@
 		)
 		(uuid "5e08c9a8-f4ea-2870-f7e7-06733ac322dd")
 	)
-	(label "USB_SS_A_TXC_N"
+	(global_label "USB_SS_A_TXC_N"
+		(shape bidirectional)
 		(at 71.12 105.41 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "be7dd8b8-fda8-68cb-4402-7523160f5bbd")
+		(uuid "2ad1e0f1-5218-f5b6-3a65-a66653550283")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 105.41 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -4561,16 +4621,26 @@
 		)
 		(uuid "92f51932-2b9c-9d8d-279d-3754d5cccc8a")
 	)
-	(label "USB_SS_B_TXC_P"
+	(global_label "USB_SS_B_TXC_P"
+		(shape bidirectional)
 		(at 71.12 123.19 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "5676e240-0bb8-501f-6c43-9b5934dc7799")
+		(uuid "dc25f661-0923-30e7-b85c-f431c2b54f5b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 123.19 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -4668,16 +4738,26 @@
 		)
 		(uuid "f1ce56d2-01fd-ab50-5918-74d9ac70431a")
 	)
-	(label "USB_SS_B_TXC_N"
+	(global_label "USB_SS_B_TXC_N"
+		(shape bidirectional)
 		(at 71.12 143.51 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "6f9a17e6-5e65-03dd-e4c1-52af121e5717")
+		(uuid "f246c488-29d5-89fc-8e04-157152927fc6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 143.51 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:C")
