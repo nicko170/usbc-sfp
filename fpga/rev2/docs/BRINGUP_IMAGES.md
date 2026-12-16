@@ -12,7 +12,9 @@ block. `ctrl_id` tells the images apart:
 | USB 3.2 Gen 1 Bulk loopback | `0x0F5FB003` | `make -C fpga/rev2 bringup-usbloop` | `fpga/rev2/build/bringup/usbloop.fs` | `bringup.py --image usbloop` |
 | Product (NCM bridge, 10G) | `0x0F5F0002` | `make -C fpga/rev2 product` | `fpga/rev2/build/product/opensfp_rev2.fs` | `opensfp_rev2.py` |
 
-`make -C fpga/rev2 bringup` builds the three. Each target runs the Gowin build and
+`make -C fpga/rev2 bringup` builds the three. Builds (Gowin 1.9.12.04, p3r2): heartbeat 686 logic,
+sys 214.5 MHz; prbs 5,019 logic, eth2/eth3 TX 209/227 MHz, RX 182/183 MHz, sys 160 MHz; usbloop
+7,956 logic / 14 BSRAM, sys 125.3 MHz (+0.018 ns: the USB core's own limit, docs/TIMING.md). Each target runs the Gowin build and
 `tools/gowin_budget.py` (device capacity, timing met), and writes the image's CSR map next to it
 (`build/bringup/<image>/csr.csv`: the addresses differ from the product map).
 
