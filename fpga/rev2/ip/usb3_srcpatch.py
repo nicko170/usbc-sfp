@@ -307,12 +307,53 @@ PATCHES = {
         ]"""),
     ],
     "usb3_core.protocol": [
-        # Header Packet dispatch strobe without the endpoints' TP response decode: a Header Packet
-        # is processed when the TP responses FIFO has room, response or not (the FIFO drains to the
-        # Link Layer independently of the RX path: no deadlock; a stall only while 4 responses are
-        # queued).
+        # Header Packet dispatch registered: the endpoints get the header, its strobe and its DPP
+        # status one cycle after the dispatch decision (registered together: the endpoint
+        # interface is the same, one cycle later), the TP response (endpoint resp_valid/resp_dw1
+        # or PING_RESPONSE, from the registered header) written to the responses FIFO with the
+        # registered strobe. Dispatch when the FIFO can take a response besides the pending one
+        # (level <= 2 of 4), response or not (no endpoint decode on the strobe path; the FIFO
+        # drains to the Link Layer independently of the RX path: no deadlock). Timings: header
+        # decode -> strobe -> endpoint state was the longest Protocol Layer path.
+        ("""        self.comb += [
+            is_dp.eq(h.type == TYPE_DP),
+            is_ping.eq((h.type == TYPE_TP) & (h.subtype == TP_SUB_PING)),""",
+         """        # OpenSFP: registered dispatch (header, strobe, DPP status) to the endpoints.
+        hdr_r    = [Signal(32, reset_less=True) for _ in range(3)]
+        strobe_r = Signal()
+        ok_r     = Signal(reset_less=True)
+        landed_r = Signal(reset_less=True)
+        self.sync += [
+            strobe_r.eq(strobe),
+            If(strobe,
+                hdr_r[0].eq(rx_hp.dw0), hdr_r[1].eq(rx_hp.dw1), hdr_r[2].eq(rx_hp.dw2),
+                ok_r.eq(status.source.ok), landed_r.eq(status.source.landed),
+            ),
+        ]
+        hr = HeaderFields(*hdr_r)
+        self.comb += [
+            is_dp.eq(h.type == TYPE_DP),
+            is_ping.eq((hr.type == TYPE_TP) & (hr.subtype == TP_SUB_PING)),"""),
+        ("""                resp_dw1.eq(tp_dw1(TP_SUB_PING_RESP, ept=h.ept, direction=h.direction))""",
+         """                resp_dw1.eq(tp_dw1(TP_SUB_PING_RESP, ept=hr.ept, direction=hr.direction))"""),
         ("""            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & (~resp_any | resp.sink.ready)),""",
-         """            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & resp.sink.ready), # OpenSFP"""),
+         """            strobe.eq(rx_hp.valid & (~is_dp | status.source.valid) & (resp.level <= 2)),"""),
+        ("""            resp.sink.valid.eq(strobe & resp_any),""",
+         """            resp.sink.valid.eq(strobe_r & resp_any),"""),
+        ("""                ep.hdr_dw0.eq(rx_hp.dw0),
+                ep.hdr_dw1.eq(rx_hp.dw1),
+                ep.hdr_dw2.eq(rx_hp.dw2),
+                ep.hdr_strobe.eq(strobe),
+                ep.dpp_ok.eq(status.source.ok),
+                ep.dpp_landed.eq(status.source.landed),""",
+         """                ep.hdr_dw0.eq(hdr_r[0]),
+                ep.hdr_dw1.eq(hdr_r[1]),
+                ep.hdr_dw2.eq(hdr_r[2]),
+                ep.hdr_strobe.eq(strobe_r),
+                ep.dpp_ok.eq(ok_r),
+                ep.dpp_landed.eq(landed_r),"""),
+        ("""        self.comb += self.pm_busy.eq(rx_hp.valid | status.source.valid | resp.source.valid |""",
+         """        self.comb += self.pm_busy.eq(rx_hp.valid | strobe_r | status.source.valid | resp.source.valid |"""),
     ],
 }
 

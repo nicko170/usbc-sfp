@@ -38,6 +38,22 @@ def add_timing_reports(sdc_path):
              f"-max_paths 300 -max_common_paths 1" for c in REPORT_CLOCKS if c in clocks]
     open(sdc_path, "w").write(s.rstrip("\n") + "\n" + "\n".join(lines) + "\n")
 
+# P&R target of the builds (docs/TIMING.md): Gowin's timing-driven P&R stops improving once the
+# constraints are met (every run of the product lands at +0.00-0.10 ns on its critical clocks, any
+# option set), so margin only comes from a P&R target above the nominal clocks: sys/eth periods
+# / PNR_OVERCONSTRAIN in the SDC given to P&R, fmax/slack judged against the nominal clocks
+# (timing_nominal.json, gowin_budget). Not a false path or multicycle: every path is still timed.
+PNR_OVERCONSTRAIN = 1.04
+
+def overconstrain_gateware(gateware_dir, factor=PNR_OVERCONSTRAIN):
+    """Over-constrain the freshly generated SDC of a gateware directory (stale nominal file
+    removed first); factor <= 1: nominal constraints."""
+    jpath = os.path.join(gateware_dir, "timing_nominal.json")
+    if os.path.exists(jpath):
+        os.remove(jpath)
+    if factor > 1:
+        overconstrain_sdc(glob.glob(os.path.join(gateware_dir, "*.sdc"))[0], factor)
+
 def overconstrain_sdc(sdc_path, factor, clocks=("sys_clk", "eth_tx_clk", "eth_rx_clk")):
     """P&R target above the nominal clocks: periods of the listed clocks / factor (generated
     clocks: nearest multiply_by/divide_by <= 64). Writes timing_nominal.json (clock -> nominal MHz)
@@ -121,11 +137,11 @@ def pnr(gw, out, name, factor=None):
     rc = gw_sh(d, "run.tcl", "gowin.log")
     return name, rc, time.time() - t0
 
-def row(name, rc, secs, gw, margin, clocks):
+def row(name, rc, secs, gw, margin, clocks, max_logic=13500):
     if rc:
         return f"| {name} | P&R failed (rc {rc}) |", [f"{name}: P&R failed"]
     r = parse_gowin_reports(gw)
-    v = check_budget(r) + (check_margin(r) if margin else [])
+    v = check_budget(r, max_logic=max_logic) + (check_margin(r) if margin else [])
     by = {c.name: c for c in r.clocks}
     cells = []
     for c in clocks:
@@ -134,43 +150,71 @@ def row(name, rc, secs, gw, margin, clocks):
     return (f"| {name} | {r.logic} | {r.bsram} | " + " | ".join(cells) +
             f" | {'PASS' if not v else 'FAIL'} | {secs/60:.0f} |"), [f"{name}: {x}" for x in v]
 
+def design_clocks(run_dirs):
+    """Clock columns: the usual ones first, then the others reported (bring-up images)."""
+    names = []
+    for d in run_dirs:
+        try:
+            names += [c.name for c in parse_gowin_reports(d).clocks]
+        except Exception:
+            pass
+    first = [c for c in ["sys_clk", "eth_tx_clk", "eth_rx_clk", "tx_clk", "rx_clk"] if c in names]
+    rest  = sorted(set(names) - set(first) - {"clk_fabric"})
+    return first + rest
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("gateware_dir")
+    p.add_argument("gateware_dir", nargs="+",
+        help="gateware directories (DIR or DIR@MAX_LOGIC: budget of that design), one job pool")
     p.add_argument("--sets", default=",".join(CHECK_SETS), help="comma list, or 'full'")
     p.add_argument("--jobs", type=int, default=3)
-    p.add_argument("--out", default=None, help="default: GATEWARE_DIR/../sweep")
+    p.add_argument("--out", default=None, help="one design only; default: GATEWARE_DIR/../sweep")
     p.add_argument("--no-margin", action="store_true", help="budget only (slack >= 0)")
     p.add_argument("--report-only", action="store_true", help="table from existing runs")
     p.add_argument("--overconstrain", type=float, default=None,
-        help="P&R target = nominal x F on sys/eth clocks (judged against nominal)")
+        help="P&R target = nominal x F on sys/eth clocks (judged against nominal); the builds "
+             "already write over-constrained SDCs (PNR_OVERCONSTRAIN, timing_nominal.json)")
     a = p.parse_args()
-    gw = os.path.abspath(a.gateware_dir)
-    out = os.path.abspath(a.out or os.path.join(gw, "..", "sweep"))
+    designs = []
+    for arg in a.gateware_dir:
+        d, _, ml = arg.partition("@")
+        gw  = os.path.abspath(d)
+        out = os.path.abspath(a.out if (a.out and len(a.gateware_dir) == 1) else
+            os.path.join(gw, "..", "sweep"))
+        designs.append((gw, out, int(ml) if ml else 13500))
     sets = FULL_SETS if a.sets == "full" else a.sets.split(",")
     for s in sets:
         parse_set(s)
+    jobs = [(gw, out, s) for gw, out, _ in designs for s in sets]
     results = {}
     if a.report_only:
-        results = {s: (s, 0, 0.0) for s in sets}
+        results = {(gw, s): (s, 0, 0.0) for gw, out, s in jobs}
     else:
-        prepare(gw)
-        os.makedirs(out, exist_ok=True)
+        for gw, out, _ in designs:
+            prepare(gw)
+            os.makedirs(out, exist_ok=True)
+        def run(job):
+            gw, out, s = job
+            return (gw, s), pnr(gw, out, s, a.overconstrain)
         with ThreadPoolExecutor(a.jobs) as ex:
-            for name, rc, secs in ex.map(lambda s: pnr(gw, out, s, a.overconstrain), sets):
-                results[name] = (name, rc, secs)
-                print(f"done {name} rc={rc} {secs/60:.1f} min", flush=True)
-    clocks = ["sys_clk", "eth_tx_clk", "eth_rx_clk", "tx_clk", "rx_clk"]
-    lines = ["| Options | Logic | BSRAM | " + " | ".join(f"{c} MHz (slack ns)" for c in clocks) +
-             " | Result | min |", "|" + "---|"*(len(clocks) + 5)]
+            for key, (name, rc, secs) in ex.map(run, jobs):
+                results[key] = (name, rc, secs)
+                print(f"done {os.path.basename(os.path.dirname(key[0]))} {name} rc={rc} "
+                      f"{secs/60:.1f} min", flush=True)
     viol = []
-    for s in sets:
-        line, v = row(*results[s], os.path.join(out, s), not a.no_margin, clocks)
-        lines.append(line)
-        viol += v
-    table = "\n".join(lines)
-    open(os.path.join(out, "sweep.md"), "w").write(table + "\n")
-    print(table)
+    for gw, out, max_logic in designs:
+        clocks = design_clocks([os.path.join(out, s) for s in sets])
+        lines = [f"{os.path.basename(os.path.dirname(gw))} ({gw})", "",
+                 "| Options | Logic | BSRAM | " + " | ".join(f"{c} MHz (slack ns)" for c in clocks) +
+                 " | Result | min |", "|" + "---|"*(len(clocks) + 5)]
+        for s in sets:
+            line, v = row(*results[(gw, s)], os.path.join(out, s), not a.no_margin, clocks,
+                max_logic)
+            lines.append(line)
+            viol += [f"{os.path.basename(os.path.dirname(gw))}: {x}" for x in v]
+        table = "\n".join(lines)
+        open(os.path.join(out, "sweep.md"), "w").write(table + "\n")
+        print(table + "\n")
     for v in viol:
         print("VIOLATION:", v)
     sys.exit(1 if viol else 0)

@@ -33,6 +33,8 @@ from litex.soc.integration.builder  import Builder
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "tools"))
+from gowin_sweep import overconstrain_gateware, PNR_OVERCONSTRAIN
 
 from rev2_platform import Platform
 from ncm_bridge import _CRG, gw5at15_liteeth, REV2_QUAD_CSR
@@ -182,6 +184,8 @@ def build_args():
     p = argparse.ArgumentParser(description="OpenSFP-USB rev2 bring-up bitstreams.")
     p.add_argument("--image", required=True, choices=list(IMAGE_IDS))
     p.add_argument("--build", action="store_true")
+    p.add_argument("--overconstrain", type=float, default=PNR_OVERCONSTRAIN,
+        help="P&R target = nominal sys/eth clocks x F (judged against nominal; 1: nominal).")
     p.add_argument("--output-dir", default=None)
     return p.parse_args()
 
@@ -194,6 +198,8 @@ def main():
     builder = Builder(top, output_dir=out, compile_software=False, compile_gateware=False,
         csr_csv=os.path.join(out, "csr.csv"))
     builder.build(build_name=f"opensfp_{a.image}", run=False)
+    # P&R target above the nominal clocks (tools/gowin_sweep.py PNR_OVERCONSTRAIN, docs/TIMING.md).
+    overconstrain_gateware(os.path.join(out, "gateware"), a.overconstrain)
     if a.build:
         gw = os.path.join(out, "gateware")
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen",

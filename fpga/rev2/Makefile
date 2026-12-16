@@ -16,8 +16,9 @@
 #   make upstream   usb3_pipe suites touched by our overlays, with the overlays applied
 #   make bringup    bring-up bitstreams (docs/BRINGUP_IMAGES.md): build/bringup/{heartbeat,prbs,usbloop}.fs
 #                   (make bringup-heartbeat / bringup-prbs / bringup-usbloop for one)
-#   make sweep      P&R sweep of the product netlist (docs/TIMING.md, tools/gowin_sweep.py): every
-#                   option set must keep the robust margin (>= 0.3 ns or >= 3 % fmax on every clock)
+#   make sweep      P&R sweep of the product, 1G and bring-up netlists (docs/TIMING.md,
+#                   tools/gowin_sweep.py): every option set must keep the robust margin (>= 0.3 ns
+#                   or >= 3 % fmax on every clock); SWEEP_DESIGNS/SWEEP_SETS select a subset
 #   make clean
 
 ROOT   := $(abspath ../..)
@@ -105,12 +106,21 @@ $(BRINGUP_TARGETS): bringup-%: | check-env
 	cp $(BUILD)/bringup/$*/gateware/impl/pnr/project.fs $(BUILD)/bringup/$*.fs
 	@echo "bring-up image: $(BUILD)/bringup/$*.fs (CSR map $(BUILD)/bringup/$*/csr.csv)"
 
-# P&R sweep (docs/TIMING.md): the product netlist under several placer/router option sets (Gowin has
-# no seed), at most 3 concurrent gw_sh; fails if any run misses the budget or the robust margin.
+# P&R sweep (docs/TIMING.md): the product (10G), 1G and bring-up netlists under several
+# placer/router option sets (Gowin has no seed), one pool of at most 3 concurrent gw_sh; fails if any
+# run misses its budget or the robust margin (P&R target: tools/gowin_sweep.py PNR_OVERCONSTRAIN).
 SWEEP_SETS ?= p3r2,p3r1,p3r0,p2r2,p4r2
+SWEEP_DESIGNS ?= 10g 1g $(BRINGUP)
 sweep: | check-env
-	$(PY) ncm_bridge.py --output-dir $(BUILD)/sweep_src > $(BUILD)/sweep_src.log 2>&1 || { tail -30 $(BUILD)/sweep_src.log; exit 1; }
-	python3 tools/gowin_sweep.py $(BUILD)/sweep_src/gateware --sets $(SWEEP_SETS) --jobs 3
+	@set -e; dirs=""; for d in $(SWEEP_DESIGNS); do case $$d in \
+		10g) $(PY) ncm_bridge.py --output-dir $(BUILD)/sweep_src > $(BUILD)/sweep_src.log 2>&1 || { tail -30 $(BUILD)/sweep_src.log; exit 1; }; \
+		     dirs="$$dirs $(BUILD)/sweep_src/gateware";; \
+		1g)  $(PY) ncm_bridge.py --set eth_1g=True --output-dir $(BUILD)/sweep_src_1g > $(BUILD)/sweep_src_1g.log 2>&1 || { tail -30 $(BUILD)/sweep_src_1g.log; exit 1; }; \
+		     dirs="$$dirs $(BUILD)/sweep_src_1g/gateware";; \
+		*)   $(PY) bringup.py --image $$d --output-dir $(BUILD)/sweep_src_$$d > $(BUILD)/sweep_src_$$d.log 2>&1 || { tail -30 $(BUILD)/sweep_src_$$d.log; exit 1; }; \
+		     dirs="$$dirs $(BUILD)/sweep_src_$$d/gateware@15120";; \
+		esac; done; \
+	python3 tools/gowin_sweep.py $$dirs --sets $(SWEEP_SETS) --jobs 3
 
 # Reproducibility (plan Task 10, docs/BUILD.md): two clean product builds in parallel, bitstreams and
 # generated files compared.
