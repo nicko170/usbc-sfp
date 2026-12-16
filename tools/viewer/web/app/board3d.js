@@ -896,7 +896,7 @@ export function create(root, app) {
       toolsDock.querySelector('[data-tool="explode"]')?.setAttribute('aria-pressed', String(v > 0));
     },
     preset,
-    _debug: () => ({ layers, comps, model, board }),
+    _debug: () => ({ layers, comps, model, board, camera, controls }),
   };
   return api;
 }

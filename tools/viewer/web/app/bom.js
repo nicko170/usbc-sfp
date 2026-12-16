@@ -55,7 +55,7 @@ export function create(root, app) {
         el('button', { 'aria-pressed': String(grouping === 'sheet'), onclick: () => { grouping = 'sheet'; render(); } }, 'By sheet')),
       el('a', { class: 'btn', href: csvHref(bom.rows), download: 'opensfp-rev2-bom.csv' }, 'Download CSV'));
     doc.append(tb);
-    const tableHost = el('div');
+    const tableHost = el('div', { class: 'table-scroll' });
     doc.append(tableHost);
 
     function renderTable() {
@@ -78,7 +78,7 @@ export function create(root, app) {
           el('td', { class: 'refcell' }, refChips(r.refs)),
           el('td', { class: 'num', 'data-l': 'Qty' }, String(r.qty)),
           el('td', { 'data-l': 'Value' }, r.value, r.description ? el('div', { class: 'dim', style: 'font-size:12px' }, r.description) : null),
-          el('td', { class: 'mono dim', 'data-l': 'Footprint' }, r.footprint),
+          el('td', { class: 'mono dim fp', 'data-l': 'Footprint' }, r.footprint),
           el('td', { class: 'mono mpn', 'data-l': 'MPN' }, r.mpn || el('span', { class: 'dim' }, '–')),
           el('td', { 'data-l': 'LCSC' }, r.lcsc ? el('a', { class: 'mono', href: lcscUrl(r.lcsc), target: '_blank', rel: 'noopener' }, r.lcsc) : el('span', { class: 'dim' }, '–')),
           el('td', { 'data-l': 'Type' }, r.dnp ? el('span', { class: 'tag dnp' }, 'DNP') : !r.lcsc ? el('span', { class: 'tag' }, 'no LCSC') :

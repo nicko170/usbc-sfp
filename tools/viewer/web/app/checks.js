@@ -32,6 +32,7 @@ export function create(root, app) {
       ...(rep.unconnected_items || []).map((v) => ({ sev: 'warning', d: v.description, sub: (v.items || []).join(' · ') })),
       ...(rep.parity_items || []).map((v) => ({ sev: 'error', d: v.description, sub: (v.items || []).join(' · ') })),
     ];
+    if (items.length > 3) card.classList.add('span2');
     if (items.length) card.append(el('ul', { class: 'viol' }, items.slice(0, 300).map((v) => el('li', {}, el('span', { class: 'sev ' + v.sev }, v.sev), v.d, v.sub ? el('span', { class: 'sub' }, v.sub) : null))));
     return card;
   }
