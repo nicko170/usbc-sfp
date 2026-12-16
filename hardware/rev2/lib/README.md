@@ -63,6 +63,14 @@ EasyEDA data was treated as untrusted and used only as a cross-check.
 | TPS7A2009PDBVR 0.9 V LDO (C2861215) | `TPS7A2009PDBVR` | `Package_TO_SOT_SMD:SOT-23-5` | TI SBVS338H Fig 4-4 | V. 300 mA, about 7 µVrms |
 | TPS7A2018PDBVR 1.8 V LDO (C963430) | `TPS7A2018PDBVR` | same | same | V |
 | TLV75801PDBVR adjustable LDO (C2877852) | `TLV75801PDBVR` (stock) | same | TI TLV758P Fig 4-2 | V. 500 mA option for 0.9 V |
+| SCTF SX3M25.000M20F30TNN 25 MHz CMOS XO (C2901575) | `SX3M25.000M20F30TNN` | `usbc_sfp:Oscillator_SMD_SCTF_SX3M-4Pin_3.2x2.5mm` (generated) | SCTF SX3M datasheet p.1 (OE high/open = enabled) and p.4 3CM pin table + solder pad layout | V |
+| Torex XC6206P332MR-G 3.3 V LDO, JLC **Basic** (C5446) | `XC6206P332MR-G` | `Package_TO_SOT_SMD:SOT-23-3` (stock IPC; Torex gives no land) | Torex XC6206 pin assignment (SOT-23) | V |
+| TI TLV62569PDDCR buck with PG (C398365) | `TLV62569PDDCR` (stock TLV62569DDC) | `usbc_sfp:TI_SOT-23-6_DDC0006A_P0.95mm` (generated) | TI SLVSDG1C Pin Functions; DDC0006A example board layout | V |
+| TI TPS22918DBVR load switch (C131941) | `TPS22918DBVR` | `usbc_sfp:TI_SOT-23-6_DBV0006A_P0.95mm` (generated) | TI TPS22918 pin configuration and DBV0006A example board layout | V |
+| CJiang FNR4030S2R2MT 2.2 uH (C167869) / FNR4030S4R7MT 4.7 uH (C167874) | `FNR4030S2R2MT`, `FNR4030S4R7MT` (stock L) | `Inductor_SMD:L_Changjiang_FNR4030S` | CJiang FNR datasheet p.2 land a/b/c = 1.9/1.1/3.7 | V |
+| MDD SMF5.0A TVS (C193402) | `SMF5.0A` (stock D_Zener) | `usbc_sfp:D_SOD-123FL_MDD_SMF` (generated) | MDD SMF suggested pad layout | V |
+| JCET B5819W SL Schottky, JLC **Basic** (C8598) | `B5819W` (stock D_Schottky) | `Diode_SMD:D_SOD-123` | JCET suggested pad layout (stock land covers it) | V |
+| KENTO KT-0603R red LED, JLC **Basic** (C2286) | `KT-0603R` (stock LED) | `usbc_sfp:LED_0603_KENTO_KT-0603` (generated) | KENTO datasheet sec 2 pads; green mark = cathode = pad 1 | V |
 
 ## Findings and notes
 

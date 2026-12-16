@@ -186,7 +186,7 @@ def build_symbol(part):
         rename_symbol(s, part["name"])
     else:
         s = custom_symbol(part["name"], src[1])
-        ref = "Y" if part["name"].startswith("CO53") else ("J" if "Cage" in part["name"] else "U")
+        ref = part.get("ref") or ("Y" if part["name"].startswith("CO53") else ("J" if "Cage" in part["name"] else "U"))
         set_prop(s, "Reference", ref, hide=False)
     # pin check against the datasheet table
     got = {k: P.norm(v) for k, v in sym_pins(s).items()}
@@ -317,6 +317,84 @@ def fp_dqa(d):
     fp.poly([(-0.85, -1.45), (-0.55, -1.45), (-0.7, -1.3)], "F.SilkS")
     fp.rect(-0.95, -1.55, 0.95, 1.55, "F.CrtYd", 0.05)
     fp.text("${REFERENCE}", 0, 0, "F.Fab", 0.3, rot=90)
+    return fp
+
+
+def fp_sx3m(d):
+    """SCTF SX3M (3CM series 3.2x2.5) 'Solder pad layout' p.4: pads 1.2 (x) x 0.95 (y), centre pitch
+    2.2 (x) / 1.75 (y). Top view: pin 1 bottom-left, 2 bottom-right, 3 top-right, 4 top-left."""
+    fp = FP(P.FP_SX3M, "SCTF SX3M 3.2x2.5mm 4-pad oscillator, land per SCTF datasheet (1.2x0.95, 2.2/1.75 pitch)",
+            "oscillator 3225 SCTF SX3M")
+    W, H, px, py, pw, ph = 3.2, 2.5, 1.1, 0.875, 1.2, 0.95
+    for num, x, y in (("1", -px, py), ("2", px, py), ("3", px, -py), ("4", -px, -py)):
+        fp.smd(num, x, y, pw, ph)
+    fp.rect(-W / 2, -H / 2, W / 2, H / 2, "F.Fab", 0.1)
+    fp.line(-W / 2, H / 2 - 0.5, -W / 2 + 0.5, H / 2, "F.Fab", 0.1)
+    yo = H / 2 + 0.16
+    fp.line(-0.35, -yo, 0.35, -yo, "F.SilkS", 0.12)
+    fp.line(-0.35, yo, 0.35, yo, "F.SilkS", 0.12)
+    fp.poly([(-px - 0.85, py + 0.2), (-px - 0.85, py + 0.7), (-px - 0.55, py + 0.45)], "F.SilkS")  # pin-1
+    fp.rect(-px - pw / 2 - 0.25, -H / 2 - 0.25, px + pw / 2 + 0.25, H / 2 + 0.25, "F.CrtYd", 0.05)
+    fp.text("${REFERENCE}", 0, 0, "F.Fab", 0.6)
+    return fp
+
+
+def _fp_ti_sot23_6(name, row, src):
+    """TI SOT-23-6 EXAMPLE BOARD LAYOUT: 6X (1.1 x 0.6) pads, 0.95 pitch, `row` centre-centre.
+    Pin 1 top-left, 1-2-3 down the left, 4-5-6 up the right (TI top view)."""
+    fp = FP(name, f"TI SOT-23-6 {src} example board layout (1.1x0.6 pads, 0.95 pitch, {row} row pitch)",
+            f"SOT-23-6 {src}")
+    for i in range(3):
+        y = -0.95 + 0.95 * i
+        fp.smd(str(i + 1), -row / 2, y, 1.1, 0.6)
+        fp.smd(str(6 - i), row / 2, y, 1.1, 0.6)
+    fp.rect(-0.8, -1.45, 0.8, 1.45, "F.Fab", 0.1)
+    fp.line(-0.8, -1.05, -0.4, -1.45, "F.Fab", 0.1)
+    fp.line(-0.2, -1.56, 0.2, -1.56, "F.SilkS", 0.12)
+    fp.line(-0.2, 1.56, 0.2, 1.56, "F.SilkS", 0.12)
+    fp.poly([(-row / 2 - 0.3, -1.6), (-row / 2 + 0.3, -1.6), (-row / 2, -1.35)], "F.SilkS")  # pin-1
+    fp.rect(-row / 2 - 0.8, -1.75, row / 2 + 0.8, 1.75, "F.CrtYd", 0.05)
+    fp.text("${REFERENCE}", 0, 0, "F.Fab", 0.5, rot=90)
+    return fp
+
+
+def fp_ddc6(d):
+    return _fp_ti_sot23_6(P.FP_DDC6, 2.7, "DDC0006A")
+
+
+def fp_dbv6(d):
+    return _fp_ti_sot23_6(P.FP_DBV6, 2.6, "DBV0006A")
+
+
+def fp_smf(d):
+    """MDD SMF series 'Suggested Pad Layout': 1.2x1.2 pads, 3.2 centre-centre (2.0 gap, 4.4 span).
+    Pad 1 = cathode (band)."""
+    fp = FP(P.FP_SMF, "SOD-123FL, land per MDD SMF-series datasheet (1.2x1.2 pads, 3.2 c-c)", "SOD-123FL TVS SMF")
+    fp.smd("1", -1.6, 0, 1.2, 1.2)
+    fp.smd("2", 1.6, 0, 1.2, 1.2)
+    fp.rect(-1.4, -0.9, 1.4, 0.9, "F.Fab", 0.1)
+    fp.line(-0.9, -0.9, -0.9, 0.9, "F.Fab", 0.1)
+    fp.line(-2.45, -0.95, 1.0, -0.95, "F.SilkS", 0.12)
+    fp.line(-2.45, 0.95, 1.0, 0.95, "F.SilkS", 0.12)
+    fp.line(-2.45, -0.95, -2.45, 0.95, "F.SilkS", 0.12)      # pin-1 (cathode) bracket
+    fp.rect(-2.55, -1.1, 2.55, 1.1, "F.CrtYd", 0.05)
+    fp.text("${REFERENCE}", 0, 0, "F.Fab", 0.5)
+    return fp
+
+
+def fp_led0603(d):
+    """KENTO KT-0603 'Soldering PAD Suggested': 0.70x0.70 pads, 0.70 gap (centres +-0.70).
+    Pad 1 = cathode."""
+    fp = FP(P.FP_LED0603, "LED 0603, land per KENTO KT-0603 datasheet (0.7x0.7 pads, 0.7 gap)", "LED 0603 KENTO")
+    fp.smd("1", -0.7, 0, 0.7, 0.7)
+    fp.smd("2", 0.7, 0, 0.7, 0.7)
+    fp.rect(-0.8, -0.4, 0.8, 0.4, "F.Fab", 0.1)
+    fp.line(-0.5, -0.4, -0.5, 0.4, "F.Fab", 0.1)
+    fp.line(-1.35, -0.6, 0.8, -0.6, "F.SilkS", 0.12)
+    fp.line(-1.35, 0.6, 0.8, 0.6, "F.SilkS", 0.12)
+    fp.line(-1.35, -0.6, -1.35, 0.6, "F.SilkS", 0.12)       # pin-1 (cathode) bracket
+    fp.rect(-1.45, -0.7, 1.3, 0.7, "F.CrtYd", 0.05)
+    fp.text("${REFERENCE}", 0, 0, "F.Fab", 0.3)
     return fp
 
 
@@ -457,7 +535,10 @@ def main():
         t = open(bga).read()
         open(bga, "w").write(re.sub(r'\(model "[^"]*"', f'(model "{models[P.FP_BGA][0]}"', t))
     for gen, ref, val in ((fp_oscillator, (0, -2.6), (0, 2.6)), (fp_dqa, (0, -2.1), (0, 2.1)),
-                          (fp_sfp_connector, (-6.2, -7.3), (-6.2, 7.3)), (fp_cage, (-24, -10.5), (-24, 10.5))):
+                          (fp_sfp_connector, (-6.2, -7.3), (-6.2, 7.3)), (fp_cage, (-24, -10.5), (-24, 10.5)),
+                          (fp_sx3m, (0, -2.1), (0, 2.1)), (fp_ddc6, (0, -2.4), (0, 2.4)),
+                          (fp_dbv6, (0, -2.4), (0, 2.4)), (fp_smf, (0, -1.8), (0, 1.8)),
+                          (fp_led0603, (0, -1.3), (0, 1.3))):
         fp = gen(a)
         fp.write(os.path.join(pretty, fp.name + ".kicad_mod"), ref, val, models.get(fp.name))
     print(f"wrote {sym_path} ({len(P.PARTS)} symbols) and {pretty}")

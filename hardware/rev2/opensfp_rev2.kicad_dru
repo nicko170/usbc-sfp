@@ -1,0 +1,55 @@
+(version 1)
+# JLCPCB 6-layer manufacturing rules for OpenSFP-USB rev2.
+# Source: https://jlcpcb.com/capabilities/pcb-capabilities (Multilayer column), accessed 2026-12-16.
+#   Min via hole/diameter (multilayer): 0.15 / 0.25 mm  -> annular 0.05 mm
+#   Min track/space multilayer 1 oz: 0.09/0.09 mm (3.5 mil); "3 mil is acceptable in BGA fan-outs"
+#   BGA pad to trace >= 0.09 mm multilayer; "Vias can be placed within BGA pads" (POFV)
+#   Via hole-to-hole spacing 0.2 mm (we use 0.25 mm, plan 02 global constraint, stricter)
+#   Copper clearance from routed board edge >= 0.2 mm (we use 0.3 mm, stricter)
+#   Via hole to track 0.2 mm (outside BGA); PTH to track 0.28 mm; NPTH to track 0.2 mm
+#   Min SMD pad 0.25 x 0.25 mm; pad to silkscreen 0.15 mm
+# The rule area named BGA_FANOUT (pcb/fanout.py) encloses the GW5AT MBGA-132 land pattern.
+
+(rule "JLC min drill"
+	(constraint hole_size (min 0.15mm)))
+
+(rule "JLC via annular ring"
+	(condition "A.Type == 'Via'")
+	(constraint annular_width (min 0.05mm)))
+
+(rule "JLC via diameter"
+	(condition "A.Type == 'Via'")
+	(constraint via_diameter (min 0.25mm)))
+
+(rule "JLC track width outside BGA fan-out"
+	(condition "!A.intersectsArea('BGA_FANOUT')")
+	(constraint track_width (min 0.09mm)))
+
+(rule "JLC track width inside BGA fan-out (3 mil)"
+	(condition "A.intersectsArea('BGA_FANOUT')")
+	(constraint track_width (min 0.075mm)))
+
+(rule "JLC clearance outside BGA fan-out"
+	(condition "!A.intersectsArea('BGA_FANOUT') && !B.intersectsArea('BGA_FANOUT')")
+	(constraint clearance (min 0.09mm)))
+
+(rule "JLC clearance inside BGA fan-out (3 mil)"
+	(condition "A.intersectsArea('BGA_FANOUT') || B.intersectsArea('BGA_FANOUT')")
+	(constraint clearance (min 0.075mm)))
+
+(rule "JLC hole to hole"
+	(constraint hole_to_hole (min 0.25mm)))
+
+(rule "JLC copper to board edge"
+	(constraint edge_clearance (min 0.3mm)))
+
+(rule "JLC via hole to track outside BGA fan-out"
+	(condition "A.Type == 'Via' && !A.intersectsArea('BGA_FANOUT')")
+	(constraint hole_clearance (min 0.2mm)))
+
+(rule "JLC PTH to track"
+	(condition "A.isPlated() && A.Type == 'Pad'")
+	(constraint hole_clearance (min 0.28mm)))
+
+(rule "JLC silk to pad"
+	(constraint silk_clearance (min 0.15mm)))

@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "usbc_sfp")(type "KiCad")(uri "${KIPRJMOD}/lib/usbc_sfp.pretty")(options "")(descr "rev2 datasheet-verified footprints"))
+)

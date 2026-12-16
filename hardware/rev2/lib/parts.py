@@ -33,6 +33,11 @@ FP_DQA = "TI_USON-10_DQA0010A_2.5x1.0mm_P0.5mm"
 FP_SFP = "Molex_SFP_74441-0010_Host_1x20_P0.8mm"
 FP_CAGE = "TE_SFP_Cage_1x1_MSA_HostLayout_2227302_2007194"
 FP_USBC = "USB_C_Receptacle_Molex_105450-0101"   # verbatim copy of KiCad stock + 3D model
+FP_SX3M = "Oscillator_SMD_SCTF_SX3M-4Pin_3.2x2.5mm"
+FP_DDC6 = "TI_SOT-23-6_DDC0006A_P0.95mm"
+FP_DBV6 = "TI_SOT-23-6_DBV0006A_P0.95mm"
+FP_SMF = "D_SOD-123FL_MDD_SMF"
+FP_LED0603 = "LED_0603_KENTO_KT-0603"
 
 # --------------------------------------------------------------------------- #
 # Parts.  source:
@@ -78,6 +83,17 @@ SY8089_PINS = [  # Silergy AN_SY8089 rev 0.9A "Pinout" table
     ("3", "LX", "power_out", "R"), ("5", "FB", "input", "R"),
 ]
 CAGE_PINS = [("SH", "SHIELD", "passive", "L")]
+SX3M_PINS = [  # SCTF SX3M datasheet rev 05/12/2026 p.4 "3CM Series" pin table
+    ("1", "TRI-STATE", "input", "L"), ("2", "GND", "power_in", "L"),
+    ("4", "VDD", "power_in", "R"), ("3", "OUTPUT", "output", "R"),
+]
+XC6206_PINS = [  # Torex XC6206 datasheet "PIN CONFIGURATION / PIN ASSIGNMENT" (SOT-23 column)
+    ("3", "VIN", "power_in", "L"), ("1", "VSS", "power_in", "L"), ("2", "VOUT", "power_out", "R"),
+]
+TPS22918_PINS = [  # TI SLVSCX9 (TPS22918) Pin Configuration and Functions, DBV
+    ("1", "VIN", "power_in", "L"), ("3", "ON", "input", "L"), ("2", "GND", "power_in", "L"),
+    ("6", "VOUT", "power_out", "R"), ("4", "CT", "passive", "R"), ("5", "QOD", "passive", "R"),
+]
 
 
 def _pins(spec):
@@ -234,4 +250,69 @@ PARTS = [
          footprint="Package_TO_SOT_SMD:SOT-23-5",
          ds_pins={"1": "IN", "2": "GND", "3": "EN", "4": "FB", "5": "OUT"},
          verify="TI TLV758P Fig 4-2 (DBV: IN1 GND2 EN3 FB4 OUT5)", status="verified"),
+    # ---- added for the rev2 board (plan 02 tasks 4, 6, 11) -------------------
+    dict(name="SX3M25.000M20F30TNN", lcsc="C2901575", mpn="SX3M25.000M20F30TNN", mfr="SCTF",
+         datasheet=LCSC_DS.format("b2ab9bc57b3cb3682e9a86a5a5fb3e86", "C2901575"),
+         desc="25 MHz CMOS XO 1.62-3.63V, 3.2x2.5mm 4-pad, OE high/open = enabled", ref="Y",
+         source=("custom", SX3M_PINS), footprint=f"{LIB}:{FP_SX3M}", ds_pins=_pins(SX3M_PINS),
+         verify="SCTF SX3M datasheet p.1 (OE: 'Output will be enable if OE is Logic 1 or open', Icc <=10 mA "
+                "<40 MHz) and p.4 '3CM Series' pin table + solder pad layout (1.2x0.95 pads, 2.2 x / 1.75 y "
+                "centre pitch, pin 1 bottom-left top view); p.5 part code 3M = 3.2x2.5x0.95",
+         status="verified"),
+    dict(name="XC6206P332MR-G", lcsc="C5446", mpn="XC6206P332MR-G", mfr="Torex",
+         datasheet=LCSC_DS.format("221c990eb3a74b8a8233f22168ce0d59", "C5446"),
+         desc="3.3V 200mA LDO, SOT-23 (always-on RP2040 rail) -- JLC BASIC part",
+         source=("custom", XC6206_PINS), footprint="Package_TO_SOT_SMD:SOT-23-3", ds_pins=_pins(XC6206_PINS),
+         verify="Torex XC6206 datasheet pin assignment (SOT-23: 1 VSS, 2 VOUT, 3 VIN); Torex gives no SOT-23 "
+                "land, so KiCad's IPC-7351 SOT-23-3 (JEDEC TO-236) footprint is used",
+         status="verified (stock IPC land)"),
+    dict(name="TLV62569PDDCR", lcsc="C398365", mpn="TLV62569PDDCR", mfr="Texas Instruments",
+         datasheet="https://www.ti.com/lit/ds/symlink/tlv62569.pdf",
+         desc="2A 1.5MHz sync buck with power-good, adjustable, SOT-23-6 thin (DDC)",
+         source=("stock", "Regulator_Switching", "TLV62569DDC"), footprint=f"{LIB}:{FP_DDC6}",
+         ds_pins={"1": "EN", "2": "GND", "3": "SW", "4": "VIN", "5": "PG", "6": "FB"},
+         verify="TI SLVSDG1C Pin Functions (SOT23-6: EN1 GND2 SW3 VIN4 PG5 FB6); land = TI DDC0006A "
+                "EXAMPLE BOARD LAYOUT (6X 1.1x0.6, 0.95 pitch, 2.7 row pitch; as printed in TI SLVSD39 TPS563200)",
+         status="verified"),
+    dict(name="TPS22918DBVR", lcsc="C131941", mpn="TPS22918DBVR", mfr="Texas Instruments",
+         datasheet="https://www.ti.com/lit/ds/symlink/tps22918.pdf",
+         desc="5.5V 2A load switch, adjustable rise time (CT), quick output discharge, SOT-23-6",
+         source=("custom", TPS22918_PINS), footprint=f"{LIB}:{FP_DBV6}", ds_pins=_pins(TPS22918_PINS),
+         verify="TI TPS22918 Pin Configuration (DBV: VIN1 GND2 ON3 CT4 QOD5 VOUT6); land = DBV0006A EXAMPLE "
+                "BOARD LAYOUT in the same datasheet (6X 1.1x0.6, 2X 0.95 pitch, 2.6 row pitch)",
+         status="verified"),
+    dict(name="FNR4030S2R2MT", lcsc="C167869", mpn="FNR4030S2R2MT", mfr="Changjiang Microelectronics",
+         datasheet=LCSC_DS.format("a0b12ba9dfe6b9e66b6bb852b7c71c03", "C167869"),
+         desc="2.2uH 3.2A 39mOhm shielded power inductor 4x4x3mm (buck inductor)",
+         source=("stock", "Device", "L"), footprint="Inductor_SMD:L_Changjiang_FNR4030S",
+         ds_pins={"1": "1", "2": "2"},
+         verify="CJiang FNR series 'SHAPE AND DIMENSIONS' p.2: FNR4030S recommended land a=1.9 b=1.1 c=3.7 == "
+                "KiCad L_Changjiang_FNR4030S pads 1.1x3.7 at +-1.5 (gap 1.9)",
+         status="verified"),
+    dict(name="FNR4030S4R7MT", lcsc="C167874", mpn="FNR4030S4R7MT", mfr="Changjiang Microelectronics",
+         datasheet=LCSC_DS.format("a0b12ba9dfe6b9e66b6bb852b7c71c03", "C167874"),
+         desc="4.7uH 2.3A 78mOhm shielded power inductor 4x4x3mm (SFF-8431 host filter)",
+         source=("stock", "Device", "L"), footprint="Inductor_SMD:L_Changjiang_FNR4030S",
+         ds_pins={"1": "1", "2": "2"}, verify="same CJiang FNR series datasheet, FNR4030S land", status="verified"),
+    dict(name="SMF5.0A", lcsc="C193402", mpn="SMF5.0A", mfr="MDD (Microdiode)",
+         datasheet=LCSC_DS.format("82c461b905225ff344e885083d94bbf3", "C193402"),
+         desc="5V 200W unidirectional TVS, SOD-123FL (VBUS)",
+         source=("stock", "Device", "D_Zener"), footprint=f"{LIB}:{FP_SMF}", ds_pins={"1": "K", "2": "A"},
+         verify="MDD SMF series datasheet 'Suggested Pad Layout' (A=B=1.2 pad, D=2.0 gap, C=3.2 c-c, E=4.4 span); "
+                "band = cathode = pad 1",
+         status="verified"),
+    dict(name="B5819W", lcsc="C8598", mpn="B5819W SL", mfr="Jiangsu Changjing (JCET)",
+         datasheet=LCSC_DS.format("4ac2c059be7c462694ab0715ce987a85", "C8598"),
+         desc="40V 1A Schottky, SOD-123 -- JLC BASIC part (3V3_AON OR-ing/hold-up diode)",
+         source=("stock", "Device", "D_Schottky"), footprint="Diode_SMD:D_SOD-123", ds_pins={"1": "K", "2": "A"},
+         verify="JCET B5817W-B5819W datasheet p.3 'SOD-123 Suggested Pad Layout' (0.8x1.0 pads, 3.24 c-c); KiCad "
+                "D_SOD-123 pads 0.9x1.2 at +-1.65 cover it; marking bar = cathode = pad 1",
+         status="verified (stock land covers vendor land)"),
+    dict(name="KT-0603R", lcsc="C2286", mpn="KT-0603R", mfr="Hubei KENTO",
+         datasheet=LCSC_DS.format("011ec3e8cb1e825f6961d29bc4db4c7a", "C2286"),
+         desc="Red LED 0603 -- JLC BASIC part",
+         source=("stock", "Device", "LED"), footprint=f"{LIB}:{FP_LED0603}", ds_pins={"1": "K", "2": "A"},
+         verify="KENTO KT-0603R datasheet sec 2 'Package Profile & Soldering PAD Suggested': pads 0.70x0.70, gap 0.70; "
+                "KENTO pin 2 (green mark, '-') is the cathode -> our pad 1 (K)",
+         status="verified"),
 ]
