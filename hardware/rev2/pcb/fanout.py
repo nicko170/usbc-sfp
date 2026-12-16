@@ -197,11 +197,15 @@ def apply(board, fps):
     order = [e for e in escapes if not (e[3] == 0 and not e[2])]
     order.sort(key=lambda e: (-e[3], e[2]))
     order += [e for e in escapes if e[3] == 0 and not e[2]]
-    for attempt in range(12):
+    best = None
+    for attempt in range(40):
         plan, failures = make_plan(g, copy.deepcopy(base), order)
+        if best is None or len(failures) < len(best[1]):
+            best = (plan, failures)
         if not failures:
             break
         order = [e for e in order if e[0] in failures] + [e for e in order if e[0] not in failures]
+    plan, failures = best
     for kind, net, layer, pts in plan:
         if kind == "vip":
             via(board, net, *pts[0], locked=True)

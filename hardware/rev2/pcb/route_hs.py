@@ -12,6 +12,8 @@ data, never by an autorouter. A pair's `path` is a list of steps, applied in ord
   {jump: {p: [x,y], n: [x,y]}, p_net, n_net} through a series part (AC cap, ESD, 0R): no copper; optional
                                             new net names after the part
   {vip: pn}                                 via-in-pad at the leg end (connector pads reached from L6)
+  `tune: true` on a straight 2-point `c` step: intra-pair skew is removed there by 45-degree bumps on the
+  shorter leg, pointing away from its partner (the pair is laid once, measured, then laid for real)
 
 Top-level `dogbones:` move power balls that sit on a high-speed escape lane off the lane: F.Cu stub from
 the ball to an interior via (pcb/fanout.py skips their via-in-pad).
@@ -72,6 +74,32 @@ class Leg:
         self.layer = None
         self.free_layer = False     # True right after a via: next layer step may switch
         self.vias = 0
+        self.length = 0.0
+
+
+BUMP_H, BUMP_TOP, BUMP_GAP, BUMP_MARGIN = 0.4, 0.1, 0.15, 0.15
+
+
+def bumps(a, b, outward, extra):
+    """polyline a -> b with 45-degree bumps of height <= BUMP_H toward `outward`, adding `extra` mm"""
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+    per = 2 * BUMP_H * (math.sqrt(2) - 1)
+    k = max(1, math.ceil(extra / per - 1e-9))
+    h = extra / (k * 2 * (math.sqrt(2) - 1))
+    pitch = 2 * h + BUMP_TOP + BUMP_GAP
+    kmax = max(1, int((L - 2 * BUMP_MARGIN + BUMP_GAP) / (2 * BUMP_H + BUMP_TOP + BUMP_GAP)))
+    if k > kmax:                         # run too short: add what fits, the residue shows in check_hs
+        print(f"route_hs: tune run {L:.2f} mm fits {kmax} bumps, {extra - kmax * per:.3f} mm skew left")
+        k, h = kmax, BUMP_H
+        pitch = 2 * h + BUMP_TOP + BUMP_GAP
+    s0 = (L - (k * pitch - BUMP_GAP)) / 2
+    out = []
+    for i in range(k):
+        s = s0 + i * pitch
+        for t, o in ((s, 0), (s + h, h), (s + h + BUMP_TOP, h), (s + 2 * h + BUMP_TOP, 0)):
+            out.append((a[0] + ux * t + outward[0] * o, a[1] + uy * t + outward[1] * o))
+    return out + [b]
 
 
 def find_net(board, name):
@@ -85,11 +113,14 @@ def find_net(board, name):
     return hits[0]
 
 
-def lay_pair(board, name, spec, report):
+def lay_pair(board, name, spec, report, tune=None, dry=False):
+    """tune: {"leg": "p"|"n", "extra": mm} adds that much length to one leg in the `tune` steps"""
     g = impedance.GEOMETRY[spec["class"]]
     w = g["width_mm"]
     legs = {"p": Leg(find_net(board, spec["p"])), "n": Leg(find_net(board, spec["n"]))}
     made = []
+    tune_steps = [i for i, st in enumerate(spec["path"]) if st.get("tune")]
+    tune_left = dict(tune or {})
 
     def add_points(k, layer, pts):
         leg = legs[k]
@@ -103,17 +134,34 @@ def lay_pair(board, name, spec, report):
             leg.layer = layer
         leg.free_layer = False
         if pts:
-            made.extend(track(board, leg.net, layer, [leg.pos] + pts, w, locked=True))
+            seq = [leg.pos] + pts
+            leg.length += sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(seq, seq[1:]))
+            if not dry:
+                made.extend(track(board, leg.net, layer, seq, w, locked=True))
             leg.pos = pts[-1]
 
-    for st in spec["path"]:
+    for i, st in enumerate(spec["path"]):
         if "c" in st:
             gap = st.get("gap", g["gap_mm"])
             d = (w + gap) / 2
             sgn = 1 if st["side"] == "L" else -1
             c = [tuple(map(float, p)) for p in st["c"]]
-            add_points("p", st["layer"], offset_polyline(c, sgn * d))
-            add_points("n", st["layer"], offset_polyline(c, -sgn * d))
+            off = {"p": offset_polyline(c, sgn * d), "n": offset_polyline(c, -sgn * d)}
+            if i in tune_steps and tune_left.get("extra", 0) > 1e-3:
+                k = tune_left["leg"]
+                a, b = off[k]
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                s_ = (sgn if k == "p" else -sgn)            # +1: leg on the left of travel
+                outward = (uy * s_, -ux * s_)
+                cap = 2 * (math.sqrt(2) - 1) * BUMP_H * max(0, int((L - 2 * BUMP_MARGIN + BUMP_GAP) /
+                                                               (2 * BUMP_H + BUMP_TOP + BUMP_GAP)))
+                take = tune_left["extra"] if i == tune_steps[-1] else min(tune_left["extra"], cap)
+                if take > 1e-3:
+                    off[k] = [a] + bumps(a, b, outward, take)
+                    tune_left["extra"] -= take
+            add_points("p", st["layer"], off["p"])
+            add_points("n", st["layer"], off["n"])
         elif "layer" in st:
             for k in ("p", "n"):
                 if k in st:
@@ -121,11 +169,13 @@ def lay_pair(board, name, spec, report):
         elif "via" in st or "vip" in st:
             for k in st.get("via") or st.get("vip"):
                 leg = legs[k]
-                made.append(via(board, leg.net, *leg.pos, locked=True))
+                if not dry:
+                    made.append(via(board, leg.net, *leg.pos, locked=True))
                 leg.vias += 1
                 leg.free_layer = True
             for s in st.get("stitch") or []:
-                made.append(via(board, "GND", *s, locked=True))
+                if not dry:
+                    made.append(via(board, "GND", *s, locked=True))
         elif "jump" in st:
             for k in ("p", "n"):
                 legs[k].pos = tuple(map(float, st["jump"][k]))
@@ -133,7 +183,7 @@ def lay_pair(board, name, spec, report):
                     legs[k].net = find_net(board, st[f"{k}_net"])
         else:
             raise ValueError(f"{name}: unknown step {st}")
-    report[name] = {k: legs[k].vias for k in legs}
+    report[name] = {"vias": {k: legs[k].vias for k in legs}, "length": {k: round(legs[k].length, 4) for k in legs}}
     return made
 
 
@@ -151,8 +201,17 @@ def apply(board, fps, path=YAML):
     spec = load(path)
     report = {}
     dogbones(board, spec, fps)
+    for pw in spec.get("power") or []:
+        track(board, pw["net"], pw["layer"], [tuple(q) for q in pw["pts"]], pw["width"], locked=True)
+        if pw.get("via_end"):
+            via(board, pw["net"], *pw["pts"][-1], d=0.6, drill=0.3, locked=True)
     for name, p in spec["pairs"].items():
-        lay_pair(board, name, p, report)
+        lay_pair(board, name, p, report, dry=True)
+        lp, ln = report[name]["length"]["p"], report[name]["length"]["n"]
+        tune = None
+        if any(st.get("tune") for st in p["path"]) and abs(lp - ln) > 0.005:
+            tune = {"leg": "n" if lp > ln else "p", "extra": abs(lp - ln)}
+        lay_pair(board, name, p, report, tune=tune)
     return report
 
 

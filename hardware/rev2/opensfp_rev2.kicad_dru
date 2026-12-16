@@ -52,9 +52,17 @@
 	(constraint hole_clearance (min 0.28mm)))
 
 (rule "JLC silk to pad"
+	(condition "B.Type == 'Pad'")
 	(constraint silk_clearance (min 0.15mm)))
 
 # The SFP+ host connector sits inside the cage by design (shared origin, TE 2007194 / Molex 74441 layout).
 (rule "SFP connector inside cage"
 	(condition "A.Reference == 'J501' && B.Reference == 'J502'")
 	(constraint courtyard_clearance (min -50mm)))
+
+# Intra-pair spacing of the 100-ohm pairs is set by the pair geometry (0.2 mm, scripts/impedance.py), necked
+# to 0.15 mm where the TD and lane-3 pairs pass between BGA via-in-pad holes (pcb/routes.yaml). Netclass
+# clearance (0.2 mm) keeps other nets away; this rule only lets P and N of a pair sit at the neck gap.
+(rule "100-ohm pair neck"
+	(condition "A.NetClass == 'SFP_HS' && B.NetClass == 'SFP_HS'")
+	(constraint clearance (min 0.14mm)))
