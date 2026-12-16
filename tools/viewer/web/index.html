@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>OpenSFP-USB rev2 board viewer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="bar">
+  <a class="ident" href="#board" title="OpenSFP-USB rev2">
+    <svg class="ident-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="7" cy="12" r="1.6"/><path d="M11 12h8M11 9.5h5M11 14.5h6"/></svg>
+    <span class="ident-name">OpenSFP-USB</span><span class="ident-rev">rev2</span>
+  </a>
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-view="board" aria-selected="true">Board <kbd>1</kbd></button>
+    <button role="tab" data-view="layers">Layers <kbd>2</kbd></button>
+    <button role="tab" data-view="schematic">Schematic <kbd>3</kbd></button>
+    <button role="tab" data-view="bom">BOM <kbd>4</kbd></button>
+    <button role="tab" data-view="checks">Checks <kbd>5</kbd></button>
+    <button role="tab" data-view="renders">Renders <kbd>6</kbd></button>
+  </nav>
+  <button class="search-trigger" id="search-trigger" type="button">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>
+    <span>Find a part, net or sheet</span><kbd>/</kbd>
+  </button>
+  <button class="build-chip" id="build-chip" type="button" title="Build details">
+    <span class="dot" aria-hidden="true"></span><span class="chip-text">Loading build…</span>
+  </button>
+</header>
+
+<main class="stage">
+  <section class="view" id="view-board" data-view="board" aria-label="3D board"></section>
+  <section class="view" id="view-layers" data-view="layers" aria-label="2D layers" hidden></section>
+  <section class="view" id="view-schematic" data-view="schematic" aria-label="Schematic" hidden></section>
+  <section class="view" id="view-bom" data-view="bom" aria-label="Bill of materials" hidden></section>
+  <section class="view" id="view-checks" data-view="checks" aria-label="Checks and build status" hidden></section>
+  <section class="view" id="view-renders" data-view="renders" aria-label="Raytraced renders" hidden></section>
+  <aside class="inspector" id="inspector" aria-label="Selection" hidden></aside>
+</main>
+
+<div class="palette" id="palette" hidden>
+  <div class="palette-box" role="dialog" aria-label="Search">
+    <input id="palette-input" type="search" placeholder="U1, SFP_TX, 100n, C52923, power…" autocomplete="off" spellcheck="false">
+    <ol id="palette-results" role="listbox"></ol>
+    <p class="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Enter</kbd> open <kbd>Esc</kbd> close</p>
+  </div>
+</div>
+
+<div class="help" id="help" hidden>
+  <div class="help-box" role="dialog" aria-label="Keyboard shortcuts">
+    <h2>Keyboard</h2>
+    <dl>
+      <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Switch view</dd>
+      <dt><kbd>/</kbd> <kbd>Ctrl K</kbd></dt><dd>Find a part, net or sheet</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Clear selection, close dialogs</dd>
+      <dt><kbd>T</kbd> <kbd>B</kbd></dt><dd>Top / bottom view</dd>
+      <dt><kbd>F</kbd> <kbd>R</kbd></dt><dd>Isometric from front (SFP+) / rear (USB-C)</dd>
+      <dt><kbd>S</kbd> <kbd>U</kbd></dt><dd>Look at the SFP+ edge / USB-C edge</dd>
+      <dt><kbd>E</kbd></dt><dd>Explode the copper stack (again to collapse)</dd>
+      <dt><kbd>C</kbd></dt><dd>Show or hide components</dd>
+      <dt><kbd>M</kbd></dt><dd>Measure: click two points</dd>
+      <dt><kbd>P</kbd></dt><dd>Save a PNG of the current view</dd>
+      <dt><kbd>0</kbd></dt><dd>Fit to view (2D and schematic)</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next schematic sheet</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="app/main.js"></script>
+</body>
+</html>

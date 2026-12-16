@@ -57,3 +57,14 @@ bootstrap:
 
 clean:
 	cargo clean --manifest-path software/opensfp-ctl/Cargo.toml
+
+# --- board viewer (tools/viewer): LIVE=1 builds from the PCB worktree instead of the main checkout
+.PHONY: viewer viewer-serve viewer-install viewer-test
+viewer:
+	@cd tools/viewer && { [ -d node_modules/three ] || npm ci --no-audit --no-fund; } && python3 build.py $(if $(LIVE),--live,)
+viewer-serve:
+	python3 tools/viewer/serve.py $(if $(LIVE),--live,)
+viewer-install:
+	@bash tools/viewer/install.sh
+viewer-test:
+	@cd tools/viewer && { [ -x .venv/bin/python ] || { python3 -m venv .venv && .venv/bin/pip install -q playwright; }; } && .venv/bin/python test_viewer.py $(if $(LIVE),--live,)
