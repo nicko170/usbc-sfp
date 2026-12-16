@@ -55,8 +55,8 @@ def normalise(text):
 
 
 def export(sch=HW / "opensfp_rev2.kicad_sch", out=None):
-    out = Path(out or HW / "generated" / "netnorm.net")
-    out.parent.mkdir(exist_ok=True)
+    import tempfile
+    out = Path(out or Path(tempfile.mkdtemp(prefix="netnorm-")) / "netnorm.net")
     subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", str(out), str(sch)],
                    check=True, capture_output=True)
     return normalise(out.read_text())

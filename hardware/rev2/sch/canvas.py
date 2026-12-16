@@ -203,34 +203,6 @@ class Page:
     def line(self, *pts, width=0.3):
         self.lines.append(([self._pt(p) for p in pts], width))
 
-    # ---- helpers for common shapes ----------------------------------------------------------------
-    def shunt(self, ref, x, y_top, rot=0, top=None, bottom=None, fields="right"):
-        """Vertical 2-pin part whose upper pin sits on (x, y_top); the lower pin gets its net's power
-        symbol (GND) if it is a rail. Returns (top_pt, bottom_pt)."""
-        p = self.parts[ref]
-        # choose the rotation that puts the requested net on top
-        if top is not None and p.pins["1"] != top and p.pins["2"] == top:
-            rot = 180
-        self.place_pin(ref, "1" if rot == 0 else "2", (x, y_top), rot, fields=fields)
-        lo = "2" if rot == 0 else "1"
-        b = self.P(ref, lo)
-        if self.net(ref, lo) in self.rails and bottom != "none":
-            if self.net(ref, lo) == GND:
-                self.power(GND, b)
-        return (x, y_top), b
-
-    def series(self, ref, a, rot=None, fields="split"):
-        """Horizontal 2-pin part with its left pin on point a; the pin nets decide rot 90/270 when the
-        caller passes the left-hand net in `rot` as a string."""
-        a = self._pt(a)
-        if isinstance(rot, str):
-            rot = 90 if self.net(ref, "1") == rot else 270
-        rot = 90 if rot is None else rot
-        left = "1" if rot == 90 else "2"
-        self.place_pin(ref, left, a, rot, fields=fields)
-        right = "2" if left == "1" else "1"
-        return self.P(ref, left), self.P(ref, right)
-
     # ---- completion + verification ----------------------------------------------------------------
     def _all_pins(self):
         out = []
