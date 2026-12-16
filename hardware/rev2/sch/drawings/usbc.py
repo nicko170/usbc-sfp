@@ -43,6 +43,7 @@ def draw(pg):
     pg.place_pin("U401", "1", (106.68, P("A6")[1]), fields={"ref": (-15.24, -7.62), "val": (-15.24, -5.72)})
     pg.wire((jx, P("A6")[1]), pg.P("U401", "1"))
     pg.wire((jx, P("A7")[1]), (81.28, P("A7")[1]), (81.28, pg.P("U401", "3")[1]), pg.P("U401", "3"))
+    pg.label("USB_C_DM", (jx + 1.27, P("A7")[1]), 0)
     pg.power("VBUS", pg.P("U401", "5"))
     pg.power("GND", pg.P("U401", "2"))
     a = hseries(pg, "R405", (129.54, pg.P("U401", "6")[1]), fields="above")

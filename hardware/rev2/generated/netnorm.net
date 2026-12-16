@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "/root/dev/tid/usbc-sfp-wt/sch/hardware/rev2/opensfp_rev2.kicad_sch")
-    (date "2026-12-16T12:13:17+0100")
+    (date "2026-12-16T12:13:42+0100")
     (tool "Eeschema 9.0.8+1")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
