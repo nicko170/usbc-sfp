@@ -97,6 +97,31 @@ static uint8_t do_sfp_status(mgmt_if_t *m, uint16_t *len) {
     return MGMT_ST_OK;
 }
 
+static uint8_t do_power_status(mgmt_if_t *m, uint16_t *len) {
+    if (!m->power) return MGMT_ST_UNSUPPORTED;
+    mgmt_power_status_t s;
+    memset(&s, 0, sizeof(s));
+    s.cc1_mV = m->power->cc1_mV;
+    s.cc2_mV = m->power->cc2_mV;
+    s.advert = (uint8_t)m->power->advert;
+    s.orient = (uint8_t)m->power->orient;
+    s.host_budget_mw = m->power->host_budget_mw;
+    s.sfp_budget_mw = m->power->sfp_budget_mw;
+    if (m->sfp) {
+        s.sfp_deny = (uint8_t)m->sfp->deny;
+        s.module_max_mw = m->sfp->have_info ? m->sfp->info.max_power_mw : 0;
+    }
+    wr_le16(RESP(m) + 0, s.cc1_mV);
+    wr_le16(RESP(m) + 2, s.cc2_mV);
+    RESP(m)[4] = s.advert; RESP(m)[5] = s.orient; RESP(m)[6] = s.sfp_deny; RESP(m)[7] = 0;
+    wr_le16(RESP(m) + 8, s.host_budget_mw);
+    wr_le16(RESP(m) + 10, s.sfp_budget_mw);
+    wr_le16(RESP(m) + 12, s.module_max_mw);
+    wr_le16(RESP(m) + 14, 0);
+    *len = sizeof(s);
+    return MGMT_ST_OK;
+}
+
 static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
     const uint8_t *p = f->payload;
     const uint16_t n = f->len;
@@ -184,6 +209,10 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
         if (p[1] != 0xFF) sfp_mgmt_set_rate_policy(m->sfp, (sfp_rate_policy_t)p[1]);
         if (p[0] != 0xFF) sfp_mgmt_set_tx_disable(m->sfp, p[0] != 0);
         return MGMT_ST_OK;
+
+    case MGMT_CMD_POWER_STATUS:
+        if (n) return MGMT_ST_BAD_LEN;
+        return do_power_status(m, len);
 
     case MGMT_CMD_FPGA_REG_READ: {
         if (!m->link) return MGMT_ST_UNSUPPORTED;

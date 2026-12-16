@@ -20,6 +20,7 @@
 #include "mgmt_if.h"
 #include "sfp_mgmt.h"
 #include "usb_descriptors.h"
+#include "usbc_power.h"
 
 #include "pico/binary_info.h"
 #include "pico/stdlib.h"
@@ -37,6 +38,7 @@
 #endif
 #define FPGA_SCRATCH_RESET    0x12345678u
 #define LINK_POLL_MS          1000u
+#define POWER_POLL_MS         100u
 
 static struct {
     jtag_core_t    jtag;
@@ -46,6 +48,9 @@ static struct {
     fpga_link_t    link;
     flash_update_t flash;
     mgmt_if_t      mgmt;
+    usbc_power_t   power;
+    uint32_t       power_next;
+    sfp_deny_t     last_deny;
     console_t      con;
     bool           link_up;
     uint32_t       link_next;
@@ -105,6 +110,17 @@ static void djtag_bootloader(void *ctx) {
 static bool link_available(void *ctx) {
     (void)ctx;
     return !g.bridge_open;
+}
+
+/* ---------------------------------------------------------------- USB-C power policy */
+/* Every POWER_POLL_MS: sample CC1/CC2, derive the SFP budget, hand it to the SFP state machine and
+ * gate the cage load switch on the FPGA rails (C3). A budget drop disables TX within one poll. */
+static void service_power(uint32_t now) {
+    if ((int32_t)(now - g.power_next) < 0) return;
+    g.power_next = now + POWER_POLL_MS;
+    usbc_power_sample(&g.power, hal_cc_mV(PIN_USB_CC1_SENSE), hal_cc_mV(PIN_USB_CC2_SENSE));
+    sfp_mgmt_set_host_budget(&g.sfp, usbc_power_sfp_budget_mw(&g.power));
+    sfp_mgmt_set_rails_good(&g.sfp, sfp_power_allowed(fpga_ctrl_rails_good(&g.fpga), &g.sfp));
 }
 
 /* ---------------------------------------------------------------- services */
@@ -226,6 +242,10 @@ static void service_leds(uint32_t now) {
 }
 
 static void log_state_changes(void) {
+    if (g.sfp.deny != g.last_deny) {
+        g.last_deny = g.sfp.deny;
+        LOGI("sfp: deny reason: %s", sfp_deny_name(g.last_deny));
+    }
     static fpga_state_t fs = (fpga_state_t)-1;
     static sfp_state_t ss = (sfp_state_t)-1;
     if (g.fpga.state != fs) {
@@ -261,6 +281,7 @@ static void service(void) {
     service_console_input();
     service_uart_bridge();
     fpga_ctrl_poll(&g.fpga, now);
+    service_power(now);
     sfp_mgmt_poll(&g.sfp, now);
     service_link(now);
     log_state_changes();
@@ -323,6 +344,8 @@ int main(void) {
 
     fpga_ctrl_init(&g.fpga, &hal_fpga_ops, HAL_FPGA_RAILS, hal_fpga_rail_settle_ms, now);
     sfp_mgmt_init(&g.sfp, &hal_sfp_ops, now);
+    usbc_power_init(&g.power);
+    sfp_mgmt_set_rails_good(&g.sfp, false);   /* until the FPGA rails are up (C3) */
 
     fpga_link_ops_t lops = hal_link_ops;
     lops.yield = service_nested;
@@ -340,6 +363,7 @@ int main(void) {
     g.mgmt.fpga_done = hal_fpga_done;
     g.mgmt.fpga_ready = hal_fpga_ready;
     g.mgmt.sfp = &g.sfp;
+    g.mgmt.power = &g.power;
     g.mgmt.link = &g.link;
     g.mgmt.link_available = link_available;
     g.mgmt.build_id = MGMT_BUILD_ID;

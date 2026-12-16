@@ -26,6 +26,7 @@
 #define MGMT_CMD_SFP_STATUS     0x30u  /* - -> mgmt_sfp_status_t */
 #define MGMT_CMD_SFP_READ       0x31u  /* u8 addr7, u8 offset, u8 len -> u8 data[len] */
 #define MGMT_CMD_SFP_CTRL       0x32u  /* u8 tx_disable, u8 rate_policy (0xFF = keep), u16 budget_mw (0 = keep) */
+#define MGMT_CMD_POWER_STATUS   0x33u  /* - -> mgmt_power_status_t */
 #define MGMT_CMD_FPGA_REG_READ  0x40u  /* u32 byte_addr, u8 count (1..32) -> u32 words[count] */
 #define MGMT_CMD_FPGA_REG_WRITE 0x41u  /* u32 byte_addr, u32 words[1..32] -> - */
 
@@ -99,11 +100,22 @@ typedef struct {
     uint32_t insertions;
     uint32_t i2c_errors;
 } mgmt_sfp_status_t;
+typedef struct {
+    uint16_t cc1_mV, cc2_mV;
+    uint8_t  advert;           /* usbc_advert_t: 0 none, 1 default, 2 1.5 A, 3 3.0 A */
+    uint8_t  orient;           /* usbc_orient_t: 0 unknown, 1 CC1, 2 CC2 */
+    uint8_t  sfp_deny;         /* sfp_deny_t */
+    uint8_t  reserved;
+    uint16_t host_budget_mw, sfp_budget_mw;
+    uint16_t module_max_mw;    /* power the inserted module declares (0 = none/unknown) */
+    uint16_t reserved2;
+} mgmt_power_status_t;
 #pragma pack(pop)
 
 _Static_assert(sizeof(mgmt_info_t) == 36, "mgmt_info_t layout");
 _Static_assert(sizeof(mgmt_flash_info_t) == 8, "mgmt_flash_info_t layout");
 _Static_assert(sizeof(mgmt_fpga_status_t) == 20, "mgmt_fpga_status_t layout");
 _Static_assert(sizeof(mgmt_sfp_status_t) == 92, "mgmt_sfp_status_t layout");
+_Static_assert(sizeof(mgmt_power_status_t) == 16, "mgmt_power_status_t layout");
 
 #endif

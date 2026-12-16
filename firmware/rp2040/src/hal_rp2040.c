@@ -98,6 +98,12 @@ uint32_t hal_vbus_mv(void) {
     return raw * 3300u / 4096u * 147u / 47u;      /* 100k/47k divider */
 }
 
+uint16_t hal_cc_mV(int pin) {
+    if (pin < 26 || pin > 29) return 0;
+    adc_select_input((uint)(pin - 26));
+    return (uint16_t)((uint32_t)adc_read() * 3300u / 4096u);   /* CC <= 2.04 V: no divider */
+}
+
 void hal_led(unsigned which, bool on) {
     int pin = which ? PIN_LED_LINK : PIN_LED_STATUS;
     if (pin >= 0) gpio_put((uint)pin, on);

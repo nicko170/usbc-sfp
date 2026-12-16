@@ -33,7 +33,14 @@ target_compile_definitions(test_board_pins_placeholder PRIVATE BOARD_PINS_FORCE_
 add_executable(test_board_pins_generated test_board_pins.c)
 target_include_directories(test_board_pins_generated BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/fixtures)
 
-foreach(t test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
+set(POLICY_SRC ${SRC}/usbc_power.c ${SRC}/sfp_mgmt.c ${SRC}/sfp_ddm.c ${SRC}/mgmt_if.c ${SRC}/frame.c
+               ${SRC}/crc32.c ${SRC}/flash_update.c ${SRC}/spi_nor.c ${SRC}/fpga_ctrl.c ${SRC}/fpga_link.c)
+add_executable(test_power_policy test_power_policy.c ${POLICY_SRC})
+add_executable(test_power_policy_base4000 test_power_policy.c ${SRC}/usbc_power.c)
+target_compile_definitions(test_power_policy_base4000 PRIVATE BASE_OVERRIDE_TEST=1 USBC_BOARD_BASE_MW=4000)
+target_include_directories(test_power_policy_base4000 PRIVATE ${SRC})
+
+foreach(t test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 

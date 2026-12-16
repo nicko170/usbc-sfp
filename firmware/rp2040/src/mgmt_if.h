@@ -11,6 +11,7 @@
 #include "fpga_link.h"
 #include "frame.h"
 #include "sfp_mgmt.h"
+#include "usbc_power.h"
 
 typedef enum { MGMT_REBOOT_NONE = 0, MGMT_REBOOT_APP, MGMT_REBOOT_BOOTSEL } mgmt_reboot_t;
 
@@ -24,6 +25,7 @@ typedef struct {
     bool          (*fpga_done)(void *ctx);    /* live pin reads for FPGA_STATUS (optional) */
     bool          (*fpga_ready)(void *ctx);
     sfp_mgmt_t     *sfp;
+    const usbc_power_t *power;   /* USB-C advert (POWER_STATUS) */
     fpga_link_t    *link;
     bool          (*link_available)(void *ctx);   /* false while the host owns the UART bridge */
     const char     *build_id;

@@ -20,6 +20,7 @@ bool     hal_fpga_done(void *ctx);
 bool     hal_fpga_ready(void *ctx);
 bool     hal_power_good(void *ctx);
 uint32_t hal_vbus_mv(void);
+uint16_t hal_cc_mV(int pin);          /* ADC read of a CC sense pin (12 bit, 3.3 V ref, no divider) */
 void     hal_led(unsigned which, bool on);   /* 0 = status, 1 = link */
 void     hal_fpga_uart_set_baud(uint32_t baud);
 

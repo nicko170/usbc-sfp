@@ -32,7 +32,7 @@ endif()
 
 set(PORTABLE_SOURCES
     src/console.c src/crc32.c src/djtag.c src/flash_update.c src/fpga_ctrl.c src/fpga_link.c
-    src/frame.c src/jtag_core.c src/log.c src/mgmt_if.c src/sfp_ddm.c src/sfp_mgmt.c src/spi_nor.c)
+    src/frame.c src/jtag_core.c src/log.c src/mgmt_if.c src/sfp_ddm.c src/sfp_mgmt.c src/spi_nor.c src/usbc_power.c)
 set(TARGET_SOURCES src/main.c src/hal_rp2040.c src/usb_descriptors.c)
 
 add_executable(opensfp_mgmt ${PORTABLE_SOURCES} ${TARGET_SOURCES})
