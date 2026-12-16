@@ -207,6 +207,15 @@ PATCHES = {
             for r, v in enumerate(rx_crc_residues())})
 """),
     ],
+    "usb3_core.device": [
+        # Endpoints Sequence Numbers reset registered (timings: the control endpoint request
+        # decode -> set_interface/clear_halt/SET_CONFIGURATION -> every endpoint's sequence state):
+        # one cycle later, while the next request to these endpoints follows the control transfer's
+        # Status stage response (microseconds); the link reset still reaches the endpoints directly
+        # (link_reset).
+        ("""            self.comb += ep.reset_seq.eq(link.reset | ep0.reset_seqs |""",
+         """            self.sync += ep.reset_seq.eq(link.reset | ep0.reset_seqs | # OpenSFP: registered."""),
+    ],
     "usb3_pipe.phy": [
         # LTSSM status decodes to the Link Layer registered from the LTSSM next state (pipe_cd None:
         # same cycle as the comb decode of the state, one LUT level and the decode fan-out off the
