@@ -15,7 +15,7 @@ fail=0
 run() { # name expected-exit expected-regexes(;-separated) forbidden-regex  [env...]
     local name=$1 want_rc=$2 want=$3 deny=$4; shift 4
     local out rc
-    out=$(env "$@" LD_PRELOAD="$SHIM" timeout 30 "$OFL" -c dirtyJtag --vid 0x1209 --pid 0x0002 --detect 2>&1)
+    out=$(env "$@" LD_PRELOAD="$SHIM" timeout 30 "$OFL" -c dirtyJtag --vid 0x1209 --pid 0x10ad --detect 2>&1)
     rc=$?
     if [ $rc -ne "$want_rc" ]; then echo "FAIL $name: exit $rc (want $want_rc)"; echo "$out"; fail=1; return; fi
     local IFS=';'

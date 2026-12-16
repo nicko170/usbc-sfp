@@ -1,5 +1,5 @@
 # OpenSFP-USB rev2 RP2040 management device (DirtyJTAG + mgmt vendor interfaces, reset interface).
 # Install: sudo cp 99-opensfp-mgmt.rules /etc/udev/rules.d/ && sudo udevadm control --reload
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0002", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="10ad", MODE="0660", TAG+="uaccess"
 # RP2040 BOOTSEL ROM (UF2 / picotool)
 SUBSYSTEM=="usb", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="0003", MODE="0660", TAG+="uaccess"

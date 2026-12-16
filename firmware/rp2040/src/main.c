@@ -1,7 +1,7 @@
 /* OpenSFP-USB rev2 — RP2040 management MCU firmware.
  *
  * Single cooperative main loop (no RTOS). USB (TinyUSB) composite device:
- *   DirtyJTAG probe for the GW5AT-15 (openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002),
+ *   DirtyJTAG probe for the GW5AT-15 (openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad),
  *   CDC console/log, CDC <-> FPGA UART bridge (LiteX UARTBone), management vendor interface
  *   (FPGA config-flash update, FPGA/SFP control + status), pico-sdk reset interface (picotool).
  * Subsystems: sfp_mgmt (SFF-8472), fpga_ctrl (power sequencing, RECONFIG_N/READY/DONE, flash
