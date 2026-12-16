@@ -9,8 +9,10 @@ data, never by an autorouter. A pair's `path` is a list of steps, applied in ord
                                             the class gap from scripts/impedance.GEOMETRY
   {via: pn|p|n, stitch: [[x,y]..]}          via at the current end of the leg(s) (layer change), plus GND
                                             stitching vias (owner rule: a return via at every layer change)
-  {jump: {p: [x,y], n: [x,y]}, p_net, n_net} through a series part (AC cap, ESD, 0R): no copper; optional
-                                            new net names after the part
+  {jump: {p: [x,y], n: [x,y]}, p_net, n_net} through a series part (AC cap, 0R): no copper; optional
+                                            new net names after the part. `bridge: true`: flow-through ESD
+                                            (TPD4E05U06 NC pins carry the line, TI SLVSBO7O layout): straight
+                                            copper under the body from pad to pad
   {vip: pn}                                 via-in-pad at the leg end (connector pads reached from L6)
   `tune: true` on a straight 2-point `c` step: intra-pair skew is removed there by 45-degree bumps on the
   shorter leg, pointing away from its partner (the pair is laid once, measured, then laid for real)
@@ -178,6 +180,8 @@ def lay_pair(board, name, spec, report, tune=None, dry=False):
                     made.append(via(board, "GND", *s, locked=True))
         elif "jump" in st:
             for k in ("p", "n"):
+                if st.get("bridge"):            # flow-through part: the line continues under the body
+                    add_points(k, legs[k].layer, [st["jump"][k]])
                 legs[k].pos = tuple(map(float, st["jump"][k]))
                 if st.get(f"{k}_net"):
                     legs[k].net = find_net(board, st[f"{k}_net"])

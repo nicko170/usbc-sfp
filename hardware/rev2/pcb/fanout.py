@@ -68,6 +68,8 @@ class Obstacles:
                 self.add_seg(LNAME.get(t.GetLayer()), a, b, pcbnew.ToMM(t.GetWidth()) / 2, t.GetNetname())
         for fp in board.GetFootprints():
             for p in fp.Pads():
+                if not p.IsOnCopperLayer():          # paste-only apertures (QFN EP windows) are no copper
+                    continue
                 if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
                     bb = p.GetBoundingBox()
                     x0, y0 = to_board(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))

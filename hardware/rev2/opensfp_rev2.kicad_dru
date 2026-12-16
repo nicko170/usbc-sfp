@@ -66,3 +66,9 @@
 (rule "100-ohm pair neck"
 	(condition "A.NetClass == 'SFP_HS' && B.NetClass == 'SFP_HS'")
 	(constraint clearance (min 0.14mm)))
+
+# Lane-3 loopback (DNP 0R bridge R301/R302, test only): the P->P / N->N U-turn of the RX leg next to the
+# bridge pads closes to 0.098 mm between P and N (ledger ruling: 1.35 mm skew, test lane only). JLC 0.09 mm.
+(rule "lane-3 loopback U-turn"
+	(condition "A.NetName == '/fpga_serdes_clk/TEST_LANE3_RX_P' && B.NetName == '/fpga_serdes_clk/TEST_LANE3_RX_N'")
+	(constraint clearance (min 0.09mm)))

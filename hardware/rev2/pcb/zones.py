@@ -21,17 +21,24 @@ sys.path[:0] = [str(HW / "pcb")]
 from geom import H, LAYER, W, mm, net, pt  # noqa: E402
 
 EDGE_IN = 0.3            # JLC copper-to-edge (DRU)
-ZONE_CLR = 0.2
+ZONE_CLR = 0.2           # signal-layer GND pours
 MIN_W = 0.15
+# inner planes: the DRC rules set the real antipads (hole-to-copper 0.2 mm outside the BGA, 0.1 mm + 0.075 mm
+# copper inside it); a 0.2 mm zone clearance would void the whole plane under the 0.5 mm-pitch ball field
+# (0.65 mm antipads at 0.5 mm pitch) and cut every CORE ball off its plane
+PLANE_CLR = 0.075         # = the DRU's BGA_FANOUT copper clearance; outside it the DRU rules dominate
+PLANE_MIN_W = 0.08        # webs between 0.5 mm-pitch vias: 0.5 - 2 x (0.125 + 0.075) = 0.1 mm
+BGA_MARGIN = 0.3          # BGA_FANOUT rule area: ball field + 0.3 mm (the escape-via ring stays outside)
 
 # L4 power regions (board mm polygons); priority: higher wins where they overlap
 CORE = [(40.4, 0.4), (66.9, 0.4), (66.9, 7.3), (62.6, 7.3), (62.6, 11.6), (60.3, 11.6), (60.3, 19.0),
         (44.6, 19.0), (44.6, 25.2), (40.4, 25.2)]
-AQ = [(47.9, 12.12), (54.05, 12.12), (54.05, 15.15), (59.7, 15.15), (59.7, 17.6), (53.4, 17.6), (53.4, 14.0),
+# AQ's decap leg starts at x 55.45 so the CORE decaps C131/C128 (x 53.95/54.95) stay on the CORE plane
+AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 17.6), (55.45, 17.6), (55.45, 14.0),
       (47.9, 14.0)]
 
 
-def _zone(board, netname, layer, poly, prio=0, name=None):
+def _zone(board, netname, layer, poly, prio=0, name=None, clr=ZONE_CLR, min_w=MIN_W):
     z = pcbnew.ZONE(board)
     z.SetLayer(LAYER[layer])
     z.SetNet(net(board, netname))
@@ -40,8 +47,8 @@ def _zone(board, netname, layer, poly, prio=0, name=None):
     for x, y in poly:
         ol.Append(pt(x, y))
     z.SetAssignedPriority(prio)
-    z.SetLocalClearance(mm(ZONE_CLR))
-    z.SetMinThickness(mm(MIN_W))
+    z.SetLocalClearance(mm(clr))
+    z.SetMinThickness(mm(min_w))
     z.SetPadConnection(pcbnew.ZONE_CONNECTION_THT_THERMAL)
     z.SetThermalReliefGap(mm(0.25))
     z.SetThermalReliefSpokeWidth(mm(0.3))
@@ -91,20 +98,43 @@ def board_rect(inset=EDGE_IN):
 def planes(board):
     for lid in (pcbnew.In1_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu):
         board.SetLayerType(lid, pcbnew.LT_POWER)
-    _zone(board, "GND", "In1.Cu", board_rect(), 0, "L2_GND")
-    _zone(board, "GND", "In4.Cu", board_rect(), 0, "L5_GND")
-    _zone(board, "0V9_CORE", "In3.Cu", CORE, 2, "L4_0V9_CORE")
-    _zone(board, "0V9_AQ", "In3.Cu", AQ, 3, "L4_0V9_AQ")
+    pl = dict(clr=PLANE_CLR, min_w=PLANE_MIN_W)
+    _zone(board, "GND", "In1.Cu", board_rect(), 0, "L2_GND", **pl)
+    _zone(board, "GND", "In4.Cu", board_rect(), 0, "L5_GND", **pl)
+    _zone(board, "0V9_CORE", "In3.Cu", CORE, 2, "L4_0V9_CORE", **pl)
+    _zone(board, "0V9_AQ", "In3.Cu", AQ, 3, "L4_0V9_AQ", **pl)
 
 
 def pours(board):
     # L4 GND fill is added after routing: Specctra has no zone priority, so Freerouting must only see the
     # CORE / AQ planes on In3
-    _zone(board, "GND", "In3.Cu", board_rect(), 0, "L4_GND")
+    _zone(board, "GND", "In3.Cu", board_rect(), 0, "L4_GND", clr=PLANE_CLR, min_w=PLANE_MIN_W)
     for layer in ("F.Cu", "In2.Cu", "B.Cu"):
         _zone(board, "GND", layer, board_rect(), 0, f"{layer}_GND")
 
 
+def bga_area(board, fps):
+    """the rule area the .kicad_dru's BGA_FANOUT rules refer to (JLC: 3 mil and 0.1 mm hole clearance in BGA
+    fan-outs); it restricts nothing itself"""
+    from geom import to_board
+    xs, ys = zip(*(to_board(p.GetPosition()) for p in fps["U1"].Pads()))
+    m = BGA_MARGIN
+    z = pcbnew.ZONE(board)
+    z.SetIsRuleArea(True)
+    for f in (z.SetDoNotAllowCopperPour, z.SetDoNotAllowTracks, z.SetDoNotAllowVias, z.SetDoNotAllowPads,
+              z.SetDoNotAllowFootprints):
+        f(False)
+    z.SetLayerSet(pcbnew.LSET.AllCuMask())
+    z.SetZoneName("BGA_FANOUT")
+    ol = z.Outline()
+    ol.NewOutline()
+    for x, y in ((min(xs) - m, min(ys) - m), (max(xs) + m, min(ys) - m), (max(xs) + m, max(ys) + m),
+                 (min(xs) - m, max(ys) + m)):
+        ol.Append(pt(x, y))
+    board.Add(z)
+
+
 def apply(board, fps):
     planes(board)
+    bga_area(board, fps)
     ac_cap_voids(board, fps)
