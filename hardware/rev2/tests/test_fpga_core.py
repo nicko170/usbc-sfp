@@ -58,7 +58,6 @@ def test_flash_bus_shared(net):
         assert _pull(net, f[pin], "4.7k", "3V3"), pin
 
 
-@pytest.mark.xfail(strict=True, reason="SERDES_Q0 unit is placed by Task 6 (fpga_serdes_clk)")
 def test_all_balls_accounted(net):
     u1 = net.ball_nets("U1")
     assert set(u1) == {r["ball"] for r in ROWS}, sorted({r["ball"] for r in ROWS} - set(u1))

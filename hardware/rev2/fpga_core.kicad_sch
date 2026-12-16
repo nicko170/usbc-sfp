@@ -3416,16 +3416,26 @@
 		(at 71.12 63.5)
 		(uuid "c4da8001-3ae5-b74f-3252-f057402a4012")
 	)
-	(label "CLK_FABRIC"
+	(global_label "CLK_FABRIC"
+		(shape bidirectional)
 		(at 71.12 66.04 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "c4d1ac2e-584b-63ed-1749-88da54b0b90c")
+		(uuid "7d3737a4-6e95-ca09-1ac2-8d10935cf870")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 66.04 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(no_connect
 		(at 71.12 68.58)
