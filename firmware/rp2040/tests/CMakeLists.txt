@@ -28,7 +28,12 @@ add_executable(test_mgmt test_mgmt.c
                ${SRC}/log.c ${SRC}/mgmt_if.c ${SRC}/frame.c ${SRC}/crc32.c ${SRC}/flash_update.c
                ${SRC}/spi_nor.c ${SRC}/jtag_core.c ${SRC}/djtag.c tap_sim.c)
 
-foreach(t test_sfp_ddm test_jtag test_flash_update test_mgmt)
+add_executable(test_board_pins_placeholder test_board_pins.c)
+target_compile_definitions(test_board_pins_placeholder PRIVATE BOARD_PINS_FORCE_PLACEHOLDER=1)
+add_executable(test_board_pins_generated test_board_pins.c)
+target_include_directories(test_board_pins_generated BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/fixtures)
+
+foreach(t test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 

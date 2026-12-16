@@ -72,7 +72,6 @@ void hal_init(void) {
     in_init(PIN_FLASH_SCK, false);
     in_init(PIN_FLASH_MOSI, false);
     in_init(PIN_FLASH_MISO, false);
-    out_init(PIN_FLASH_MUX_OE, false);
     spi_init(FLASH_SPI, FLASH_SPI_HZ);
     spi_set_format(FLASH_SPI, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
 
@@ -86,15 +85,15 @@ void hal_init(void) {
     out_init(PIN_LED_STATUS, false);
     out_init(PIN_LED_LINK, false);
 
-    if (PIN_VBUS_SENSE_ADC >= 26) {
-        adc_init();
-        adc_gpio_init(PIN_VBUS_SENSE_ADC);
-    }
+    adc_init();
+    adc_gpio_init(PIN_USB_CC1_SENSE);
+    adc_gpio_init(PIN_USB_CC2_SENSE);
+    if (PIN_VBUS_SENSE >= 26) adc_gpio_init(PIN_VBUS_SENSE);
 }
 
 uint32_t hal_vbus_mv(void) {
-    if (PIN_VBUS_SENSE_ADC < 26) return 0;
-    adc_select_input(PIN_VBUS_SENSE_ADC - 26);
+    if (PIN_VBUS_SENSE < 26) return 0;
+    adc_select_input(PIN_VBUS_SENSE - 26);
     uint32_t raw = adc_read();                    /* 12 bit, 3.3 V ref */
     return raw * 3300u / 4096u * 147u / 47u;      /* 100k/47k divider */
 }
@@ -170,9 +169,7 @@ static void fpga_flash_bus(void *ctx, bool own) {
         gpio_set_function(PIN_FLASH_SCK, GPIO_FUNC_SPI);
         gpio_set_function(PIN_FLASH_MOSI, GPIO_FUNC_SPI);
         gpio_set_function(PIN_FLASH_MISO, GPIO_FUNC_SPI);
-        if (PIN_FLASH_MUX_OE >= 0) gpio_put(PIN_FLASH_MUX_OE, 1);
     } else {
-        if (PIN_FLASH_MUX_OE >= 0) gpio_put(PIN_FLASH_MUX_OE, 0);
         in_init(PIN_FLASH_SCK, false);
         in_init(PIN_FLASH_MOSI, false);
         in_init(PIN_FLASH_MISO, false);

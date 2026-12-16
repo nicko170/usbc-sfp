@@ -17,7 +17,7 @@ test:
 	cmake -S tests -B tests/build $(GEN) >/dev/null && cmake --build tests/build
 	cd tests/build && ctest --output-on-failure
 
-ci: test firmware
+ci: clean test firmware
 
 clean:
 	rm -rf build tests/build
