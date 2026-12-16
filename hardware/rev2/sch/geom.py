@@ -141,7 +141,7 @@ def label_box(kind, text, x, y, angle, size=1.27):
         if angle == 90:
             return (x - H - off, y - L, x - off, y)
         return (x - H - off, y, x - off, y + L)
-    L, H = w + 2.2 * size, 2.1 * size
+    L, H = w + 2.2 * size, 1.9 * size
     if angle == 0:
         return (x, y - H / 2, x + L, y + H / 2)
     if angle == 180:

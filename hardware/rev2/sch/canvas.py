@@ -385,7 +385,7 @@ class Page:
             a, b = max(hs, key=lambda s: abs(s[0][0] - s[1][0]))
             x0, x1 = sorted((a[0], b[0]))
             w = geom.text_w(net) + 1.0
-            x = snap(x0 + 1.27) if x1 - x0 >= w + 2.54 else snap((x0 + x1) / 2 - w / 2)
+            x = snap(x0 + 1.27) if x1 - x0 >= w + 2.54 else x0
             self.names.append((net, x, a[1], 0))
             return
         vs = [s for s in segs if s[0][0] == s[1][0]]

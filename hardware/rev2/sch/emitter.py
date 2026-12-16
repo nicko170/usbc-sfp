@@ -195,7 +195,8 @@ def field_positions(part, unit, x, y, rot, mode):
     cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
     if mode == "auto":
         if _two_pin(part):
-            mode = "right" if rot in (0, 180) else "split"
+            pp = [geom.to_sch(x, y, rot, px, py) for _n, _nm, _t, px, py, _a, u, _h in symbol_pins(part.lib_id)]
+            mode = "right" if abs(pp[0][0] - pp[-1][0]) < 1e-6 else "split"
         else:
             mode = "nw"
     if isinstance(mode, dict):
@@ -213,6 +214,12 @@ def field_positions(part, unit, x, y, rot, mode):
     if mode == "below":
         return [(cx, by1 + g + 0.4, "center"), (cx, by1 + g + 0.4 + p, "center")]
     ex0, ey0, ex1, ey1 = geom.place_box(pin_extent(part.lib_id, unit), x, y, rot)
+    # pin numbers are drawn above horizontal pins: keep clear of a top-row pin's number
+    for _n, _nm, _t, px, py, a, u, _h in symbol_pins(part.lib_id):
+        sx, sy = geom.to_sch(x, y, rot, px, py)
+        if u in (0, unit) and abs(sy - ey0) < 1e-6 and (a + rot) % 180 == 0:
+            ey0 -= 1.27
+            break
     if mode == "nw":
         return [(bx0, ey0 - g - 0.4 - p, "left"), (bx0, ey0 - g - 0.4, "left")]
     if mode == "ne":
@@ -309,7 +316,7 @@ def _label_node(kind, net, x, y, ang, seed, shape="passive"):
 
 def title_block(title, sheet_title=""):
     return ["title_block", ["title", Q(title)], ["date", Q(DATE)], ["rev", Q(REV)], ["company", Q(COMPANY)],
-            ["comment", 1, Q(LICENCE)], ["comment", 2, Q(sheet_title)], ["comment", 3, Q(GENERATED)]]
+            ["comment", 1, Q(LICENCE)], ["comment", 2, Q(GENERATED)]]
 
 
 def draw_page(sheet, global_nets, rails):
