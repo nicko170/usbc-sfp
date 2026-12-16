@@ -1,0 +1,477 @@
+/* Host tests: SFP cage state machine, FPGA power/config control, UARTBone side channel,
+ * console and log plumbing.
+ * MIT License
+ */
+#include "console.h"
+#include "fpga_ctrl.h"
+#include "fpga_link.h"
+#include "log.h"
+#include "mgmt_if.h"
+#include "mgmt_proto.h"
+#include "sfp_mgmt.h"
+#include "unit.h"
+
+#include <string.h>
+
+/* ------------------------------------------------------------------ fake SFP cage */
+static struct {
+    bool     present, tx_fault, rx_los, tx_disable, rs0, rs1, power;
+    uint8_t  a0[256], a2[256];
+    bool     i2c_fail;
+    int      tx_disable_edges;
+} cage;
+
+static void put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+
+static void cage_module(uint8_t power_opt, bool ten_g) {
+    memset(cage.a0, 0, sizeof cage.a0);
+    memset(cage.a2, 0, sizeof cage.a2);
+    uint8_t *a0 = cage.a0;
+    a0[0] = 0x03; a0[2] = 0x07; a0[3] = ten_g ? 0x10 : 0x00; a0[12] = ten_g ? 0x67 : 0x0D;
+    memcpy(&a0[20], "ACME OPTICS     ", 16);
+    memcpy(&a0[40], "SFP-10G-SR      ", 16);
+    memcpy(&a0[68], "SN0001          ", 16);
+    put16(&a0[60], 850);
+    a0[64] = power_opt;
+    a0[92] = 0x68;
+    a0[93] = 0x08;                                   /* soft rate select implemented */
+    uint8_t s = 0;
+    for (int i = 0; i < 63; i++) s = (uint8_t)(s + a0[i]);
+    a0[63] = s;
+    s = 0;
+    for (int i = 64; i < 95; i++) s = (uint8_t)(s + a0[i]);
+    a0[95] = s;
+    put16(&cage.a2[96], 0x1980);                     /* 25.5 C */
+    put16(&cage.a2[98], 33000);
+    put16(&cage.a2[104], 5000);
+}
+
+static int c_i2c_read(void *ctx, uint8_t a, uint8_t off, uint8_t *buf, size_t len) {
+    (void)ctx;
+    if (cage.i2c_fail || !cage.present || !cage.power) return -1;
+    const uint8_t *m = a == 0x50 ? cage.a0 : a == 0x51 ? cage.a2 : NULL;
+    if (!m || off + len > 256) return -1;
+    memcpy(buf, m + off, len);
+    return 0;
+}
+static int c_i2c_write(void *ctx, uint8_t a, uint8_t off, const uint8_t *buf, size_t len) {
+    (void)ctx;
+    if (cage.i2c_fail || !cage.present || a != 0x51 || off + len > 256) return -1;
+    memcpy(cage.a2 + off, buf, len);
+    return 0;
+}
+static bool c_abs(void *ctx) { (void)ctx; return !cage.present; }
+static bool c_fault(void *ctx) { (void)ctx; return cage.tx_fault; }
+static bool c_los(void *ctx) { (void)ctx; return cage.rx_los; }
+static void c_txdis(void *ctx, bool d) {
+    (void)ctx;
+    if (d != cage.tx_disable) cage.tx_disable_edges++;
+    cage.tx_disable = d;
+    if (d) cage.tx_fault = false;            /* the fault clears on reset */
+}
+static void c_rs(void *ctx, bool a, bool b) { (void)ctx; cage.rs0 = a; cage.rs1 = b; }
+static void c_pwr(void *ctx, bool on) { (void)ctx; cage.power = on; }
+
+static const sfp_mgmt_ops_t cage_ops = {
+    .ctx = NULL, .i2c_read = c_i2c_read, .i2c_write = c_i2c_write, .mod_abs = c_abs, .tx_fault = c_fault,
+    .rx_los = c_los, .set_tx_disable = c_txdis, .set_rate_select = c_rs, .set_power = c_pwr,
+};
+
+static sfp_mgmt_t S;
+static uint32_t T;
+static void run_sfp(uint32_t ms) { for (uint32_t i = 0; i < ms; i++) sfp_mgmt_poll(&S, ++T); }
+
+static void test_sfp_insert_remove(void) {
+    memset(&cage, 0, sizeof cage);
+    cage_module(0x02, true);
+    T = 0;
+    sfp_mgmt_init(&S, &cage_ops, T);
+    CHECK(cage.tx_disable);
+    run_sfp(10);
+    CHECK_EQ(S.state, SFP_ST_ABSENT);
+    cage.present = true;
+    run_sfp(SFP_DEBOUNCE_MS / 2);
+    CHECK_EQ(S.state, SFP_ST_DEBOUNCE);
+    CHECK(!cage.power);
+    run_sfp(SFP_DEBOUNCE_MS);
+    CHECK_EQ(S.state, SFP_ST_POWERING);
+    CHECK(cage.power && cage.tx_disable);
+    run_sfp(SFP_T_INIT_MS + 5);
+    CHECK_EQ(S.state, SFP_ST_READY);
+    CHECK(S.have_info && S.have_ddm);
+    CHECK(strcmp(S.info.vendor_name, "ACME OPTICS") == 0);
+    CHECK(!cage.tx_disable);                            /* laser enabled once identified */
+    CHECK(cage.rs0 && cage.rs1);                        /* 10G -> rate select high */
+    CHECK(cage.a2[110] & SFP_SC_SOFT_RS0);              /* soft RS written too */
+    CHECK(cage.a2[118] & SFP_EXT_SOFT_RS1);
+    CHECK(cage.a2[118] & SFP_EXT_POWER_LEVEL_SELECT);   /* level 2 requested */
+    CHECK_EQ(S.ddm.temp_mC, 25500);
+    put16(&cage.a2[96], 0x1A00);                        /* 26 C, picked up by the next poll */
+    run_sfp(SFP_POLL_MS + 1);
+    CHECK_EQ(S.ddm.temp_mC, 26000);
+
+    sfp_mgmt_set_tx_disable(&S, true);
+    CHECK(cage.tx_disable);
+    sfp_mgmt_set_tx_disable(&S, false);
+    CHECK(!cage.tx_disable);
+    sfp_mgmt_set_rate_policy(&S, SFP_RATE_LOW);
+    CHECK(!cage.rs0 && !(cage.a2[110] & SFP_SC_SOFT_RS0));
+
+    cage.present = false;                               /* yank it */
+    run_sfp(1);
+    CHECK_EQ(S.state, SFP_ST_ABSENT);
+    CHECK(cage.tx_disable && !cage.power && !S.have_info);
+    CHECK_EQ(S.insertions, 1);
+}
+
+static void test_sfp_power_budget(void) {
+    memset(&cage, 0, sizeof cage);
+    cage_module(0x22, false);                           /* level 3 (2 W), 1G */
+    T = 0;
+    sfp_mgmt_init(&S, &cage_ops, T);
+    cage.present = true;
+    run_sfp(SFP_DEBOUNCE_MS + SFP_T_INIT_MS + 10);
+    CHECK_EQ(S.state, SFP_ST_READY);
+    CHECK(S.power_denied);
+    CHECK(cage.tx_disable);
+    CHECK(!cage.rs0);                                   /* 1G module -> rate low */
+    CHECK(!(cage.a2[118] & SFP_EXT_POWER_LEVEL_SELECT));
+    sfp_mgmt_set_power_budget(&S, 2000);
+    CHECK(!S.power_denied && !cage.tx_disable);
+    CHECK(cage.a2[118] & SFP_EXT_POWER_LEVEL_SELECT);
+}
+
+static void test_sfp_tx_fault_recovery(void) {
+    memset(&cage, 0, sizeof cage);
+    cage_module(0x00, true);
+    T = 0;
+    sfp_mgmt_init(&S, &cage_ops, T);
+    cage.present = true;
+    run_sfp(SFP_DEBOUNCE_MS + SFP_T_INIT_MS + 10);
+    CHECK(!cage.tx_disable);
+    int e0 = cage.tx_disable_edges;
+    for (unsigned k = 0; k < SFP_FAULT_RETRIES; k++) {
+        cage.tx_fault = true;
+        run_sfp(3);                                     /* pulse >= t_reset, then re-enabled */
+        CHECK(!cage.tx_disable);
+        run_sfp(SFP_T_INIT_MS + 2);
+    }
+    CHECK_EQ(cage.tx_disable_edges - e0, 2 * (int)SFP_FAULT_RETRIES);
+    cage.tx_fault = true;                               /* one more: give up, latch off */
+    run_sfp(2);
+    CHECK(cage.tx_disable && S.user_tx_disable);
+    CHECK_EQ(S.tx_faults, SFP_FAULT_RETRIES + 1);
+}
+
+static void test_sfp_i2c_failure(void) {
+    memset(&cage, 0, sizeof cage);
+    cage_module(0x00, true);
+    T = 0;
+    sfp_mgmt_init(&S, &cage_ops, T);
+    cage.present = true;
+    cage.i2c_fail = true;
+    run_sfp(SFP_DEBOUNCE_MS + SFP_T_INIT_MS + SFP_ID_RETRIES * SFP_ID_RETRY_MS + 10);
+    CHECK_EQ(S.state, SFP_ST_ERROR);
+    CHECK(cage.tx_disable);
+    cage.i2c_fail = false;
+    run_sfp(SFP_ERROR_RETRY_MS + 10);
+    CHECK_EQ(S.state, SFP_ST_READY);
+}
+
+/* ------------------------------------------------------------------ fake FPGA board */
+static struct {
+    bool rail[2], pg_ok, reconfig_low, ready_low, done, bus_rp;
+    char log[512];
+} B;
+
+static void ev(const char *s) { strncat(B.log, s, sizeof(B.log) - strlen(B.log) - 1); }
+static void b_rail(void *c, unsigned r, bool on) {
+    (void)c; B.rail[r] = on;
+    char t[16]; snprintf(t, sizeof t, "R%u%c ", r, on ? '+' : '-'); ev(t);
+}
+static bool b_pg(void *c) { (void)c; return B.pg_ok && B.rail[0] && B.rail[1]; }
+static void b_reconf(void *c, bool low) { (void)c; if (low != B.reconfig_low) ev(low ? "RN- " : "RN+ "); B.reconfig_low = low; if (low) B.done = false; }
+static void b_ready(void *c, bool low) { (void)c; if (low != B.ready_low) ev(low ? "RDY- " : "RDY+ "); B.ready_low = low; }
+static bool b_done(void *c) { (void)c; return B.done; }
+static bool b_rdy(void *c) { (void)c; return !B.ready_low; }
+static void b_bus(void *c, bool rp) { (void)c; if (rp != B.bus_rp) ev(rp ? "BUS-RP " : "BUS-FPGA "); B.bus_rp = rp; }
+
+static const fpga_ctrl_ops_t board_ops = {
+    .ctx = NULL, .set_rail = b_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
+    .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus,
+};
+
+static fpga_ctrl_t F;
+static void run_fpga(uint32_t ms) { for (uint32_t i = 0; i < ms; i++) fpga_ctrl_poll(&F, ++T); }
+
+static void fpga_setup(void) {
+    memset(&B, 0, sizeof B);
+    B.pg_ok = true;
+    T = 0;
+    static const uint16_t settle[2] = { 5, 7 };
+    fpga_ctrl_init(&F, &board_ops, 2, settle, T);
+    B.log[0] = 0;
+}
+
+static void test_fpga_power_sequence(void) {
+    fpga_setup();
+    fpga_ctrl_power(&F, true);
+    run_fpga(1);
+    CHECK(B.rail[0] && !B.rail[1]);
+    run_fpga(3);
+    CHECK(!B.rail[1]);                                  /* AUX settle (5 ms) not over */
+    run_fpga(3);
+    CHECK(B.rail[1]);
+    CHECK(strcmp(B.log, "R0+ R1+ ") == 0);
+    run_fpga(10);
+    CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+    B.done = true;
+    run_fpga(1);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    CHECK_EQ(F.configs_ok, 1);
+
+    B.log[0] = 0;
+    B.pg_ok = false;                                    /* brown-out */
+    run_fpga(1);
+    CHECK_EQ(F.state, FPGA_ST_FAULT);
+    CHECK(strcmp(B.log, "R1- R0- ") == 0);              /* reverse order */
+    CHECK_EQ(F.power_faults, 1);
+    run_fpga(100);
+    CHECK_EQ(F.state, FPGA_ST_FAULT);                   /* latched */
+    B.pg_ok = true;
+    fpga_ctrl_power(&F, true);
+    run_fpga(30);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);                 /* B.done still true */
+}
+
+static void test_fpga_pg_timeout_and_config_timeout(void) {
+    fpga_setup();
+    B.pg_ok = false;
+    fpga_ctrl_power(&F, true);
+    run_fpga(5 + 7 + FPGA_PG_TIMEOUT_MS + 5);
+    CHECK_EQ(F.state, FPGA_ST_FAULT);
+    CHECK(!B.rail[0] && !B.rail[1]);
+
+    fpga_setup();
+    fpga_ctrl_power(&F, true);
+    run_fpga(20);
+    CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+    run_fpga(FPGA_CONFIG_TIMEOUT_MS + 1);
+    CHECK_EQ(F.state, FPGA_ST_CONFIG_FAILED);           /* empty flash */
+    B.done = true;                                      /* ... then loaded over JTAG */
+    run_fpga(1);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    B.done = false;                                     /* JTAG erase SRAM: not a failure */
+    run_fpga(FPGA_CONFIG_TIMEOUT_MS * 2);
+    CHECK_EQ(F.state, FPGA_ST_UNCONFIGURED);
+}
+
+static void test_fpga_reconfig_pulse(void) {
+    fpga_setup();
+    fpga_ctrl_power(&F, true);
+    B.done = true;
+    run_fpga(20);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    B.log[0] = 0;
+    fpga_ctrl_reconfigure(&F);
+    CHECK(B.reconfig_low);
+    run_fpga(FPGA_RECONFIG_PULSE_MS + 1);
+    CHECK(!B.reconfig_low);
+    CHECK(strcmp(B.log, "RN- RN+ ") == 0);
+    CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+    B.done = true;
+    run_fpga(1);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+}
+
+static void test_fpga_flash_hold_order(void) {
+    fpga_setup();
+    CHECK(!fpga_ctrl_hold(&F));                         /* refused while unpowered */
+    CHECK_EQ(F.state, FPGA_ST_OFF);
+    fpga_ctrl_power(&F, true);
+    B.done = true;
+    run_fpga(20);
+    B.log[0] = 0;
+    CHECK(!fpga_ctrl_hold(&F));
+    CHECK(B.reconfig_low && B.ready_low && !B.bus_rp);  /* FPGA held, bus not yet ours */
+    run_fpga(1);
+    CHECK(!fpga_ctrl_hold(&F));
+    run_fpga(FPGA_HOLD_SETTLE_MS);
+    CHECK(fpga_ctrl_hold(&F));
+    CHECK(B.bus_rp && fpga_ctrl_flash_owned(&F));
+    fpga_ctrl_release(&F, true);
+    /* bus released BEFORE the FPGA may start driving MSPI again */
+    CHECK(strcmp(B.log, "RN- RDY- BUS-RP BUS-FPGA RDY+ RN+ ") == 0);
+    CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+    B.done = true;
+    run_fpga(1);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+
+    /* power-off while holding hands the bus back first */
+    fpga_ctrl_hold(&F);
+    run_fpga(FPGA_HOLD_SETTLE_MS + 1);
+    CHECK(B.bus_rp);
+    B.log[0] = 0;
+    fpga_ctrl_power(&F, false);
+    CHECK(strncmp(B.log, "BUS-FPGA ", 9) == 0);
+}
+
+/* ------------------------------------------------------------------ UARTBone */
+static struct { uint8_t tx[64]; size_t txn; uint8_t rx[64]; size_t rxn, rxpos; uint32_t ms; bool silent; } U;
+static void u_write(void *c, const uint8_t *b, size_t n) {
+    (void)c;
+    memcpy(U.tx + U.txn, b, n);
+    U.txn += n;
+    if (!U.silent && U.tx[0] == UARTBONE_CMD_READ_INCR && U.txn >= 6) {   /* gateware answers */
+        uint32_t cnt = U.tx[1];
+        for (uint32_t i = 0; i < cnt; i++) {
+            uint32_t w = 0xA0000000u + i;
+            U.rx[U.rxn++] = (uint8_t)(w >> 24); U.rx[U.rxn++] = (uint8_t)(w >> 16);
+            U.rx[U.rxn++] = (uint8_t)(w >> 8);  U.rx[U.rxn++] = (uint8_t)w;
+        }
+    }
+}
+static size_t u_read(void *c, uint8_t *b, size_t n) {
+    (void)c;
+    size_t k = 0;
+    if (U.rxpos < U.rxn) b[k++] = U.rx[U.rxpos++];   /* trickle one byte per call */
+    (void)n;
+    return k;
+}
+static uint32_t u_ms(void *c) { (void)c; return U.ms++; }
+
+static void test_uartbone(void) {
+    uint8_t b[64];
+    CHECK_EQ(uartbone_encode_read(b, sizeof b, 0x00000004, 1, true), 6);
+    static const uint8_t r[6] = { 0x02, 0x01, 0x00, 0x00, 0x00, 0x01 };   /* word address 1 */
+    CHECK(memcmp(b, r, 6) == 0);
+    uint32_t w[2] = { 0x12345678u, 0xCAFEF00Du };
+    CHECK_EQ(uartbone_encode_write(b, sizeof b, 0xF0000800u, w, 2, false), 14);
+    static const uint8_t wr[14] = { 0x03, 0x02, 0x3C, 0x00, 0x02, 0x00,
+                                    0x12, 0x34, 0x56, 0x78, 0xCA, 0xFE, 0xF0, 0x0D };
+    CHECK(memcmp(b, wr, 14) == 0);
+    CHECK_EQ(uartbone_encode_read(b, 5, 0, 1, true), 0);
+
+    fpga_link_ops_t ops = { .ctx = NULL, .write = u_write, .read = u_read, .millis = u_ms, .yield = NULL };
+    fpga_link_t l;
+    fpga_link_init(&l, &ops);
+    memset(&U, 0, sizeof U);
+    uint32_t got[3];
+    CHECK_EQ(fpga_link_read(&l, 0x100, got, 3), 0);
+    CHECK(got[0] == 0xA0000000u && got[2] == 0xA0000002u);
+    memset(&U, 0, sizeof U);
+    U.silent = true;                                    /* no FPGA / no gateware */
+    CHECK_EQ(fpga_link_read(&l, 0x100, got, 1), -1);
+    CHECK_EQ(l.timeouts, 1);
+}
+
+/* ------------------------------------------------------------------ console + log */
+static char conbuf[8192];
+static size_t conn;
+static void con_write(void *ctx, const char *s, size_t n) {
+    (void)ctx;
+    if (conn + n < sizeof conbuf) { memcpy(conbuf + conn, s, n); conn += n; conbuf[conn] = 0; }
+}
+static uint32_t fake_ms(void) { return 1234; }
+
+static void test_console_and_log(void) {
+    memset(&cage, 0, sizeof cage);
+    cage_module(0x02, true);
+    T = 0;
+    sfp_mgmt_init(&S, &cage_ops, T);
+    cage.present = true;
+    run_sfp(SFP_DEBOUNCE_MS + SFP_T_INIT_MS + 10);
+    fpga_setup();
+
+    console_t c;
+    memset(&c, 0, sizeof c);
+    console_init(&c);
+    c.write = con_write;
+    c.sfp = &S;
+    c.fpga = &F;
+    c.build_id = "test";
+    conn = 0;
+    console_input(&c, "help\r", 5);
+    CHECK(strstr(conbuf, "sfp tx on|off") != NULL);
+    conn = 0;
+    console_input(&c, "sfp\r\n", 5);
+    CHECK(strstr(conbuf, "ACME OPTICS SFP-10G-SR") != NULL);
+    CHECK(strstr(conbuf, "temp 25.5 C") != NULL);
+    conn = 0;
+    console_input(&c, "status\r", 7);
+    CHECK(strstr(conbuf, "fpga: off") != NULL && strstr(conbuf, "sfp:  ready") != NULL);
+    conn = 0;
+    console_input(&c, "sfp tx off\r", 11);
+    CHECK(cage.tx_disable);
+    console_input(&c, "frobnicate\r", 11);
+    CHECK(strstr(conbuf, "unknown command 'frobnicate'") != NULL);
+    console_input(&c, "bootx\x7fsel\r", 11);           /* line editing */
+    CHECK_EQ(c.pending_reboot, MGMT_REBOOT_BOOTSEL);
+
+    log_init(fake_ms);
+    for (int i = 0; i < 200; i++) log_printf("line %d of a fairly long log message to wrap the ring", i);
+    char out[LOG_RING_SIZE + 64];
+    size_t n = log_drain(out, sizeof out);
+    CHECK_EQ(n, LOG_RING_SIZE);
+    CHECK(log_dropped() > 0);
+    CHECK_EQ(log_drain(out, sizeof out), 0);
+    log_replay();
+    CHECK_EQ(log_drain(out, sizeof out), LOG_RING_SIZE);
+    log_printf("x");
+    n = log_drain(out, sizeof out);
+    out[n] = 0;
+    CHECK(strcmp(out, "[    1.234] x\r\n") == 0);
+}
+
+/* mgmt_if SFP / FPGA status plumbing (layout the host tool decodes) */
+static uint8_t last_resp[FRAME_MAX_LEN];
+static size_t last_n;
+static void grab(void *ctx, const uint8_t *d, size_t n) { (void)ctx; memcpy(last_resp, d, n); last_n = n; }
+
+static void test_mgmt_status_layouts(void) {
+    memset(&cage, 0, sizeof cage);
+    cage_module(0x02, true);
+    T = 0;
+    sfp_mgmt_init(&S, &cage_ops, T);
+    cage.present = true;
+    run_sfp(SFP_DEBOUNCE_MS + SFP_T_INIT_MS + 10);
+    mgmt_if_t m;
+    mgmt_if_init(&m);
+    m.out = grab;
+    m.sfp = &S;
+    uint8_t fr[64];
+    size_t n = frame_encode(fr, sizeof fr, MGMT_CMD_SFP_STATUS, 5, 0, NULL, 0);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK_EQ(last_n, FRAME_HDR_LEN + sizeof(mgmt_sfp_status_t) + FRAME_CRC_LEN);
+    mgmt_sfp_status_t st;
+    memcpy(&st, last_resp + FRAME_HDR_LEN, sizeof st);
+    CHECK_EQ(st.state, SFP_ST_READY);
+    CHECK(st.flags & MGMT_SFP_F_10G);
+    CHECK_EQ(st.temp_mC, 25500);
+    CHECK(memcmp(st.vendor, "ACME OPTICS", 11) == 0);
+    uint8_t rd[3] = { 0x50, 20, 11 };
+    n = frame_encode(fr, sizeof fr, MGMT_CMD_SFP_READ, 6, 0, rd, 3);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK(memcmp(last_resp + FRAME_HDR_LEN, "ACME OPTICS", 11) == 0);
+    uint8_t ctl[4] = { 1, 0xFF, 0, 0 };
+    n = frame_encode(fr, sizeof fr, MGMT_CMD_SFP_CTRL, 7, 0, ctl, 4);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK_EQ(last_resp[4], MGMT_ST_OK);
+    CHECK(cage.tx_disable);
+}
+
+int main(void) {
+    printf("=== SFP management, FPGA control, side channel, console ===\n");
+    RUN(test_sfp_insert_remove);
+    RUN(test_sfp_power_budget);
+    RUN(test_sfp_tx_fault_recovery);
+    RUN(test_sfp_i2c_failure);
+    RUN(test_fpga_power_sequence);
+    RUN(test_fpga_pg_timeout_and_config_timeout);
+    RUN(test_fpga_reconfig_pulse);
+    RUN(test_fpga_flash_hold_order);
+    RUN(test_uartbone);
+    RUN(test_console_and_log);
+    RUN(test_mgmt_status_layouts);
+    UNIT_END("test_mgmt");
+}

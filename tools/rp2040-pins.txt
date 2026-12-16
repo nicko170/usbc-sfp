@@ -1,0 +1,16 @@
+# RP2040 management-MCU toolchain pins for tools/bootstrap-rp2040.sh (single source of truth).
+#
+# Columns: name  url  ref  sha
+#   ref = upstream release tag the sha was taken from (informational; the sha is what is enforced)
+#   submodule rows (name contains '/') are checked out at the sha recorded by the parent repo's
+#   gitlink; the sha column here is asserted against it so an SDK bump cannot silently move them.
+#
+# Selection rule: latest upstream release tags on 2026-12-16 (pico-sdk 2.3.1 / picotool 2.3.1
+# are released as a matched pair). Only the TinyUSB submodule is needed (RP2040, no CYW43/BTstack/
+# lwIP/mbedTLS); picotool is built without mbedTLS (signing/encryption are RP2350-only features).
+# Host compiler: Debian 12 gcc-arm-none-eabi 12.2.rel1 at /usr/bin (not pinned here; recorded in
+# $PICO_ROOT/pins.lock at install time) + cmake >= 3.13 + libusb-1.0-0-dev + pkg-config.
+
+pico-sdk               https://github.com/raspberrypi/pico-sdk    2.3.1  079c6f39023649b154152db30f1d781e884879bc
+pico-sdk/lib/tinyusb   https://github.com/hathach/tinyusb         -      86ad6e56c1700e85f1c5678607a762cfe3aa2f47
+picotool               https://github.com/raspberrypi/picotool    2.3.1  2041936441b48a3cc53ae3da9e805229fe8f4e18

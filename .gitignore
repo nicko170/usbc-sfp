@@ -22,3 +22,15 @@ __pycache__/
 *.bak
 *-backups/
 *.kicad_prl
+
+# rev2: third-party clones, vendor docs (not redistributable), venv, tool installs
+third_party/
+vendor/
+.venv/
+.venv-kicadlib/
+fpga/rev2/build/
+firmware/rp2040/build/
+fpga/rev2/build/
+fpga/gowin_smoke/impl/
+fpga/gowin_smoke/*.gprj*
+.venv-kicadlib/

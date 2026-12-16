@@ -1,0 +1,31 @@
+# Gateware stack pins for tools/bootstrap-gateware.sh (single source of truth).
+#
+# Columns: name  url  sha  mode
+#   mode: editable = cloned + `pip install -e` into .venv
+#         ref      = cloned only (reference reading, not installed)
+#
+# Selection rule: newest default-branch commit whose upstream CI was green on that commit
+# (checked via the GitHub check-runs API on 2026-12-16), except migen which follows the pin in
+# litex/litex_repos.py (LiteX is tested against that commit; github.com/m-labs/migen HEAD is a
+# README-only "Repo move" commit on top of it).
+# usb3_core (USB3 Device Core) ships inside the usb3_pipe repo (same package tree).
+# pythondata-software-picolibc/compiler_rt: imported by LiteX's Builder whenever a CPU is present
+# (usb3_pipe test_targets console/composite examples), even with compile_software=False.
+# pythondata-misc-tapcfg: required by litex.build.sim (usb3_pipe Verilator simulations).
+# Bump: tools/bootstrap-gateware.sh --bump  (rewrites the sha column to remote HEAD; re-run tests!)
+
+migen                           https://github.com/m-labs/migen                                 4c2ae8dfeea37f235b52acb8166f12acaaae4f7c  editable
+litex                           https://github.com/enjoy-digital/litex                          0795032fce382837c6c8b27ab08e0ea2bf26ecea  editable
+liteiclink                      https://github.com/enjoy-digital/liteiclink                     9ebb1cd86ded2424fc20dee3ba3c379ee25324ad  editable
+liteeth                         https://github.com/enjoy-digital/liteeth                        2530a2e31fcf79269d2abed1b3888d3ab5413b3a  editable
+litescope                       https://github.com/enjoy-digital/litescope                      1ed85cb16d9a4c2d1f682d2654a6a4762e2ce308  editable
+litedram                        https://github.com/enjoy-digital/litedram                       17c5b519091b4b13e53b3df00c9be17f70139ecd  editable
+litex-boards                    https://github.com/litex-hub/litex-boards                       9a5961a645f9933d8e36d4e41c268bbf9f836734  editable
+pythondata-cpu-vexriscv         https://github.com/litex-hub/pythondata-cpu-vexriscv            642ecfed1c84460555d6d803d660cc60cfc1ecb6  editable
+pythondata-software-picolibc    https://github.com/litex-hub/pythondata-software-picolibc       6a13ccce7c575b32c102dd9dc52178505b81fe39  editable
+pythondata-software-compiler_rt https://github.com/litex-hub/pythondata-software-compiler_rt    6eb76609c9627bf26635e57c63fb22cda7115887  editable
+pythondata-misc-tapcfg          https://github.com/litex-hub/pythondata-misc-tapcfg             a12c3f592c99f9c082fdc68c065b81cbd6e6b238  editable
+usb3_pipe                       https://github.com/enjoy-digital/usb3_pipe                      5cda2fb7c8f40711869741601528d8e1480ea696  editable
+amaranth                        https://github.com/amaranth-lang/amaranth                       90449f1e6d5abdfb8cac7519ac7b34d83a9f42b7  editable
+cocotb                          https://github.com/cocotb/cocotb                                ae151b30bcd782ad866c93d8cd36ca2220617d02  editable
+mecatica-usb                    https://github.com/till-s/mecatica-usb                          5281238d2d7adad0be70dbd3329c3ebedc5053d4  ref

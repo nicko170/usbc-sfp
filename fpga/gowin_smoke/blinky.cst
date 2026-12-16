@@ -1,0 +1,5 @@
+// GW5AT-LV15MG132 / GW5ART-15 MG132P pins (from the Sipeed SLogic16U3 pinout; N9 is a GCLK input).
+IO_LOC "clk" N9;
+IO_PORT "clk" IO_TYPE=LVCMOS33;
+IO_LOC "led" G14;
+IO_PORT "led" IO_TYPE=LVCMOS33 DRIVE=8;
