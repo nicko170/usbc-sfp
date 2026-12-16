@@ -1,0 +1,5 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "gw5at")(type "KiCad")(uri "${KIPRJMOD}/lib/gw5at.kicad_sym")(options "")(descr "GW5AT-15 MG132, generated from Gowin UG1224E"))
+  (lib (name "usbc_sfp")(type "KiCad")(uri "${KIPRJMOD}/lib/usbc_sfp.kicad_sym")(options "")(descr "rev2 datasheet-verified parts"))
+)
