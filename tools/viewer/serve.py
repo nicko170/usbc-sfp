@@ -154,7 +154,7 @@ def make_handler(state: State):
                 sys.stderr.write("[http] " + fmt % args + "\n")
 
         def end_headers(self):
-            path = self.path.split("?")[0]
+            path = getattr(self, "path", "").split("?")[0]
             if path.startswith("/a/"):
                 self.send_header("Cache-Control", "public, max-age=31536000, immutable")
             elif path.startswith("/vendor/"):

@@ -87,6 +87,7 @@ export function create(root, app) {
   let board = { cx: 0, cy: 0, w: 60, h: 40, t: 1.6 };
   const layers = { copper: [], pad: [], silk: [], mask: [], via: [], padtht: [], board: [] };
   const comps = new Map();   // ref -> {obj, side, baseY}
+  let slots = [];            // copper layer heights (mm), top to bottom
   let explode = 0, explodeTarget = 0;
   let maskColor = 'green', userMask = false;
   let visible = true;
@@ -179,6 +180,11 @@ export function create(root, app) {
       });
     }
     for (const k of Object.keys(layers)) layers[k] = layers[k].filter(Boolean);
+    // copper slots (top to bottom): copper meshes when the board has tracks/zones, else the pad layers
+    const ys = [...layers.copper, ...layers.pad].map((l) => l.y).sort((a, b) => b - a);
+    slots = [];
+    for (const y of ys) if (!slots.length || Math.abs(slots[slots.length - 1] - y) > 0.05) slots.push(y);
+    for (const k of ['copper', 'pad', 'silk', 'mask']) for (const l of layers[k]) l.slot = nearestCu(l.y);
 
     // board extents: prefer the outline from pcbnew, fall back to the board mesh
     const all = new THREE.Box3().setFromObject(layers.board[0]?.obj || model);
@@ -263,7 +269,7 @@ export function create(root, app) {
 
   function cuName(i) {
     const names = app.data?.pcb?.board?.copper_layers;
-    return names?.[i] || (i === 0 ? 'F.Cu' : i === layers.copper.length - 1 ? 'B.Cu' : `In${i}.Cu`);
+    return names?.[i] || (i === 0 ? 'F.Cu' : i === slots.length - 1 ? 'B.Cu' : `In${i}.Cu`);
   }
   function cuCanon(i) { return app.data?.pcb?.board?.copper_canonical?.[i] || cuName(i); }
 
@@ -281,12 +287,12 @@ export function create(root, app) {
       row('Top side', vis.top, (v) => { vis.top = v; }, null, String(nTop)),
       row('Bottom side', vis.bottom, (v) => { vis.bottom = v; }, null, String(comps.size - nTop))));
     const cu = el('div', { class: 'rows' });
-    vis.copper = layers.copper.map((_, i) => vis.copper[i] ?? true);
-    layers.copper.forEach((_, i) => {
+    vis.copper = slots.map((_, i) => vis.copper[i] ?? true);
+    slots.forEach((_, i) => {
       const nm = cuName(i), canon = cuCanon(i);
-      cu.append(row(nm, vis.copper[i], (v) => { vis.copper[i] = v; }, i === 0 ? '#C27A43' : i === layers.copper.length - 1 ? '#C27A43' : '#9C6A44', nm !== canon ? canon : `L${i + 1}`));
+      cu.append(row(nm, vis.copper[i], (v) => { vis.copper[i] = v; }, i === 0 || i === slots.length - 1 ? '#C27A43' : '#9C6A44', nm !== canon ? canon : `L${i + 1}`));
     });
-    panel.append(el('h3', {}, `Copper (${layers.copper.length} layers)`), cu);
+    panel.append(el('h3', {}, layers.copper.length ? `Copper (${slots.length} layers)` : `Copper (${slots.length} layers, pads only: not routed yet)`), cu);
     panel.append(el('h3', {}, 'Board'), el('div', { class: 'rows' },
       row('Silkscreen', vis.silk, (v) => { vis.silk = v; }),
       row('Soldermask', vis.mask, (v) => { vis.mask = v; }),
@@ -304,10 +310,10 @@ export function create(root, app) {
 
   function applyVisibility() {
     for (const [, c] of comps) c.obj.visible = c.side === 'F' ? vis.top : vis.bottom;
-    layers.copper.forEach((l, i) => { l.obj.visible = vis.copper[i] !== false; });
+    for (const l of layers.copper) l.obj.visible = vis.copper[l.slot] !== false;
     // pads and silk follow their copper layer
     for (const l of [...layers.pad, ...layers.silk, ...layers.mask]) {
-      const i = nearestCu(l.y);
+      const i = l.slot;
       const cuOn = vis.copper[i] !== false;
       l.obj.visible = l.kind === 'silk' ? vis.silk && cuOn : l.kind === 'mask' ? vis.mask : cuOn;
     }
@@ -317,22 +323,20 @@ export function create(root, app) {
 
   function nearestCu(y) {
     let best = 0, d = Infinity;
-    layers.copper.forEach((l, i) => { const dd = Math.abs(l.y - y); if (dd < d) { d = dd; best = i; } });
-    if (!layers.copper.length) return y >= board.ymid ? 0 : 1;
+    slots.forEach((sy, i) => { const dd = Math.abs(sy - y); if (dd < d) { d = dd; best = i; } });
     return best;
   }
 
   // ---------------------------------------------------------------- explode
   function layerOffset(i) {
-    const n = layers.copper.length;
+    const n = slots.length || 2;
     const gap = Math.max(4, Math.max(board.w, board.h) * 0.09);
     return ((n - 1) / 2 - i) * gap * explode;
   }
   function applyExplode() {
-    const n = layers.copper.length || 2;
+    const n = slots.length || 2;
     const s = 1 / 1000; // model is scaled to mm
-    layers.copper.forEach((l, i) => { l.obj.position.y = l.baseY + layerOffset(i) * s; });
-    for (const l of [...layers.pad, ...layers.silk, ...layers.mask]) l.obj.position.y = l.baseY + layerOffset(nearestCu(l.y)) * s;
+    for (const l of [...layers.copper, ...layers.pad, ...layers.silk, ...layers.mask]) l.obj.position.y = l.baseY + layerOffset(l.slot) * s;
     for (const [, c] of comps) c.obj.position.y = c.baseY + layerOffset(c.side === 'F' ? 0 : n - 1) * s;
     // vias and through-hole barrels stretch to keep joining the layers
     const span = (layerOffset(0) - layerOffset(n - 1));
@@ -472,8 +476,7 @@ export function create(root, app) {
     netLines = [];
     for (const [layer, arr] of byLayer) {
       const i = Math.max(0, names.indexOf(layer));
-      const cu = layers.copper[i];
-      const y = (cu ? cu.y : board.ymid) + (i === 0 ? 0.08 : i === names.length - 1 ? -0.08 : 0.04);
+      const y = (slots[i] ?? board.ymid) + (i === 0 ? 0.08 : i === names.length - 1 ? -0.08 : 0.04);
       for (let k = 1; k < arr.length; k += 3) arr[k] = y;
       const geo = new LineSegmentsGeometry().setPositions(arr);
       const mat = new LineMaterial({ color: 0xffd27a, linewidth: 2.4, worldUnits: false, depthTest: false, transparent: true, opacity: 0.95 });
@@ -560,7 +563,7 @@ export function create(root, app) {
     if (!h) { app.select(null); return; }
     if (h.type === 'comp' && !e.altKey) app.select({ type: 'comp', ref: h.ref });
     else if (h.type === 'layer' && (h.kind === 'copper' || h.kind === 'pad' || h.kind === 'mask')) {
-      const idx = h.kind === 'mask' ? (h.idx === 0 ? 0 : layers.copper.length - 1) : h.kind === 'pad' ? nearestCu(layers.pad[h.idx]?.y ?? 0) : h.idx;
+      const idx = h.kind === 'mask' ? (h.idx === 0 ? 0 : slots.length - 1) : (layers[h.kind][h.idx]?.slot ?? 0);
       const net = netAt(h.point, idx);
       if (net) app.select({ type: 'net', name: net }); else app.select(null);
     } else app.select(null);
