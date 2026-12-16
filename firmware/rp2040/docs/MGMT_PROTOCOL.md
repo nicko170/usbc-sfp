@@ -236,8 +236,41 @@ when the magic and header CRC check out.
 
 ## 5. Flash update sequence and layout (C5)
 
-Flash: W25Q128JV, 16 MiB, on the FPGA's MSPI bus. The RP2040 owns the bus only while the FPGA is held in
-reconfiguration (RECONFIG_N and READY low).
+Flash: W25Q128JV, 16 MiB, on the FPGA's MSPI bus. The RP2040 owns the bus only with `PWR_EN_AUX` on and
+`PWR_EN_CORE` off (FPGA VCC off), so the FPGA's MSPI pins are in the hot-socket high-Z state (DS981 Table
+3-10) and cannot fight the RP2040. `FLASH_ACQUIRE` therefore (1) switches the SFP off (load switch open,
+`SFP_TX_DISABLE` high-Z), (2) holds READY low, (3) switches CORE off and (4) after `FPGA_HOLD_SETTLE_MS` (20 ms,
+VCC discharge) enables the RP2040 SPI pins. The FPGA, its USB link and the SFP link are down for the whole
+hold. `FLASH_RELEASE` (or the idle timeout, a power-off, a fault) reverses it: RP2040 pins high-Z, CORE back
+on, READY released once PG is debounced; the FPGA then configures from the flash and the SFP is re-admitted
+by the normal insertion flow (state "powering" in `FPGA_STATUS`, not an error; `PWR_PG` is low while CORE is
+off and is not treated as a fault during the hold). RECONFIG_N is not used by the hold.
+
+Flash SPI clock: `FLASH_SPI_HZ` = 20 MHz is kept with the 100 ohm series resistors (was 33 ohm). Write-path
+timing is trivial (RC = 100 ohm x ~20 pF = 2 ns). The read path is the critical one: mode 0, the flash changes
+DO after the falling edge (W25Q128JV tCLQV <= 7 ns) and the RP2040 samples on the next rising edge, i.e. half a
+period (25 ns). Estimated round trip: SCK pad + RC (~1.4 ns to the 50 % point) + 7 ns + RC (~1.4 ns) + input
+pad/synchroniser, about 20 ns with generous 5 ns pad allowances: positive margin, though not large. 10 MHz would
+give 50 ns half period if bring-up shows read errors (set `FLASH_SPI_HZ` in `board_pins.h`; throughput is
+dominated by page programming, ~0.6 MB/s, so it costs almost nothing). Every write is read back and compared,
+so a marginal clock cannot corrupt an image silently. The pad-delay figures are estimates, to be confirmed on
+the rev A board.
+
+### Power and configuration sequence (C3, amended 2026-12-16)
+
+Power-up: READY is driven low (open-drain) before the first rail; `PWR_EN_AUX`, then `PWR_EN_CORE`; `PWR_PG`
+must be stable for `FPGA_PG_DEBOUNCE_MS` (2 ms, restarted at the CORE enable) plus
+`FPGA_READY_RELEASE_DELAY_MS` (1 ms; UG720 section 4.1: supplies stable for 1 ms before configuration), then
+READY is released and the FPGA configures. RECONFIG_N is never driven during power-up: the pin is high-Z and the
+board pull-up keeps it high (UG720: it must stay high until the voltage is stable and during initialisation).
+`FPGA_RECONFIG` (re-configure request while the FPGA is running) pulses RECONFIG_N low for
+`FPGA_RECONFIG_PULSE_MS` (1 ms), far above the UG720 Table 4-1 Trecfglw minimum of 25 ns
+(`FPGA_RECONFIG_PULSE_MIN_NS`).
+
+Unpowered FPGA: whenever the FPGA rails are not both on, every RP2040 output facing the FPGA (FPGA UART TX,
+JTAG TCK/TMS/TDI, `USB_LANE_SEL`, flash SCK/MOSI/CS) is high-Z, so nothing back-powers the FPGA; the flash
+lines are driven only inside the AUX-on / CORE-off flash window.
+
 
 | region | `FLASH_MULTIBOOT=1` | `FLASH_MULTIBOOT=0` (default until Plan 01 confirms multiboot) |
 |---|---|---|
