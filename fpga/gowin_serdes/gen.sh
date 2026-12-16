@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the rev2 GW5AT-15 GTR12 quad configuration (Q0: ln0/ln1 10G CPLL REFCLK0 125 MHz,
-# ln2 10.3125G CPLL REFCLK1 156.25 MHz) with Gowin's headless TOML->CSR converter.
+# ln2 10.3125G CPLL REFCLK1 156.25 MHz) with Gowin's headless TOML->CSR converter. Profiles: 10g
+# (product), 1g (1000BASE-X variant), prbs (bring-up PRBS31 image: lanes 2 and 3 at 10.3125G).
 #   fpga/gowin_serdes/gen.sh            # writes rev2_quad.toml + rev2_quad.csr next to this script
 #   fpga/gowin_serdes/gen.sh --check    # regenerate into a temp dir and diff against the committed files
 # The .csr (upar_write_driver(addr,data) lines) is what the Gowin flow loads with `set_csr` in gw_sh
@@ -12,8 +13,8 @@ GOWIN_HOME="${GOWIN_HOME:-/opt/gowin/current}"
 conv="$GOWIN_HOME/IDE/bin/serdes_toml_to_csr.dist/serdes_toml_to_csr_15k.bin"
 [ -x "$conv" ] || { echo "missing $conv (run tools/bootstrap-gowin.sh)" >&2; exit 1; }
 out="$here"; check=0; [ "${1:-}" = "--check" ] && { out="$(mktemp -d)"; check=1; }
-for profile in 10g 1g; do
-  name=rev2_quad; [ "$profile" = 1g ] && name=rev2_quad_1g
+for profile in 10g 1g prbs; do
+  name=rev2_quad; [ "$profile" != 10g ] && name=rev2_quad_$profile
   python3 -I "$here/gen_quad_toml.py" --profile $profile > "$out/$name.toml"
   # the converter needs absolute paths
   "$conv" "$out/$name.toml" -o "$out/$name.csr" --comment > "$out/$name.gen.log" 2>&1 \
