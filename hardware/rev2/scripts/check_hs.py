@@ -108,8 +108,9 @@ class Board:
     def antipads(self):
         """(x, y, r): round plane voids around every via and plated hole, r = copper radius + pour clearance"""
         if not hasattr(self, "_antipads"):
+            # every via on the board (the low-speed router's are unlocked, so not in self.vias)
             ap = [(_mm(v.GetPosition().x), _mm(v.GetPosition().y), _mm(v.GetWidth(pcbnew.F_Cu)) / 2 + ANTIPAD_CLR)
-                  for vs in self.vias.values() for v in vs]
+                  for v in self.b.GetTracks() if v.GetClass() == "PCB_VIA"]
             ap += [(_mm(p.GetPosition().x), _mm(p.GetPosition().y),
                     max(_mm(p.GetSize().x), _mm(p.GetSize().y)) / 2 + ANTIPAD_CLR)
                    for p in self.b.GetPads() if p.GetDrillSize().x > 0]

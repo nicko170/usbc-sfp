@@ -11,7 +11,8 @@ rasters (pcb/gridroute.c does the search):
     layers, hole-to-copper 0.2 mm and hole-to-hole 0.25 mm (DRU)
   * keep-outs as for Freerouting: no F.Cu track under the SFP cage, nothing new in the BGA ball field,
     0.3 mm to the board edge; high-current classes on the outer (1 oz) layers only
-  * GND / 0V9_CORE / 0V9_AQ islands are finished by a via into their plane (L2/L5, L4 polygons)
+  * GND / 0V9_CORE / 0V9_AQ / VBUS islands are finished by a via into their plane (L2/L5, L4 polygons); for
+    the small L4 polygons (MST_PLANE) the plane is one node of the net's spanning tree
   * pins of other nets cost extra within PROX (leave escape room); a connection that cannot be made rips up
     the router nets in its way (found by a probe search that may cross them) and re-queues them
 
@@ -21,6 +22,7 @@ Results go to pcb/gridrouted.json, which pcb/lowspeed.py adds to the board (revi
 import ctypes
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -44,10 +46,12 @@ RL = ["F.Cu", "In2.Cu", "In3.Cu", "B.Cu"]      # In3 (L4) outside the CORE / AQ 
 NL = len(RL)
 ALL = ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"]
 LID = {n: getattr(pcbnew, n.replace(".", "_")) for n in ALL}
-LCOST = [1.25, 1.0, 1.6, 1.0]  # keep F.Cu for the GND pour, L4 for its GND fill, where possible
-VIA_COST = 24.0               # cells (1.2 mm of track)
+# cost knobs; GR_* environment overrides exist to run variants side by side (the best result is committed)
+LCOST = [float(v) for v in os.environ.get("GR_LCOST", "1.25,1.0,1.6,1.0").split(",")]  # keep F.Cu for the GND
+#                               pour, L4 for its GND fill, where possible
+VIA_COST = float(os.environ.get("GR_VIA_COST", 24.0))   # cells (1.2 mm of track)
 EDGE = 0.3
-PROX, PROX_COST = 0.6, 2.0    # pin surroundings other nets pay extra for (leave escape room)
+PROX, PROX_COST = 0.6, float(os.environ.get("GR_PROX_COST", 2.0))   # pin surroundings other nets pay extra for
 REPAIR_ITERS, REPAIR_MAX_NETS = 80, 40
 BLAME = 0.25                  # a connection blocks a lost one if its copper is this close to the ideal path
 ESC_LEN = 1.0                 # reserved radial escape from each BGA fan-out via
@@ -59,6 +63,7 @@ MAX_RIP = 6                   # a net ripped this often is no longer ripped
 HOLE_TRK, PTH_TRK, HOLE_HOLE = 0.2, 0.28, 0.25
 BGA_CLR, BGA_HOLE = 0.075, 0.1   # DRU rules inside BGA_FANOUT (copper, via hole to copper)
 CAGE_FCU = (0.0, 0.0, 43.1, 17.15)
+MST_PLANE = {"VBUS"}          # plane nets whose islands may also join each other (pcb/zones.L4_PLANES)
 BGA = (47.55, 5.75, 54.45, 12.65)
 OUT = HW / "pcb" / "gridrouted.json"
 BLOCK = -1
@@ -379,7 +384,7 @@ class Router:
         self._reserve_bga_escapes()
         self.plane, self.plane_area = {}, {}
         self.plane["GND"] = self.plane_area["GND"] = np.ones((NY, NX), np.uint8)
-        for name, poly in (("0V9_CORE", zones.CORE), ("0V9_AQ", zones.AQ)):
+        for name, poly, _ in zones.L4_PLANES:
             m, a = np.zeros((NY, NX), np.uint8), np.zeros((NY, NX), np.uint8)
             x0, y0, mk = poly_mask(poly)
             a[y0:y0 + mk.shape[0], x0:x0 + mk.shape[1]] = mk
@@ -615,6 +620,35 @@ def plan(r, board, nets):
                       if np.min(np.hypot(pts[:, 0] - x, pts[:, 1] - y)) < 0.3)
             tp = bool(near) and all(n.startswith("TP") for n in near)
             return fin, tp
+        if net in MST_PLANE:
+            # small L4 polygon: spanning tree over the islands plus the plane as node P (an island far from the
+            # polygon joins its nearest island instead of running all the way to the plane)
+            n = len(info)
+            dpl = ndimage.distance_transform_edt(r.plane[net] == 0) * G
+            dP = [0.0 if onp else float(np.min(dpl[np.clip((pts[:, 1] / G).round().astype(int), 0, NY - 1),
+                                                np.clip((pts[:, 0] / G).round().astype(int), 0, NX - 1)]))
+                  for pts, onp in info]
+            inT = {i for i in range(n) if info[i][1]} | {"P"}
+            while len(inT) < n + 1:
+                best = None
+                for j in range(n):
+                    if j in inT:
+                        continue
+                    for i in inT:
+                        dd = dP[j] if i == "P" else float(np.min(np.hypot(
+                            info[i][0][:, None, 0] - info[j][0][None, :, 0], info[i][0][:, None, 1] - info[j][0][None, :, 1])))
+                        if best is None or dd < best[0]:
+                            best = (dd, i, j)
+                dist, i, j = best
+                inT.add(j)
+                fj, tj = flags(j)
+                if i == "P":
+                    conns.append(((0 if fj else 1, SIGFIRST[cls_of(net)["name"]], 1 if tj else 0, dist), net, j, None))
+                else:
+                    fi, ti = flags(i)
+                    conns.append(((0 if (fi or fj) else 1, SIGFIRST[cls_of(net)["name"]], 1 if (ti or tj) else 0, dist),
+                                  net, j, i))
+            continue
         if net in r.plane:
             for i, (pts, onplane) in enumerate(info):
                 if not onplane:
@@ -867,7 +901,7 @@ def signature(board):
     return hashlib.sha256("\n".join(items).encode()).hexdigest()[:16]
 
 
-def main(src, out=OUT, rounds=8):
+def main(src, out=OUT, rounds=int(os.environ.get("GR_ROUNDS", 8))):
     board = pcbnew.LoadBoard(str(src))
     sig = signature(board)
     r, failed = run(board, rounds=rounds)

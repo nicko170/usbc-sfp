@@ -3,7 +3,8 @@
   L2 In1.Cu  GND, solid (reference for every L1 high-speed segment)
   L3 In2.Cu  signals (BGA escapes, Freerouting) + GND fill
   L4 In3.Cu  power: 0V9_CORE plane over the FPGA and its feed from the core regulator's 0R link (R126),
-             0V9_AQ strip under ball row A to its decoupling row, GND fill elsewhere
+             0V9_AQ strip under ball row A to its decoupling row, VBUS strip from the USB-C filter to the
+             inrush switch, GND fill elsewhere
   L5 In4.Cu  GND, solid (reference for every L6 high-speed segment)
   L1/L6      GND fill after routing (F.Cu under the SFP cage is chassis GND only)
 
@@ -43,6 +44,14 @@ CORE = [(46.9, 0.9), (50.2, 0.9), (50.2, 5.1), (55.1, 5.1), (55.1, 5.6), (62.5, 
 # AQ's decap leg starts at x 55.45 so the CORE decaps C131/C128 (x 53.95/54.95) stay on the CORE plane
 AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 17.6), (55.45, 17.6), (55.45, 14.0),
       (47.9, 14.0)]
+# VBUS (<= 1.03 A, docs/power.md) from the USB-C side (FB401 / C401 / C402, east riser) to the inrush switch U101
+# and D101 (west riser) across the board: a 2.6 mm strip under the routing south of the CORE west arm (which ends
+# at y 25.2). An outer-layer 0.35 mm trunk did not fit through the routing (Task 15 router residue); on 0.5 oz
+# inner copper IPC-2221B needs ~1.5 mm for 1 A at 10 C, so the strip has margin for its via antipads.
+VBUS = [(23.6, 19.0), (29.6, 19.0), (29.6, 25.8), (75.2, 25.8), (75.2, 21.0), (79.4, 21.0), (79.4, 28.4),
+        (23.6, 28.4)]
+# (net, polygon, priority) of the L4 power polygons; the router reaches them through vias (pcb/gridroute.py)
+L4_PLANES = [("0V9_CORE", CORE, 2), ("0V9_AQ", AQ, 3), ("VBUS", VBUS, 1)]
 
 
 def _zone(board, netname, layer, poly, prio=0, name=None, clr=ZONE_CLR, min_w=MIN_W):
@@ -108,8 +117,8 @@ def planes(board):
     pl = dict(clr=PLANE_CLR, min_w=PLANE_MIN_W)
     _zone(board, "GND", "In1.Cu", board_rect(), 0, "L2_GND", **pl)
     _zone(board, "GND", "In4.Cu", board_rect(), 0, "L5_GND", **pl)
-    _zone(board, "0V9_CORE", "In3.Cu", CORE, 2, "L4_0V9_CORE", **pl)
-    _zone(board, "0V9_AQ", "In3.Cu", AQ, 3, "L4_0V9_AQ", **pl)
+    for netname, poly, prio in L4_PLANES:
+        _zone(board, netname, "In3.Cu", poly, prio, f"L4_{netname}", **pl)
 
 
 def pours(board):
