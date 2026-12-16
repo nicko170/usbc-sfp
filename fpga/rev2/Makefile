@@ -24,7 +24,7 @@ BUILD  := build
 LOOP   := usb3_gen1_loopback
 NCM    := ncm_bridge_gen1_lw2 ncm_bridge_gen2_lw2 ncm_bridge_gen2_lw4
 
-.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream clean check-env
+.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream product product-1g check clean check-env
 
 all: verilog
 
@@ -80,9 +80,23 @@ attrib:
 sim test: | check-env
 	$(PY) -m pytest -q -p no:cacheprovider test
 
-UPSTREAM_TESTS := test/test_phy_pipe_cd.py test/test_coding.py test/test_8b10b_errors.py test/test_core_cdc_ncm.py test/test_phy.py
+UPSTREAM_TESTS := test/test_coding.py test/test_8b10b_errors.py test/test_phy_pipe_cd.py test/test_core_bulk.py test/test_core_control.py test/test_core_device.py test/test_core_cdc_ncm.py test/test_core_bulk_wide.py
 upstream: | check-env
 	cd $(ROOT)/third_party/usb3_pipe && PYTHONPATH=$(CURDIR)/tools:$(CURDIR) $(PY) -m pytest -q -p no:cacheprovider -p opensfp_overlay $(UPSTREAM_TESTS)
+
+product: | check-env
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 10g --build
+
+product-1g: | check-env
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 1g --build
+
+# make check: functional tests, cocotb sim top, upstream suites with our overlays, product build +
+# budget (Gowin steps skipped with a message when gw_sh is absent).
+check: | check-env
+	$(MAKE) sim
+	$(MAKE) -C sim test
+	$(MAKE) upstream
+	@if [ -x $(GOWIN_HOME)/IDE/bin/gw_sh ]; then $(MAKE) product; else echo "SKIP: Gowin EDA not found ($(GOWIN_HOME)): product build/budget skipped"; fi
 
 clean:
 	rm -rf $(BUILD)
