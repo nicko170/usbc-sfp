@@ -25,7 +25,7 @@ All component prices reflect verified authorized distributor pricing (DigiKey / 
 | `Y2` | 1 | `SIT9121AI-1B2-33E156.250000` | SiTime | `1473-SIT9121AI-1B2-33E156.250000-ND` | 156.25 MHz Ultra-Low-Jitter (0.6ps RMS) LVDS MEMS Oscillator | $8.45 | $7.60 | $6.50 |
 | `U7, U9, U10, U11` | 4 | `TPS62827DMQR` | Texas Instruments | `595-TPS62827DMQR` | Synchronous Buck Converter (+3V3_SYS) | $5.80 | $5.12 | $4.20 |
 | `J2` | 1 | `74441-0010` | Molex | `538-74441-0010` | SFP+ 10Gbps 20-Position Right-Angle SMT Host Connector | $5.25 | $4.70 | $3.95 |
-| `J3` | 1 | `2007198-1` | TE Connectivity | `571-2007198-1` | SFP+ 1x1 Press-Fit EMI Cage with Spring Fingers | $4.50 | $3.95 | $3.30 |
+| `J3` | 1 | `2007198-1` | TE Connectivity | `571-2007198-1` | SFP+ 1x1 Press-Fit EMI Cage (48.7mm SFF-8432) w/ Spring Fingers | $4.50 | $3.95 | $3.30 |
 | `U3` | 1 | `W25Q64JVSSIM` | Winbond | `W25Q64JVSSIM-ND` | 64Mbit 133MHz Quad-SPI NOR Flash (FPGA Bitstream + Config) | $4.13 | $3.85 | $3.27 |
 | `C10, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, C22, C23, C24, C25, C26, C27, C28, C29, C30, C31, C32, C33, C34, C35, C36, C37, C38, C39, C40, C41, C60, C61, C62, C63, C64, C65, C66, C67, C68, C69, C70, C71, C72, C73, C74, C75, C76, C77, C78, C79, C80, C81, C82, C83` | 56 | `GRM155R71C104KA88D` | Murata | `490-3261-1-ND` | USB SSTX1+ AC Cap | $2.80 | $2.24 | $1.12 |
 | `D1, D2` | 2 | `TPD4E05U06DQAR` | Texas Instruments | `595-TPD4E05U06DQAR` | 4-Ch 0.4pF 20Gbps USB-C ESD Array (Lane 1) | $2.64 | $1.70 | $1.06 |

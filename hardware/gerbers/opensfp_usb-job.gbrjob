@@ -5,7 +5,7 @@
       "Application": "Pcbnew",
       "Version": "9.0.8+1"
     },
-    "CreationDate": "2026-12-16T04:57:40+01:00"
+    "CreationDate": "2026-12-16T05:25:40+01:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
@@ -14,8 +14,8 @@
       "Revision": "1.0"
     },
     "Size": {
-      "X": 96.1,
-      "Y": 44.1
+      "X": 118.1,
+      "Y": 46.1
     },
     "LayerNumber": 6,
     "BoardThickness": 1.6,
@@ -28,14 +28,14 @@
       "PadToPad": 0.09,
       "PadToTrack": 0.09,
       "TrackToTrack": 0.09,
-      "MinLineWidth": 0.1
+      "MinLineWidth": 0.105
     },
     {
       "Layers": "Inner",
       "PadToPad": 0.09,
       "PadToTrack": 0.09,
       "TrackToTrack": 0.09,
-      "MinLineWidth": 0.1,
+      "MinLineWidth": 0.105,
       "TrackToRegion": 0.14,
       "RegionToRegion": 0.14
     }

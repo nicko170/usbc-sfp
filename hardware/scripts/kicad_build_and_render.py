@@ -122,6 +122,15 @@ def export_manufacturing():
     ], "Exporting Mechanical 3D STEP Assembly (opensfp_usb.step)")
 
     run([
+        "kicad-cli", "pcb", "export", "glb",
+        "-o", str(STEP_DIR / "opensfp_usb.glb"),
+        "--subst-models", "--force",
+        "--include-tracks", "--include-pads",
+        "--include-silkscreen", "--include-soldermask",
+        str(PCB)
+    ], "Exporting Interactive 3D GLB Assembly (opensfp_usb.glb)")
+
+    run([
         "kicad-cli", "sch", "export", "pdf",
         "-o", str(KICAD_DIR / "opensfp_usb_schematic.pdf"),
         str(SCH)

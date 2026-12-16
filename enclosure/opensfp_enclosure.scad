@@ -1,18 +1,18 @@
 // OpenSFP-USB Rev 1.0 — CNC 6061-T6 Aluminum Heatsink Enclosure
-// Fits 96.0 x 44.0 x 1.60 mm 6-layer PCB with direct thermal pad coupling
+// Fits 118.0 x 46.0 x 1.60 mm 6-layer PCB with direct thermal pad coupling
 // to CYUSB4024 (FX20), LFE5UM5G-25F (ECP5), TLK10232 (10G PHY), and SFP+ Cage.
 // License: CERN-OHL-S-2.0
 
 $fn = 48;
 
-pcb_w = 96.0;
-pcb_h = 44.0;
+pcb_w = 118.0;
+pcb_h = 46.0;
 pcb_t = 1.6;
 wall  = 2.2;
 clr   = 0.4;
 
-enc_w = pcb_w + 2 * (wall + clr);  // 101.2 mm
-enc_d = pcb_h + 2 * (wall + clr);  // 49.2 mm
+enc_w = pcb_w + 2 * (wall + clr);  // 123.2 mm
+enc_d = pcb_h + 2 * (wall + clr);  // 51.2 mm
 bot_h = 6.5;
 top_h = 14.5;
 fin_count = 11;
@@ -32,16 +32,16 @@ module bottom_shell() {
         // Bottom-side component clearance pocket
         translate([0, 0, 1.2])
             cube([pcb_w - 6, pcb_h - 6, 1.5], center=true);
-        // M2.5 countersunk screw holes matching PCB (4,4), (4,40), (92,4), (92,40)
-        for (sx = [-44.0, 44.0])
-            for (sy = [-18.0, 18.0]) {
+        // M2.5 countersunk screw holes matching PCB (4.5,4.5), (4.5,41.5), (113.5,4.5), (113.5,41.5)
+        for (sx = [-54.5, 54.5])
+            for (sy = [-18.5, 18.5]) {
                 translate([sx, sy, -0.1]) cylinder(d=2.8, h=bot_h + 1);
                 translate([sx, sy, -0.1]) cylinder(d1=5.2, d2=2.8, h=1.8);
             }
     }
     // 4x M2.5 PCB mounting standoffs
-    for (sx = [-44.0, 44.0])
-        for (sy = [-18.0, 18.0])
+    for (sx = [-54.5, 54.5])
+        for (sy = [-18.5, 18.5])
             difference() {
                 translate([sx, sy, 2.0]) cylinder(d=5.5, h=2.0);
                 translate([sx, sy, 1.9]) cylinder(d=2.8, h=2.5);

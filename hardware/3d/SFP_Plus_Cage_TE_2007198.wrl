@@ -1,546 +1,1226 @@
 #VRML V2.0 utf8
-# TE Connectivity 2007198-1 SFP+ 1x1 EMI Cage
-
-Transform {
-  translation -2.16535 0.00000 3.75000
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.75
-        }
-      }
-      geometry Box { size 4.09449 5.82677 0.13780 }
+# SFP_Plus_Cage_TE_2007198
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 -2.85433 3.72047,5.90551 -2.85433 3.72047,5.90551 2.85433 3.72047,0.00000 2.85433 3.72047,0.00000 -2.85433 3.83858,5.90551 -2.85433 3.83858,5.90551 2.85433 3.83858,0.00000 2.85433 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 2.36220 0.00000 3.75000
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.75
-        }
-      }
-      geometry Box { size 3.70079 5.82677 0.13780 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [5.90551 -2.85433 3.72047,14.96063 -2.85433 3.72047,14.96063 -1.75197 3.72047,5.90551 -1.75197 3.72047,5.90551 -2.85433 3.83858,14.96063 -2.85433 3.83858,14.96063 -1.75197 3.83858,5.90551 -1.75197 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.19685 -2.28346 3.75000
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.75
-        }
-      }
-      geometry Box { size 0.86614 1.25984 0.13780 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [5.90551 1.75197 3.72047,14.96063 1.75197 3.72047,14.96063 2.85433 3.72047,5.90551 2.85433 3.72047,5.90551 1.75197 3.83858,14.96063 1.75197 3.83858,14.96063 2.85433 3.83858,5.90551 2.85433 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.19685 2.28346 3.75000
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.75
-        }
-      }
-      geometry Box { size 0.86614 1.25984 0.13780 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [7.71654 -1.77165 3.72047,8.42520 -1.77165 3.72047,8.42520 1.77165 3.72047,7.71654 1.77165 3.72047,7.71654 -1.77165 3.83858,8.42520 -1.77165 3.83858,8.42520 1.77165 3.83858,7.71654 1.77165 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.00000 -2.84449 1.90945
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.70
-        }
-      }
-      geometry Box { size 8.42520 0.13780 3.81890 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [10.07874 -1.77165 3.72047,10.78740 -1.77165 3.72047,10.78740 1.77165 3.72047,10.07874 1.77165 3.72047,10.07874 -1.77165 3.83858,10.78740 -1.77165 3.83858,10.78740 1.77165 3.83858,10.07874 1.77165 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.00000 2.84449 1.90945
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.70
-        }
-      }
-      geometry Box { size 8.42520 0.13780 3.81890 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [12.44094 -1.77165 3.72047,13.14961 -1.77165 3.72047,13.14961 1.77165 3.72047,12.44094 1.77165 3.72047,12.44094 -1.77165 3.83858,13.14961 -1.77165 3.83858,13.14961 1.77165 3.83858,12.44094 1.77165 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -4.14370 0.00000 1.90945
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.70
-        }
-      }
-      geometry Box { size 0.13780 5.82677 3.81890 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [14.96063 -2.85433 3.72047,19.17323 -2.85433 3.72047,19.17323 2.85433 3.72047,14.96063 2.85433 3.72047,14.96063 -2.85433 3.83858,19.17323 -2.85433 3.83858,19.17323 2.85433 3.83858,14.96063 2.85433 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.39370 -2.44094 0.06890
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.65
-        }
-      }
-      geometry Box { size 7.63780 0.94488 0.13780 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 -2.85433 0.00000,0.11811 -2.85433 0.00000,0.11811 2.85433 0.00000,0.00000 2.85433 0.00000,0.00000 -2.85433 3.83858,0.11811 -2.85433 3.83858,0.11811 2.85433 3.83858,0.00000 2.85433 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.560 0.580 0.610
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.39370 2.44094 0.06890
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.720 0.740 0.770
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.65
-        }
-      }
-      geometry Box { size 7.63780 0.94488 0.13780 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [5.90551 -2.85433 0.00000,19.17323 -2.85433 0.00000,19.17323 -1.59449 0.00000,5.90551 -1.59449 0.00000,5.90551 -2.85433 0.11811,19.17323 -2.85433 0.11811,19.17323 -1.59449 0.11811,5.90551 -1.59449 0.11811] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.560 0.580 0.610
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 -2.20472 3.95669
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.70866 0.17717 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [5.90551 1.59449 0.00000,19.17323 1.59449 0.00000,19.17323 2.85433 0.00000,5.90551 2.85433 0.00000,5.90551 1.59449 0.11811,19.17323 1.59449 0.11811,19.17323 2.85433 0.11811,5.90551 2.85433 0.11811] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.560 0.580 0.610
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 -1.10236 3.95669
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.70866 0.17717 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [16.14173 -2.85433 0.00000,19.17323 -2.85433 0.00000,19.17323 2.85433 0.00000,16.14173 2.85433 0.00000,16.14173 -2.85433 0.11811,19.17323 -2.85433 0.11811,19.17323 2.85433 0.11811,16.14173 2.85433 0.11811] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.560 0.580 0.610
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 0.00000 3.95669
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.70866 0.17717 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [14.92126 -0.82677 0.11811,16.18110 -0.82677 0.11811,16.18110 0.82677 0.11811,14.92126 0.82677 0.11811,14.92126 -0.82677 0.31496,16.18110 -0.82677 0.31496,16.18110 0.82677 0.31496,14.92126 0.82677 0.31496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 1.10236 3.95669
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.70866 0.17717 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 -2.85433 2.73622,19.17323 -2.85433 2.73622,19.17323 -2.73622 2.73622,0.00000 -2.73622 2.73622,0.00000 -2.85433 3.83858,19.17323 -2.85433 3.83858,19.17323 -2.73622 3.83858,0.00000 -2.73622 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 2.20472 3.95669
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.70866 0.17717 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 -2.85433 0.00000,19.17323 -2.85433 0.00000,19.17323 -2.73622 0.00000,0.00000 -2.73622 0.00000,0.00000 -2.85433 1.10236,19.17323 -2.85433 1.10236,19.17323 -2.73622 1.10236,0.00000 -2.73622 1.10236] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 -3.05118 0.78740
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 -2.85433 1.02362,5.90551 -2.85433 1.02362,5.90551 -2.73622 1.02362,0.00000 -2.73622 1.02362,0.00000 -2.85433 2.81496,5.90551 -2.85433 2.81496,5.90551 -2.73622 2.81496,0.00000 -2.73622 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 3.05118 0.78740
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [15.07874 -2.85433 1.02362,19.17323 -2.85433 1.02362,19.17323 -2.73622 1.02362,15.07874 -2.73622 1.02362,15.07874 -2.85433 2.81496,19.17323 -2.85433 2.81496,19.17323 -2.73622 2.81496,15.07874 -2.73622 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 -3.05118 1.88976
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [7.04724 -2.85433 1.02362,7.91339 -2.85433 1.02362,7.91339 -2.73622 1.02362,7.04724 -2.73622 1.02362,7.04724 -2.85433 2.81496,7.91339 -2.85433 2.81496,7.91339 -2.73622 2.81496,7.04724 -2.73622 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 3.05118 1.88976
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [9.01575 -2.85433 1.02362,9.88189 -2.85433 1.02362,9.88189 -2.73622 1.02362,9.01575 -2.73622 1.02362,9.01575 -2.85433 2.81496,9.88189 -2.85433 2.81496,9.88189 -2.73622 2.81496,9.01575 -2.73622 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 -3.05118 2.99213
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [10.98425 -2.85433 1.02362,11.85039 -2.85433 1.02362,11.85039 -2.73622 1.02362,10.98425 -2.73622 1.02362,10.98425 -2.85433 2.81496,11.85039 -2.85433 2.81496,11.85039 -2.73622 2.81496,10.98425 -2.73622 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.97638 3.05118 2.99213
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.85
-        }
-      }
-      geometry Box { size 0.86614 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [12.95276 -2.85433 1.02362,13.81890 -2.85433 1.02362,13.81890 -2.73622 1.02362,12.95276 -2.73622 1.02362,12.95276 -2.85433 2.81496,13.81890 -2.85433 2.81496,13.81890 -2.73622 2.81496,12.95276 -2.73622 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -3.74016 -2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 2.73622 2.73622,19.17323 2.73622 2.73622,19.17323 2.85433 2.73622,0.00000 2.85433 2.73622,0.00000 2.73622 3.83858,19.17323 2.73622 3.83858,19.17323 2.85433 3.83858,0.00000 2.85433 3.83858] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -3.74016 2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 2.73622 0.00000,19.17323 2.73622 0.00000,19.17323 2.85433 0.00000,0.00000 2.85433 0.00000,0.00000 2.73622 1.10236,19.17323 2.73622 1.10236,19.17323 2.85433 1.10236,0.00000 2.85433 1.10236] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -2.16535 -2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.00000 2.73622 1.02362,5.90551 2.73622 1.02362,5.90551 2.85433 1.02362,0.00000 2.85433 1.02362,0.00000 2.73622 2.81496,5.90551 2.73622 2.81496,5.90551 2.85433 2.81496,0.00000 2.85433 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -2.16535 2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [15.07874 2.73622 1.02362,19.17323 2.73622 1.02362,19.17323 2.85433 1.02362,15.07874 2.85433 1.02362,15.07874 2.73622 2.81496,19.17323 2.73622 2.81496,19.17323 2.85433 2.81496,15.07874 2.85433 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -0.59055 -2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [7.04724 2.73622 1.02362,7.91339 2.73622 1.02362,7.91339 2.85433 1.02362,7.04724 2.85433 1.02362,7.04724 2.73622 2.81496,7.91339 2.73622 2.81496,7.91339 2.85433 2.81496,7.04724 2.85433 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation -0.59055 2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [9.01575 2.73622 1.02362,9.88189 2.73622 1.02362,9.88189 2.85433 1.02362,9.01575 2.85433 1.02362,9.01575 2.73622 2.81496,9.88189 2.73622 2.81496,9.88189 2.85433 2.81496,9.01575 2.85433 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.98425 -2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [10.98425 2.73622 1.02362,11.85039 2.73622 1.02362,11.85039 2.85433 1.02362,10.98425 2.85433 1.02362,10.98425 2.73622 2.81496,11.85039 2.73622 2.81496,11.85039 2.85433 2.81496,10.98425 2.85433 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 0.98425 2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [12.95276 2.73622 1.02362,13.81890 2.73622 1.02362,13.81890 2.85433 1.02362,12.95276 2.85433 1.02362,12.95276 2.73622 2.81496,13.81890 2.73622 2.81496,13.81890 2.85433 2.81496,12.95276 2.85433 2.81496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.720 0.740 0.770
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 2.55906 -2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -2.38189 3.88780,19.17323 -2.38189 3.88780,19.17323 -1.71260 3.88780,17.99213 -1.71260 3.88780,17.99213 -2.38189 4.06496,19.17323 -2.38189 4.06496,19.17323 -1.71260 4.06496,17.99213 -1.71260 4.06496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 2.55906 2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 -2.38189 3.69291,19.18307 -2.38189 3.69291,19.18307 -1.71260 3.69291,19.04528 -1.71260 3.69291,19.04528 -2.38189 4.04724,19.18307 -2.38189 4.04724,19.18307 -1.71260 4.04724,19.04528 -1.71260 4.04724] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.74016 -2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -2.38189 -0.22638,19.17323 -2.38189 -0.22638,19.17323 -1.71260 -0.22638,17.99213 -1.71260 -0.22638,17.99213 -2.38189 -0.04921,19.17323 -2.38189 -0.04921,19.17323 -1.71260 -0.04921,17.99213 -1.71260 -0.04921] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
 }
-
-Transform {
-  translation 3.74016 2.80512 -0.31496
-  children [
-    Shape {
-      appearance Appearance {
-        material Material {
-          diffuseColor 0.800 0.780 0.720
-          specularColor 0.850 0.870 0.900
-          ambientIntensity 0.25
-          shininess 0.80
-        }
-      }
-      geometry Box { size 0.17717 0.17717 0.70866 }
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -1.35827 3.88780,19.17323 -1.35827 3.88780,19.17323 -0.68898 3.88780,17.99213 -0.68898 3.88780,17.99213 -1.35827 4.06496,19.17323 -1.35827 4.06496,19.17323 -0.68898 4.06496,17.99213 -0.68898 4.06496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
     }
-  ]
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 -1.35827 3.69291,19.18307 -1.35827 3.69291,19.18307 -0.68898 3.69291,19.04528 -0.68898 3.69291,19.04528 -1.35827 4.04724,19.18307 -1.35827 4.04724,19.18307 -0.68898 4.04724,19.04528 -0.68898 4.04724] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -1.35827 -0.22638,19.17323 -1.35827 -0.22638,19.17323 -0.68898 -0.22638,17.99213 -0.68898 -0.22638,17.99213 -1.35827 -0.04921,19.17323 -1.35827 -0.04921,19.17323 -0.68898 -0.04921,17.99213 -0.68898 -0.04921] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -0.33465 3.88780,19.17323 -0.33465 3.88780,19.17323 0.33465 3.88780,17.99213 0.33465 3.88780,17.99213 -0.33465 4.06496,19.17323 -0.33465 4.06496,19.17323 0.33465 4.06496,17.99213 0.33465 4.06496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 -0.33465 3.69291,19.18307 -0.33465 3.69291,19.18307 0.33465 3.69291,19.04528 0.33465 3.69291,19.04528 -0.33465 4.04724,19.18307 -0.33465 4.04724,19.18307 0.33465 4.04724,19.04528 0.33465 4.04724] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -0.33465 -0.22638,19.17323 -0.33465 -0.22638,19.17323 0.33465 -0.22638,17.99213 0.33465 -0.22638,17.99213 -0.33465 -0.04921,19.17323 -0.33465 -0.04921,19.17323 0.33465 -0.04921,17.99213 0.33465 -0.04921] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 0.68898 3.88780,19.17323 0.68898 3.88780,19.17323 1.35827 3.88780,17.99213 1.35827 3.88780,17.99213 0.68898 4.06496,19.17323 0.68898 4.06496,19.17323 1.35827 4.06496,17.99213 1.35827 4.06496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 0.68898 3.69291,19.18307 0.68898 3.69291,19.18307 1.35827 3.69291,19.04528 1.35827 3.69291,19.04528 0.68898 4.04724,19.18307 0.68898 4.04724,19.18307 1.35827 4.04724,19.04528 1.35827 4.04724] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 0.68898 -0.22638,19.17323 0.68898 -0.22638,19.17323 1.35827 -0.22638,17.99213 1.35827 -0.22638,17.99213 0.68898 -0.04921,19.17323 0.68898 -0.04921,19.17323 1.35827 -0.04921,17.99213 1.35827 -0.04921] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 1.71260 3.88780,19.17323 1.71260 3.88780,19.17323 2.38189 3.88780,17.99213 2.38189 3.88780,17.99213 1.71260 4.06496,19.17323 1.71260 4.06496,19.17323 2.38189 4.06496,17.99213 2.38189 4.06496] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 1.71260 3.69291,19.18307 1.71260 3.69291,19.18307 2.38189 3.69291,19.04528 2.38189 3.69291,19.04528 1.71260 4.04724,19.18307 1.71260 4.04724,19.18307 2.38189 4.04724,19.04528 2.38189 4.04724] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 1.71260 -0.22638,19.17323 1.71260 -0.22638,19.17323 2.38189 -0.22638,17.99213 2.38189 -0.22638,17.99213 1.71260 -0.04921,19.17323 1.71260 -0.04921,19.17323 2.38189 -0.04921,17.99213 2.38189 -0.04921] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -3.08071 0.45276,19.17323 -3.08071 0.45276,19.17323 -2.90354 0.45276,17.99213 -2.90354 0.45276,17.99213 -3.08071 1.12205,19.17323 -3.08071 1.12205,19.17323 -2.90354 1.12205,17.99213 -2.90354 1.12205] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 -3.06299 0.45276,19.18307 -3.06299 0.45276,19.18307 -2.70866 0.45276,19.04528 -2.70866 0.45276,19.04528 -3.06299 1.12205,19.18307 -3.06299 1.12205,19.18307 -2.70866 1.12205,19.04528 -2.70866 1.12205] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -3.08071 1.55512,19.17323 -3.08071 1.55512,19.17323 -2.90354 1.55512,17.99213 -2.90354 1.55512,17.99213 -3.08071 2.22441,19.17323 -3.08071 2.22441,19.17323 -2.90354 2.22441,17.99213 -2.90354 2.22441] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 -3.06299 1.55512,19.18307 -3.06299 1.55512,19.18307 -2.70866 1.55512,19.04528 -2.70866 1.55512,19.04528 -3.06299 2.22441,19.18307 -3.06299 2.22441,19.18307 -2.70866 2.22441,19.04528 -2.70866 2.22441] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 -3.08071 2.65748,19.17323 -3.08071 2.65748,19.17323 -2.90354 2.65748,17.99213 -2.90354 2.65748,17.99213 -3.08071 3.32677,19.17323 -3.08071 3.32677,19.17323 -2.90354 3.32677,17.99213 -2.90354 3.32677] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 -3.06299 2.65748,19.18307 -3.06299 2.65748,19.18307 -2.70866 2.65748,19.04528 -2.70866 2.65748,19.04528 -3.06299 3.32677,19.18307 -3.06299 3.32677,19.18307 -2.70866 3.32677,19.04528 -2.70866 3.32677] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 2.90354 0.45276,19.17323 2.90354 0.45276,19.17323 3.08071 0.45276,17.99213 3.08071 0.45276,17.99213 2.90354 1.12205,19.17323 2.90354 1.12205,19.17323 3.08071 1.12205,17.99213 3.08071 1.12205] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 2.70866 0.45276,19.18307 2.70866 0.45276,19.18307 3.06299 0.45276,19.04528 3.06299 0.45276,19.04528 2.70866 1.12205,19.18307 2.70866 1.12205,19.18307 3.06299 1.12205,19.04528 3.06299 1.12205] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 2.90354 1.55512,19.17323 2.90354 1.55512,19.17323 3.08071 1.55512,17.99213 3.08071 1.55512,17.99213 2.90354 2.22441,19.17323 2.90354 2.22441,19.17323 3.08071 2.22441,17.99213 3.08071 2.22441] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 2.70866 1.55512,19.18307 2.70866 1.55512,19.18307 3.06299 1.55512,19.04528 3.06299 1.55512,19.04528 2.70866 2.22441,19.18307 2.70866 2.22441,19.18307 3.06299 2.22441,19.04528 3.06299 2.22441] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [17.99213 2.90354 2.65748,19.17323 2.90354 2.65748,19.17323 3.08071 2.65748,17.99213 3.08071 2.65748,17.99213 2.90354 3.32677,19.17323 2.90354 3.32677,19.17323 3.08071 3.32677,17.99213 3.08071 3.32677] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [19.04528 2.70866 2.65748,19.18307 2.70866 2.65748,19.18307 3.06299 2.65748,19.04528 3.06299 2.65748,19.04528 2.70866 3.32677,19.18307 2.70866 3.32677,19.18307 3.06299 3.32677,19.04528 3.06299 3.32677] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [-0.10827 -1.99803 -0.76772,0.10827 -1.99803 -0.76772,0.10827 -1.78150 -0.76772,-0.10827 -1.78150 -0.76772,-0.10827 -1.99803 0.01969,0.10827 -1.99803 0.01969,0.10827 -1.78150 0.01969,-0.10827 -1.78150 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [-0.10827 -0.10827 -0.76772,0.10827 -0.10827 -0.76772,0.10827 0.10827 -0.76772,-0.10827 0.10827 -0.76772,-0.10827 -0.10827 0.01969,0.10827 -0.10827 0.01969,0.10827 0.10827 0.01969,-0.10827 0.10827 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [-0.10827 1.78150 -0.76772,0.10827 1.78150 -0.76772,0.10827 1.99803 -0.76772,-0.10827 1.99803 -0.76772,-0.10827 1.78150 0.01969,0.10827 1.78150 0.01969,0.10827 1.99803 0.01969,-0.10827 1.99803 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [0.71850 -2.91339 -0.76772,0.93504 -2.91339 -0.76772,0.93504 -2.69685 -0.76772,0.71850 -2.69685 -0.76772,0.71850 -2.91339 0.01969,0.93504 -2.91339 0.01969,0.93504 -2.69685 0.01969,0.71850 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [1.70276 -2.91339 -0.76772,1.91929 -2.91339 -0.76772,1.91929 -2.69685 -0.76772,1.70276 -2.69685 -0.76772,1.70276 -2.91339 0.01969,1.91929 -2.91339 0.01969,1.91929 -2.69685 0.01969,1.70276 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [1.70276 2.69685 -0.76772,1.91929 2.69685 -0.76772,1.91929 2.91339 -0.76772,1.70276 2.91339 -0.76772,1.70276 2.69685 0.01969,1.91929 2.69685 0.01969,1.91929 2.91339 0.01969,1.70276 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [2.68701 2.69685 -0.76772,2.90354 2.69685 -0.76772,2.90354 2.91339 -0.76772,2.68701 2.91339 -0.76772,2.68701 2.69685 0.01969,2.90354 2.69685 0.01969,2.90354 2.91339 0.01969,2.68701 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [3.67126 -2.91339 -0.76772,3.88780 -2.91339 -0.76772,3.88780 -2.69685 -0.76772,3.67126 -2.69685 -0.76772,3.67126 -2.91339 0.01969,3.88780 -2.91339 0.01969,3.88780 -2.69685 0.01969,3.67126 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [3.67126 2.69685 -0.76772,3.88780 2.69685 -0.76772,3.88780 2.91339 -0.76772,3.67126 2.91339 -0.76772,3.67126 2.69685 0.01969,3.88780 2.69685 0.01969,3.88780 2.91339 0.01969,3.67126 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [4.65551 -2.91339 -0.76772,4.87205 -2.91339 -0.76772,4.87205 -2.69685 -0.76772,4.65551 -2.69685 -0.76772,4.65551 -2.91339 0.01969,4.87205 -2.91339 0.01969,4.87205 -2.69685 0.01969,4.65551 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [5.52165 -2.91339 -0.76772,5.73819 -2.91339 -0.76772,5.73819 -2.69685 -0.76772,5.52165 -2.69685 -0.76772,5.52165 -2.91339 0.01969,5.73819 -2.91339 0.01969,5.73819 -2.69685 0.01969,5.52165 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [5.52165 2.69685 -0.76772,5.73819 2.69685 -0.76772,5.73819 2.91339 -0.76772,5.52165 2.91339 -0.76772,5.52165 2.69685 0.01969,5.73819 2.69685 0.01969,5.73819 2.91339 0.01969,5.52165 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [6.62402 2.69685 -0.76772,6.84055 2.69685 -0.76772,6.84055 2.91339 -0.76772,6.62402 2.91339 -0.76772,6.62402 2.69685 0.01969,6.84055 2.69685 0.01969,6.84055 2.91339 0.01969,6.62402 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [8.59252 -2.91339 -0.76772,8.80906 -2.91339 -0.76772,8.80906 -2.69685 -0.76772,8.59252 -2.69685 -0.76772,8.59252 -2.91339 0.01969,8.80906 -2.91339 0.01969,8.80906 -2.69685 0.01969,8.59252 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [10.56102 2.69685 -0.76772,10.77756 2.69685 -0.76772,10.77756 2.91339 -0.76772,10.56102 2.91339 -0.76772,10.56102 2.69685 0.01969,10.77756 2.69685 0.01969,10.77756 2.91339 0.01969,10.56102 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [12.52953 -2.91339 -0.76772,12.74606 -2.91339 -0.76772,12.74606 -2.69685 -0.76772,12.52953 -2.69685 -0.76772,12.52953 -2.91339 0.01969,12.74606 -2.91339 0.01969,12.74606 -2.69685 0.01969,12.52953 -2.69685 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
+}
+Shape {
+  geometry IndexedFaceSet {
+    creaseAngle 0.50
+    coordIndex [0,3,2,-1,0,2,1,-1,4,5,6,-1,4,6,7,-1,0,1,5,-1,0,5,4,-1,2,3,7,-1,2,7,6,-1,0,4,7,-1,0,7,3,-1,1,2,6,-1,1,6,5,-1]
+    coord Coordinate { point [14.49803 2.69685 -0.76772,14.71457 2.69685 -0.76772,14.71457 2.91339 -0.76772,14.49803 2.91339 -0.76772,14.49803 2.69685 0.01969,14.71457 2.69685 0.01969,14.71457 2.91339 0.01969,14.49803 2.91339 0.01969] }
+  }
+  appearance Appearance {
+    material Material {
+      ambientIntensity 0.25
+      diffuseColor 0.800 0.760 0.680
+      specularColor 0.650 0.650 0.650
+      emissiveColor 0.0 0.0 0.0
+      transparency 0.0
+      shininess 0.70
+    }
+  }
 }
