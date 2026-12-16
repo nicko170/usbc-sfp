@@ -102,7 +102,7 @@ class NTBTXFramer(LiteXModule):
 
         blen     = Signal(16)
         ndp      = Signal(16)
-        ndp_end  = Signal(17)
+        ndp_end  = Signal(17)    # NDP16 end - 4 (last entry start; hdr_len >= 16 checked).
         ndp_next = Signal(16)
         ndp_cnt  = Signal(3)
         hdr_len  = Signal(16)
@@ -138,13 +138,17 @@ class NTBTXFramer(LiteXModule):
             last1.eq(widx == nwords), last.eq(last1),
             v1.eq(iss), v2.eq(v1),
         ]
+        # w & mask, registered with w (w <= rd_dat, mask <= mask1 on the same cycles): the byte
+        # masks off the FCS contribution path (timings).
         wm = Signal(64)
-        self.comb += wm.eq(Cat(*[w[8*i:8*(i + 1)] & Replicate(mask[i], 8) for i in range(8)]))
+        self.sync += wm.eq(Cat(*[self.rd_dat[8*i:8*(i + 1)] & Replicate(mask1[i], 8) for i in range(8)]))
 
         if mode == "blocks": # (stream32: no FCS/blocks logic, the MAC adds them.)
             # FCS ----------------------------------------------------------------------------------
             self.crc = crc = CRC32Gen64()
-            p1 = Signal() # Pass 1 words to the CRC.
+            p1 = Signal() # Pass 1 words to the CRC (registered: set entering P1, cleared leaving P1-WAIT).
+            p1_first = Signal() # First P1 cycle (registered: widx == 0 in P1).
+            self.comb += crc.init.eq(p1_first)
             self.comb += [
                 crc.data.eq(wm),
                 crc.mask.eq(0xff), # Masked here (shared with the blocks).
@@ -200,7 +204,8 @@ class NTBTXFramer(LiteXModule):
             )
         )
         fsm.act("NTH0", NextValue(radr, 1), NextState("NTH1"))
-        fsm.act("NTH1", NextState("NTH2"))
+        bank_len = Signal(bw + 4) # Registered (bank_valid: bank_len stable until bank_done).
+        fsm.act("NTH1", NextValue(bank_len, self.bank_len), NextState("NTH2"))
         # Decisions on registered flags (161 MHz): compares registered in the state before.
         sig_a  = Signal()
         blen_bad = Signal()
@@ -212,7 +217,7 @@ class NTBTXFramer(LiteXModule):
         fsm.act("NTH3", # w: word 1.
             NextValue(blen, w[0:16]),
             NextValue(ndp, w[16:32]),
-            NextValue(blen_bad, (w[0:16] > self.bank_len) | (w[0:16] > bank_bytes)),
+            NextValue(blen_bad, (w[0:16] > bank_len) | (w[0:16] > bank_bytes)),
             NextState("NTH4")
         )
         fsm.act("NTH4",
@@ -266,7 +271,7 @@ class NTBTXFramer(LiteXModule):
         )
         ndp_over = Signal()
         fsm.act("NDP4",
-            NextValue(ndp_end, ndp + hdr_len),
+            NextValue(ndp_end, ndp + hdr_len - 4),
             NextValue(ndp_over, (ndp + hdr_len) > blen),
             NextValue(ent, ndp + 8),
             NextValue(ndp_cnt, ndp_cnt + 1),
@@ -283,7 +288,7 @@ class NTBTXFramer(LiteXModule):
         ent_over = Signal()
         fsm.act("ENT",
             NextValue(radr, ent[3:]),
-            NextValue(ent_over, (ent + 4) > ndp_end),
+            NextValue(ent_over, ent > ndp_end), # (ent + 4) > NDP16 end.
             NextState("ENTB")
         )
         fsm.act("ENTB",
@@ -350,6 +355,7 @@ class NTBTXFramer(LiteXModule):
                 self.ev_drop.eq(1),
                 NextState("ENT")
             ).Else(
+                [NextValue(p1, 1), NextValue(p1_first, 1)] if mode == "blocks" else [],
                 NextState("P1" if mode == "blocks" else "S0")
             )
         )
@@ -358,8 +364,7 @@ class NTBTXFramer(LiteXModule):
         if mode == "blocks":
             # P1: pass 1, words to the FCS.
             fsm.act("P1",
-                p1.eq(1),
-                crc.init.eq(widx == 0), # s4 registered in DG.
+                NextValue(p1_first, 0), # crc.init (s4 registered in DG).
                 iss.eq(1),
                 NextValue(radr, radr + 1),
                 NextValue(widx, widx + 1),
@@ -370,10 +375,10 @@ class NTBTXFramer(LiteXModule):
                 )
             )
             fsm.act("P1-WAIT",
-                p1.eq(1),
                 NextValue(radr, frame_base),
                 NextValue(widx, 0),
                 If(crc.done & ~v1 & ~v2,
+                    NextValue(p1, 0),
                     NextState("P2-PRE")
                 )
             )
@@ -450,9 +455,12 @@ class NTBTXFramer(LiteXModule):
         half  = Signal()
         n     = Signal(4)
         self.comb += n.eq(Mux(rem >= 4, 4, rem))
+        # rem <= 4/8/12 registered with rem (timings, 125 MHz sys in the 1G image).
+        le4, le8, le12 = Signal(), Signal(), Signal()
         fsm.act("S0",
             NextValue(radr, idx[3:]),
             NextValue(rem, dlen),
+            NextValue(le4, dlen <= 4), NextValue(le8, dlen <= 8), NextValue(le12, dlen <= 12),
             NextValue(s4, idx[2]),
             NextValue(first, 1),
             NextState("S1")
@@ -472,14 +480,16 @@ class NTBTXFramer(LiteXModule):
             )
         )
         last_word = Signal()
-        self.comb += last_word.eq(rem <= 4)
+        self.comb += last_word.eq(le4)
         fsm.act("OUT", # Low then high half of cur.
             source.valid.eq(1),
             source.data.eq(Mux(half, cur[32:64], cur[0:32])),
             source.last.eq(last_word),
             source.be.eq(Mux(last_word, (1 << n) - 1, 0b1111)),
             If(source.ready,
-                NextValue(rem, rem - n),
+                # Not the last word: 4 bytes out (rem > 4); the last word ends the datagram.
+                NextValue(rem, rem - 4),
+                NextValue(le4, le8), NextValue(le8, le12), NextValue(le12, rem <= 16),
                 NextValue(half, ~half),
                 If(last_word,
                     NextValue(half, 0),
@@ -487,7 +497,7 @@ class NTBTXFramer(LiteXModule):
                     NextState("ENT")
                 ).Elif(half,
                     # 8 bytes out: next word (datagram at byte 4: the carry has 4 of them).
-                    If(s4 & (rem - n <= 4),
+                    If(s4 & le8, # rem - 4 <= 4
                         NextValue(cur, Cat(carry, C(0, 32))),
                     ).Else(
                         NextState("S1")

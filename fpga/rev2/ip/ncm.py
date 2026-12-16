@@ -196,6 +196,15 @@ class NCMOutWriter(LiteXModule):
 
         # # #
 
+        # Registered input (timings: the Bulk OUT FIFO read data/level to the bank write decisions),
+        # emptied with flush.
+        self.sink_pipe = sink_pipe = ResetInserter()(stream.PipeValid(sink.description))
+        self.comb += [
+            sink_pipe.reset.eq(self.flush),
+            sink.connect(sink_pipe.sink),
+        ]
+        sink = sink_pipe.source
+
         word  = Signal(sw + 1)       # Sink words written (bank full: overflow).
         total = Signal(bw + 5)
         pkt   = Signal(max=max_packet + 1)
@@ -289,7 +298,11 @@ class NCMInBuilder(LiteXModule):
         if odw == 32:
             out = source
             source = stream.Endpoint(endpoint_layout(64))
-            self.add_module("down", _Down64to32(source, out))
+            # Registered ready (timings: the Bulk IN writer ready through the 64/32 converter to
+            # the builder pipeline advance, fan-out ~110).
+            self.out_pipe = out_pipe = stream.PipeReady(endpoint_layout(32))
+            self.add_module("down", _Down64to32(source, out_pipe.sink))
+            self.comb += out_pipe.source.connect(out)
         fields = rx_descriptor_layout(aw)
         self.ring_adr = Signal(aw)
         self.ring_dat = Signal(64)
