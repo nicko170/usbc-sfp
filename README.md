@@ -64,7 +64,7 @@ Add `--json` for machine output, `--serial S` with several boards attached, `--m
 
 ## USB identities
 
-`1209:0001` (NCM) and `1209:0002` (management) are **pid.codes test PIDs, placeholders**. Do not ship product under them. Registration is an owner action; see `docs/OWNER_ACTIONS.md`.
+`1209:F1BE` (NCM, "fibre") and `1209:F1A5` (management, "flash") are requested from pid.codes in [pidcodes#1467](https://github.com/pidcodes/pidcodes.github.com/pull/1467) (pending review).
 
 ## Licences
 

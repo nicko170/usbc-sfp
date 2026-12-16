@@ -26,7 +26,7 @@ FPGA 0.6 to 1.0 W, SFP+ SR 1.0 to 1.5 W, RP2040 and misc 0.2 W: about 2.5 to 3.5
 
 ## Management
 
-The RP2040 exposes a vendor bulk interface (VID/PID `1209:0002`, placeholder) with CRC-framed commands (`firmware/rp2040/src/frame.h`, `mgmt_proto.h`). FPGA registers are reached through UARTBone (3 Mbaud) behind `FPGA_REG_READ/WRITE`. Config flash layout (C5): golden image at 0x000000; update image at 0x800000 only if GW5A multiboot is confirmed (otherwise a single image at 0); image header sector at 0xFFF000 written last by the firmware. A failed or interrupted update leaves the golden image bootable.
+The RP2040 exposes a vendor bulk interface (VID/PID `1209:F1A5`, pid.codes request pending) with CRC-framed commands (`firmware/rp2040/src/frame.h`, `mgmt_proto.h`). FPGA registers are reached through UARTBone (3 Mbaud) behind `FPGA_REG_READ/WRITE`. Config flash layout (C5): golden image at 0x000000; update image at 0x800000 only if GW5A multiboot is confirmed (otherwise a single image at 0); image header sector at 0xFFF000 written last by the firmware. A failed or interrupted update leaves the golden image bootable.
 
 ## Gate status
 
