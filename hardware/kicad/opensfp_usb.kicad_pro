@@ -1,0 +1,100 @@
+{
+  "board": {
+    "3dviewports": [],
+    "design_settings": {
+      "defaults": {
+        "board_outline_line_width": 0.1,
+        "copper_line_width": 0.15,
+        "copper_text_size_h": 1.2,
+        "copper_text_size_v": 1.2,
+        "silk_line_width": 0.12,
+        "silk_text_size_h": 0.8,
+        "silk_text_size_v": 0.8
+      },
+      "rules": {
+        "min_clearance": 0.1,
+        "min_copper_edge_clearance": 0.3,
+        "min_hole_clearance": 0.2,
+        "min_hole_to_hole": 0.25,
+        "min_silk_clearance": 0.1,
+        "min_track_width": 0.1,
+        "min_via_annular_width": 0.1,
+        "min_via_diameter": 0.45
+      }
+    },
+    "layer_presets": []
+  },
+  "meta": {
+    "filename": "opensfp_usb.kicad_pro",
+    "version": 1
+  },
+  "net_settings": {
+    "classes": [
+      {
+        "name": "Default",
+        "clearance": 0.12,
+        "track_width": 0.15,
+        "via_diameter": 0.45,
+        "via_drill": 0.2
+      },
+      {
+        "name": "USB3_90R",
+        "clearance": 0.12,
+        "track_width": 0.145,
+        "diff_pair_gap": 0.145,
+        "diff_pair_width": 0.145,
+        "via_diameter": 0.45,
+        "via_drill": 0.2
+      },
+      {
+        "name": "SFI_10G_100R",
+        "clearance": 0.15,
+        "track_width": 0.125,
+        "diff_pair_gap": 0.175,
+        "diff_pair_width": 0.125,
+        "via_diameter": 0.45,
+        "via_drill": 0.2
+      },
+      {
+        "name": "XAUI_100R",
+        "clearance": 0.15,
+        "track_width": 0.125,
+        "diff_pair_gap": 0.175,
+        "diff_pair_width": 0.125,
+        "via_diameter": 0.45,
+        "via_drill": 0.2
+      },
+      {
+        "name": "CLK_LVDS_100R",
+        "clearance": 0.15,
+        "track_width": 0.125,
+        "diff_pair_gap": 0.175,
+        "diff_pair_width": 0.125,
+        "via_diameter": 0.45,
+        "via_drill": 0.2
+      },
+      {
+        "name": "GPIF_50R",
+        "clearance": 0.12,
+        "track_width": 0.135,
+        "via_diameter": 0.45,
+        "via_drill": 0.2
+      },
+      {
+        "name": "PWR_HIGH",
+        "clearance": 0.2,
+        "track_width": 0.8,
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      }
+    ]
+  },
+  "schematic": {
+    "drawing": {
+      "default_line_thickness": 0.1524
+    },
+    "meta": {
+      "version": 1
+    }
+  }
+}
