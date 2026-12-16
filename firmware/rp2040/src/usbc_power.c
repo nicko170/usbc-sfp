@@ -11,11 +11,11 @@ static usbc_advert_t classify_mv(uint16_t mv) {
     return USBC_ADV_NONE;                        /* above vRd max: vRa/fault, not a valid advert */
 }
 
-static uint16_t host_budget(usbc_advert_t a) {
+static uint16_t host_budget(usbc_advert_t a, bool u0) {
     switch (a) {
     case USBC_ADV_1A5: return USBC_HOST_1A5_MW;
     case USBC_ADV_3A0: return USBC_HOST_3A0_MW;
-    default:           return USBC_HOST_DEFAULT_MW;   /* NONE is treated as default power */
+    default:           return u0 ? USBC_HOST_DEFAULT_MW : USBC_HOST_USB2_MW;   /* NONE = default power */
     }
 }
 
@@ -28,9 +28,16 @@ uint16_t usbc_power_sfp_budget_mw(const usbc_power_t *p) {
 static void commit(usbc_power_t *p, usbc_advert_t a, usbc_orient_t o) {
     p->advert = a;
     p->orient = o;
-    p->host_budget_mw = host_budget(a);
+    p->host_budget_mw = host_budget(a, p->link_u0);
     p->sfp_budget_mw = usbc_power_sfp_budget_mw(p);
     p->stable_count = 0;
+}
+
+void usbc_power_set_link_u0(usbc_power_t *p, bool u0) {
+    if (p->link_u0 == u0) return;
+    p->link_u0 = u0;
+    p->host_budget_mw = host_budget(p->advert, u0);
+    p->sfp_budget_mw = usbc_power_sfp_budget_mw(p);
 }
 
 void usbc_power_init(usbc_power_t *p) {

@@ -47,6 +47,7 @@ pub enum Cmd {
     SfpStatus = 0x30,
     SfpRead = 0x31,
     SfpCtrl = 0x32,
+    PowerStatus = 0x33,
     FpgaRegRead = 0x40,
     FpgaRegWrite = 0x41,
 }
@@ -180,6 +181,10 @@ fn cstr(b: &[u8]) -> String {
     String::from_utf8_lossy(&b[..end]).trim_end().to_string()
 }
 
+/// `MgmtInfo::reserved` bit 0: safe mode; bit 1: multiboot flash layout (golden @0, update @0x800000).
+pub const INFO_F_SAFE_MODE: u8 = 0x01;
+pub const INFO_F_MULTIBOOT: u8 = 0x02;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MgmtInfo {
     pub fw_version: u16,
@@ -191,6 +196,7 @@ pub struct MgmtInfo {
 }
 impl MgmtInfo {
     pub const SIZE: usize = 36;
+    pub fn multiboot(&self) -> bool { self.reserved & INFO_F_MULTIBOOT != 0 }
     pub fn parse(b: &[u8]) -> Result<Self, ProtoError> {
         need(b, Self::SIZE)?;
         let m = le32(b, 0);
@@ -285,7 +291,10 @@ pub const SFP_F_RX_LOS: u8 = 1 << 4;
 pub const SFP_F_TX_FAULT: u8 = 1 << 5;
 pub const SFP_F_RATE_HIGH: u8 = 1 << 6;
 pub const SFP_F_10G: u8 = 1 << 7;
-pub const SFP_STATES: [&str; 6] = ["absent", "debounce", "powering", "identify", "ready", "error"];
+pub const SFP_STATES: [&str; 7] = ["absent", "debounce", "powering", "identify", "ready", "error", "denied"];
+pub const SFP_DENY: [&str; 5] = ["none", "module-power", "host-power", "module-unreadable", "rails-down"];
+pub const USBC_ADVERT: [&str; 4] = ["none (treated as default)", "default", "1.5 A", "3.0 A"];
+pub const USBC_ORIENT: [&str; 4] = ["unknown", "CC1", "CC2", "debug accessory"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SfpStatus {
@@ -345,6 +354,43 @@ impl SfpStatus {
     pub fn state_name(&self) -> &'static str {
         SFP_STATES.get(self.state as usize).copied().unwrap_or("unknown")
     }
+}
+
+/// POWER_STATUS (0x33), 16 bytes: USB-C advert, budgets and why the SFP is (not) allowed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PowerStatus {
+    pub cc1_mv: u16,
+    pub cc2_mv: u16,
+    pub advert: u8,
+    pub orient: u8,
+    pub sfp_deny: u8,
+    pub usb_u0: u8,
+    pub host_budget_mw: u16,
+    pub sfp_budget_mw: u16,
+    pub module_max_mw: u16,
+}
+impl PowerStatus {
+    pub const SIZE: usize = 16;
+    pub fn parse(b: &[u8]) -> Result<Self, ProtoError> {
+        need(b, Self::SIZE)?;
+        Ok(Self {
+            cc1_mv: le16(b, 0), cc2_mv: le16(b, 2), advert: b[4], orient: b[5], sfp_deny: b[6], usb_u0: b[7],
+            host_budget_mw: le16(b, 8), sfp_budget_mw: le16(b, 10), module_max_mw: le16(b, 12),
+        })
+    }
+    pub fn encode(&self) -> Vec<u8> {
+        let mut v = Vec::with_capacity(Self::SIZE);
+        v.extend_from_slice(&self.cc1_mv.to_le_bytes());
+        v.extend_from_slice(&self.cc2_mv.to_le_bytes());
+        v.extend_from_slice(&[self.advert, self.orient, self.sfp_deny, self.usb_u0]);
+        for x in [self.host_budget_mw, self.sfp_budget_mw, self.module_max_mw, 0] {
+            v.extend_from_slice(&x.to_le_bytes());
+        }
+        v
+    }
+    pub fn advert_name(&self) -> &'static str { USBC_ADVERT.get(self.advert as usize).copied().unwrap_or("unknown") }
+    pub fn orient_name(&self) -> &'static str { USBC_ORIENT.get(self.orient as usize).copied().unwrap_or("unknown") }
+    pub fn deny_name(&self) -> &'static str { SFP_DENY.get(self.sfp_deny as usize).copied().unwrap_or("unknown") }
 }
 
 /// Image header (Plan 03 Task 5, 28 bytes) + validity byte from IMAGE_INFO.
@@ -421,6 +467,20 @@ mod tests {
         }
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].payload, vec![7; 40]);
+    }
+
+    #[test]
+    fn power_status_layout_matches_firmware() {
+        // offsets as in firmware/rp2040/tests/test_power_policy.c:test_power_status_layout
+        let p = PowerStatus { cc1_mv: 900, cc2_mv: 99, advert: 2, orient: 1, sfp_deny: 1, usb_u0: 1,
+                              host_budget_mw: 7500, sfp_budget_mw: 1500, module_max_mw: 2000 };
+        let b = p.encode();
+        assert_eq!(b.len(), 16);
+        assert_eq!((b[4], b[5], b[6], b[7]), (2, 1, 1, 1));
+        assert_eq!(u16::from_le_bytes([b[8], b[9]]), 7500);
+        assert_eq!(u16::from_le_bytes([b[12], b[13]]), 2000);
+        assert_eq!(PowerStatus::parse(&b).unwrap(), p);
+        assert_eq!(p.deny_name(), "module-power");
     }
 
     #[test]

@@ -37,7 +37,7 @@ STATUS = ["OK", "BAD_CMD", "BAD_LEN", "BAD_ARG", "NOT_OWNER", "IO", "TIMEOUT", "
           "UNSUPPORTED", "NO_DEVICE", "PROTECTED"]
 FPGA_STATES = ["off", "powering", "configuring", "running", "unconfigured", "config-failed",
                "hold", "power-fault"]
-SFP_STATES = ["absent", "debounce", "powering", "identify", "ready", "error"]
+SFP_STATES = ["absent", "debounce", "powering", "identify", "ready", "error", "denied"]
 INFO_FMT = struct.Struct("<IHHHBB24s")
 FLASH_INFO_FMT = struct.Struct("<3sBI")
 POWER_STATUS_FMT = struct.Struct("<HHBBBBHHHH")
@@ -197,7 +197,10 @@ def flash_target(multiboot, golden, addr=None):
     """(address, acquire flags) for a flash-write. Update slot by default; --golden -> 0x0."""
     if addr is None:
         addr = 0 if (golden or not multiboot) else UPDATE_ADDR_MULTIBOOT
-    return addr, (FLASH_F_GOLDEN if golden else 0)
+    # Single-image layout: the one image IS the golden image, so GOLDEN is always required.
+    # Multiboot: GOLDEN only for writes that start inside the golden region [0, 0x7FF000).
+    needs_golden = golden or not multiboot or addr < UPDATE_ADDR_MULTIBOOT - 0x1000
+    return addr, (FLASH_F_GOLDEN if needs_golden else 0)
 
 
 def cmd_flash_write(d, a):
@@ -205,9 +208,13 @@ def cmd_flash_write(d, a):
     img = fs_to_bin(raw.decode("ascii")) if a.file.endswith(".fs") else raw
     multiboot = bool(INFO_FMT.unpack(d.call("INFO"))[5] & INFO_F_MULTIBOOT)
     addr, flags = flash_target(multiboot, a.golden, a.addr)
+    if not multiboot:
+        print("WARNING: single-image flash layout: this overwrites the only bitstream. If the update fails or the\n"
+              "USB cable is pulled the FPGA will not boot; recover with JTAG (openFPGALoader -c dirtyJtag) or BOOTSEL,\n"
+              "see MGMT_PROTOCOL.md section 7.", file=sys.stderr)
     jedec, sr1, size = FLASH_INFO_FMT.unpack(d.call("FLASH_ACQUIRE", bytes([flags])))
     print("flash %s, %d KiB; image %d bytes @ 0x%06x%s" % (jedec.hex(), size // 1024, len(img), addr,
-                                                          " (GOLDEN)" if a.golden else ""))
+                                                          " (GOLDEN)" if flags else ""))
     reconfig = not a.no_reconfig
     try:
         if addr % 4096 or addr + len(img) > HEADER_ADDR:
@@ -297,9 +304,10 @@ def selftest():
     assert fs_to_bin("//comment\n0000000110000000\n11111111\n\n") == b"\x01\x80\xff"
     assert FPGA_STATUS_FMT.size == 20 and SFP_STATUS_FMT.size == 92 and INFO_FMT.size == 36
     assert POWER_STATUS_FMT.size == 16 and IMAGE_HDR_FMT.size == 28
-    assert flash_target(False, False) == (0, 0)
+    assert flash_target(False, False) == (0, FLASH_F_GOLDEN)
     assert flash_target(True, False) == (0x800000, 0)
     assert flash_target(True, True) == (0, FLASH_F_GOLDEN)
+    assert flash_target(True, False, 0x1000) == (0x1000, FLASH_F_GOLDEN)
     print("host tool selftest OK")
     return 0
 

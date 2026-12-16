@@ -8,6 +8,7 @@ fn image(n: usize) -> Vec<u8> {
     (0..n).map(|i| (i * 7 + 3) as u8).collect()
 }
 fn noprog() -> impl FnMut(u32, u32) { |_, _| {} }
+fn nonote() -> impl FnMut(&str) { |_| {} }
 
 #[test]
 fn fs_to_bin_matches_python_tool() {
@@ -23,7 +24,7 @@ fn fs_to_bin_matches_python_tool() {
 fn update_writes_image_then_header() {
     let mut m = MockMgmt::with_layout(Layout::MULTIBOOT);
     let img = image(10_000);
-    update(&mut m, &img, false, &Layout::MULTIBOOT, 5, &mut noprog()).unwrap();
+    update(&mut m, &img, false, 5, &mut noprog(), &mut nonote()).unwrap();
     let last_write = m.log.iter().rev().find(|(c, _)| *c == 0x13).unwrap();
     assert!(last_write.1 >= 0x80_0000 && last_write.1 < 0xFF_F000);
     // header exists only after the image (committed by firmware) and validates
@@ -40,22 +41,25 @@ fn update_writes_image_then_header() {
 fn flash_update_interrupted_leaves_header_invalid() {
     let mut m = MockMgmt::with_layout(Layout::MULTIBOOT);
     // golden image in place, then a good update, then an interrupted one
-    update(&mut m, &image(8192), true, &Layout::MULTIBOOT, 1, &mut noprog()).unwrap();
+    update(&mut m, &image(8192), true, 1, &mut noprog(), &mut nonote()).unwrap();
     let golden = m.nor[..8192].to_vec();
-    update(&mut m, &image(9000), false, &Layout::MULTIBOOT, 2, &mut noprog()).unwrap();
+    update(&mut m, &image(9000), false, 2, &mut noprog(), &mut nonote()).unwrap();
     m.fail_after_writes = Some(m.writes_done + 3);
-    let r = update(&mut m, &image(20_000), false, &Layout::MULTIBOOT, 3, &mut noprog());
+    let r = update(&mut m, &image(20_000), false, 3, &mut noprog(), &mut nonote());
     assert!(r.is_err());
     m.fail_after_writes = None;
     let out = run_with(&mut m, &["status"], false, false).unwrap();
-    assert!(out.contains("update image: invalid (interrupted)"), "{out}");
+    // the firmware drops the header on the first erase/write of the slot: nothing vouches for the
+    // half-written image (old behaviour: a stale valid-looking header was left behind)
+    assert!(!out.contains("update image: valid"), "{out}");
+    assert_eq!(&m.nor[0xFF_F000..0xFF_F004], &[0xFF; 4], "header sector erased by the first erase");
     assert_eq!(&m.nor[..8192], &golden[..], "golden region untouched");
 }
 
 #[test]
 fn golden_region_protected_without_flag() {
     let mut m = MockMgmt::with_layout(Layout::MULTIBOOT);
-    update(&mut m, &image(5000), false, &Layout::MULTIBOOT, 1, &mut noprog()).unwrap();
+    update(&mut m, &image(5000), false, 1, &mut noprog(), &mut nonote()).unwrap();
     assert!(m.log.iter().all(|(_, a)| *a >= 0x80_0000), "no erase/write below UPDATE_BASE: {:?}", m.log);
     // and the firmware model refuses if a (buggy) host tries
     let mut c = opensfp_ctl::client::Client::connect(&mut m).unwrap();
@@ -78,7 +82,7 @@ fn header_sector_not_writable_directly() {
 fn crc_mismatch_detected() {
     let mut m = MockMgmt::with_layout(Layout::MULTIBOOT);
     m.corrupt_write = Some(2);
-    let r = update(&mut m, &image(5000), false, &Layout::MULTIBOOT, 1, &mut noprog());
+    let r = update(&mut m, &image(5000), false, 1, &mut noprog(), &mut nonote());
     assert!(matches!(r, Err(UpdateError::Verify { .. })), "{r:?}");
     assert_ne!(&m.nor[0xFF_F000..0xFF_F004], b"OSFP", "no header after failed verify");
 }
@@ -86,7 +90,53 @@ fn crc_mismatch_detected() {
 #[test]
 fn oversize_image_refused_before_touching_flash() {
     let mut m = MockMgmt::with_layout(Layout::MULTIBOOT);
-    let r = update(&mut m, &vec![0u8; 0x80_0000], false, &Layout::MULTIBOOT, 1, &mut noprog());
+    let r = update(&mut m, &vec![0u8; 0x80_0000], false, 1, &mut noprog(), &mut nonote());
     assert!(matches!(r, Err(UpdateError::TooLarge { .. })));
-    assert_eq!(m.requests_seen, 0);
+    assert_eq!(m.requests_seen, 1, "only the INFO handshake was sent");
+}
+
+#[test]
+fn single_layout_update_sends_golden_flag_and_warns() {
+    let mut m = MockMgmt::with_layout(Layout::SINGLE);
+    let mut notes: Vec<String> = vec![];
+    // NOT a --golden update: in the single layout GOLDEN must be sent anyway (explicit, protected image)
+    update(&mut m, &image(6000), false, 4, &mut noprog(), &mut |n| notes.push(n.to_string())).unwrap();
+    assert!(m.golden_flag, "GOLDEN flag sent in the single-image layout");
+    assert_eq!(&m.nor[..6000], &image(6000)[..]);
+    assert_eq!(&m.nor[0xFF_F000..0xFF_F004], b"OSFP");
+    assert!(notes.iter().any(|n| n.contains("JTAG") && n.contains("only")), "{notes:?}");
+}
+
+#[test]
+fn single_layout_failed_update_prints_recovery_hint() {
+    let mut m = MockMgmt::with_layout(Layout::SINGLE);
+    m.fail_after_writes = Some(2);
+    let mut notes: Vec<String> = vec![];
+    let r = update(&mut m, &image(20_000), false, 1, &mut noprog(), &mut |n| notes.push(n.to_string()));
+    assert!(r.is_err());
+    assert!(notes.iter().any(|n| n.contains("recover over JTAG")), "{notes:?}");
+    assert_ne!(&m.nor[0xFF_F000..0xFF_F004], b"OSFP", "no valid header after the failure");
+}
+
+#[test]
+fn single_layout_protected_without_golden_flag() {
+    let mut m = MockMgmt::with_layout(Layout::SINGLE);
+    let mut c = opensfp_ctl::client::Client::connect(&mut m).unwrap();
+    c.call(Cmd::FlashAcquire, &[]).unwrap();
+    let e = c.call(Cmd::FlashErase, &[0, 0, 0, 0, 0, 0x10, 0, 0]).unwrap_err();
+    assert_eq!(e.status(), Some(Status::Protected));
+}
+
+#[test]
+fn layout_is_read_from_info_not_from_the_build() {
+    // Both layouts, whatever the cargo features are: the CLI follows INFO.reserved bit 1.
+    for (layout, base) in [(Layout::MULTIBOOT, 0x80_0000usize), (Layout::SINGLE, 0usize)] {
+        let mut m = MockMgmt::with_layout(layout);
+        let dir = std::env::temp_dir().join(format!("osfp-layout-{}-{}", std::process::id(), base));
+        std::fs::write(&dir, image(5000)).unwrap();
+        let out = run_with(&mut m, &["flash", "write", dir.to_str().unwrap()], false, false).unwrap();
+        assert!(out.contains("flash write ok"), "{out}");
+        assert_eq!(&m.nor[base..base + 5000], &image(5000)[..], "image lands at {base:#x}");
+        std::fs::remove_file(&dir).ok();
+    }
 }

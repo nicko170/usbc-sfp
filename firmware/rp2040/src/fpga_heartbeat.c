@@ -10,6 +10,7 @@ void fpga_heartbeat_init(fpga_heartbeat_t *h) {
     h->serial_sent = false;
     h->last_id = 0;
     h->warned_no_csr = false;
+    h->usb_u0 = false;
 }
 
 #if FPGA_HB_HAVE_CSR
@@ -37,6 +38,7 @@ static void hand_off_serial(fpga_heartbeat_t *h, fpga_link_t *l, const uint8_t u
 hb_state_t fpga_heartbeat_poll(fpga_heartbeat_t *h, fpga_link_t *l, bool fpga_running, bool bridge_open,
                                const uint8_t uid[8]) {
     if (!fpga_running) {
+        h->usb_u0 = false;
         h->state = HB_DOWN;
         h->misses = 0;
         h->serial_sent = false;
@@ -47,16 +49,29 @@ hb_state_t fpga_heartbeat_poll(fpga_heartbeat_t *h, fpga_link_t *l, bool fpga_ru
     uint32_t id = 0;
     if (fpga_link_read(l, FPGA_HB_CTRL_ID_ADDR, &id, 1) != 0) {
         if (h->misses < 255) h->misses++;
-        if (h->misses >= HB_MISSES_DOWN) h->state = HB_DOWN;
+        if (h->misses >= HB_MISSES_DOWN) { h->state = HB_DOWN; h->usb_u0 = false; }
         return h->state;
     }
     h->misses = 0;
     h->last_id = id;
     if (id != FPGA_CTRL_ID_EXPECTED) {
         h->state = HB_WRONG_ID;
+        h->usb_u0 = false;
         return h->state;
     }
     h->state = HB_UP;
+#if FPGA_HB_HAVE_USB_STATUS
+    uint32_t us = 0;
+    if (fpga_link_read(l, FPGA_HB_USB_STATUS_ADDR, &us, 1) == 0) {
+        h->usb_u0 = (us & FPGA_HB_USB_U0_MASK) != 0;
+    } else {                                     /* same tolerance as the ctrl_id read */
+        if (h->misses < 255) h->misses++;
+        if (h->misses >= HB_MISSES_DOWN) { h->state = HB_DOWN; h->usb_u0 = false; }
+        return h->state;
+    }
+#else
+    h->usb_u0 = false;
+#endif
     if (!h->serial_sent) hand_off_serial(h, l, uid);
     return h->state;
 }

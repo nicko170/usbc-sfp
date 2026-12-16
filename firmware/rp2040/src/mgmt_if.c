@@ -110,13 +110,14 @@ static uint8_t do_power_status(mgmt_if_t *m, uint16_t *len) {
     s.orient = (uint8_t)m->power->orient;
     s.host_budget_mw = m->power->host_budget_mw;
     s.sfp_budget_mw = m->power->sfp_budget_mw;
+    s.usb_u0 = m->power->link_u0 ? 1 : 0;
     if (m->sfp) {
         s.sfp_deny = (uint8_t)m->sfp->deny;
         s.module_max_mw = m->sfp->have_info ? m->sfp->info.max_power_mw : 0;
     }
     wr_le16(RESP(m) + 0, s.cc1_mV);
     wr_le16(RESP(m) + 2, s.cc2_mV);
-    RESP(m)[4] = s.advert; RESP(m)[5] = s.orient; RESP(m)[6] = s.sfp_deny; RESP(m)[7] = 0;
+    RESP(m)[4] = s.advert; RESP(m)[5] = s.orient; RESP(m)[6] = s.sfp_deny; RESP(m)[7] = s.usb_u0;
     wr_le16(RESP(m) + 8, s.host_budget_mw);
     wr_le16(RESP(m) + 10, s.sfp_budget_mw);
     wr_le16(RESP(m) + 12, s.module_max_mw);
@@ -212,8 +213,7 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
     case MGMT_CMD_FPGA_RECONFIG:
         if (!m->fpga) return MGMT_ST_UNSUPPORTED;
         if (m->fpga->flash_owned || m->fpga->state == FPGA_ST_HOLD) return MGMT_ST_BUSY;
-        fpga_ctrl_reconfigure(m->fpga);
-        return MGMT_ST_OK;
+        return fpga_ctrl_reconfigure(m->fpga) ? MGMT_ST_OK : MGMT_ST_BUSY;   /* OFF/POWERING/FAULT */
     case MGMT_CMD_FPGA_POWER:
         if (!m->fpga) return MGMT_ST_UNSUPPORTED;
         if (n != 1) return MGMT_ST_BAD_LEN;

@@ -21,9 +21,11 @@ pub struct Layout {
 impl Layout {
     pub const MULTIBOOT: Layout =
         Layout { golden_addr: 0, update_addr: 0x80_0000, slot_size: 0x7F_F000, header_addr: 0xFF_F000, protect_golden: true };
+    /// Single image: the only image is the golden image, so it is protected too (needs GOLDEN).
     pub const SINGLE: Layout =
-        Layout { golden_addr: 0, update_addr: 0, slot_size: 0xFF_F000, header_addr: 0xFF_F000, protect_golden: false };
-    /// Layout selected at build time (cargo feature `multiboot`).
+        Layout { golden_addr: 0, update_addr: 0, slot_size: 0xFF_F000, header_addr: 0xFF_F000, protect_golden: true };
+    /// Layout of a default-constructed *mock* (cargo feature `multiboot`). The CLI itself never uses
+    /// this: it reads the layout from INFO.reserved bit 1.
     pub fn build_default() -> Layout {
         if cfg!(feature = "multiboot") { Self::MULTIBOOT } else { Self::SINGLE }
     }
@@ -61,6 +63,7 @@ pub struct MockMgmt {
     pub layout: Layout,
     pub nor: Vec<u8>,
     pub sfp: SfpStatus,
+    pub power: PowerStatus,
     pub a0: [u8; 128],
     pub a2: [u8; 128],
     pub csr: HashMap<u32, u32>,
@@ -71,6 +74,8 @@ pub struct MockMgmt {
     pub reg_stall: Duration,
     pub image_info_supported: bool,
     pub golden_flag: bool,
+    /// header sector already dropped during this ACQUIRE session (firmware: first slot touch erases it)
+    header_dropped: bool,
     pub requests_seen: usize,
     pub writes_done: usize,
     pub log: Vec<(u8, u32)>, // (cmd, addr) of flash erase/write
@@ -97,10 +102,14 @@ impl MockMgmt {
                 vendor: "FINISAR CORP.".into(), part: "FTLX8574D3BCL".into(), serial: "OSFP20261216001".into(),
                 rev: "A".into(), insertions: 1, i2c_errors: 0,
             },
+            power: PowerStatus {
+                cc1_mv: 900, cc2_mv: 0, advert: 2, orient: 1, sfp_deny: 0, usb_u0: 1,
+                host_budget_mw: 7500, sfp_budget_mw: 1500, module_max_mw: 1000,
+            },
             a0, a2, csr,
             fail_after_writes: None, corrupt_write: None,
             reg_stall: Duration::from_secs(2),
-            image_info_supported: true, golden_flag: false,
+            image_info_supported: true, golden_flag: false, header_dropped: false,
             requests_seen: 0, writes_done: 0, log: vec![],
         }
     }
@@ -114,6 +123,19 @@ impl MockMgmt {
         let hdr = addr < l.header_addr + SECTOR && addr + len > l.header_addr;
         let gold = l.protect_golden && !golden && addr < l.golden_addr + l.slot_size && addr + len > l.golden_addr;
         hdr || gold
+    }
+
+    /// Firmware behaviour: the first erase/write touching an image slot erases a valid header sector, so an
+    /// interrupted update can never leave a header vouching for a half-written image.
+    fn drop_header(&mut self, addr: u32, len: u32) {
+        let l = self.layout;
+        let slot = |b: u32| addr < b + l.slot_size && addr + len > b;
+        if self.header_dropped || !(slot(l.golden_addr) || slot(l.update_addr)) {
+            return;
+        }
+        let ha = l.header_addr as usize;
+        self.nor[ha..ha + SECTOR as usize].fill(0xFF);
+        self.header_dropped = true;
     }
 
     fn image_info(&self) -> Vec<u8> {
@@ -144,12 +166,14 @@ impl MockMgmt {
         match c {
             0x01 => ok(&MgmtInfo {
                 fw_version: 0x0200, proto_version: self.proto_version, max_payload: 1024,
-                djtag_version: 1, reserved: 0, build: "mock".into(),
+                djtag_version: 1,
+                reserved: if self.layout.update_addr != 0 { INFO_F_MULTIBOOT } else { 0 }, build: "mock".into(),
             }.encode()),
             0x02 => ok(&[]),
             0x10 => {
                 let golden = p.first().map_or(false, |b| b & 1 != 0);
                 let _ = golden;
+                self.header_dropped = false;
                 self.flash_owned = true;
                 self.fpga_state = 6;
                 ok(&FlashInfo { jedec: [0xEF, 0x40, 0x18], sr1: 0, size: NOR_SIZE as u32 }.encode())
@@ -165,6 +189,7 @@ impl MockMgmt {
                 let (a, l) = (u32at(0), u32at(4));
                 if a % SECTOR != 0 || l % SECTOR != 0 || (a as usize + l as usize) > NOR_SIZE { return err(Status::BadArg); }
                 if self.in_protected(a, l, self.golden_flag) { return err(Status::Protected); }
+                self.drop_header(a, l);
                 self.log.push((c, a));
                 self.nor[a as usize..(a + l) as usize].fill(0xFF);
                 ok(&[])
@@ -178,6 +203,7 @@ impl MockMgmt {
                 if let Some(n) = self.fail_after_writes {
                     if self.writes_done >= n { return err(Status::Io); }
                 }
+                self.drop_header(a, data.len() as u32);
                 self.log.push((c, a));
                 for (i, b) in data.iter().enumerate() {
                     self.nor[a as usize + i] &= b; // NOR: program can only clear bits
@@ -206,6 +232,10 @@ impl MockMgmt {
                 if a as usize + l as usize > NOR_SIZE || crc32(&self.nor[a as usize..(a + l) as usize]) != crc {
                     return err(Status::BadArg);
                 }
+                if a != self.layout.golden_addr && a != self.layout.update_addr { return err(Status::BadArg); }
+                if a == self.layout.golden_addr && self.layout.protect_golden && !self.golden_flag {
+                    return err(Status::Protected);
+                }
                 let slot: u16 = if a == self.layout.update_addr && self.layout.update_addr != 0 { 1 } else { 0 };
                 let mut h = Vec::new();
                 h.extend_from_slice(&IMAGE_MAGIC.to_le_bytes());
@@ -217,6 +247,7 @@ impl MockMgmt {
                 let ha = self.layout.header_addr as usize;
                 self.nor[ha..ha + SECTOR as usize].fill(0xFF);
                 self.nor[ha..ha + 28].copy_from_slice(&h);
+                self.header_dropped = false;
                 ok(&[])
             }
             0x17 if !self.image_info_supported => err(Status::BadCmd),
@@ -226,9 +257,15 @@ impl MockMgmt {
                 flash_owned: self.flash_owned as u8, configs_ok: 1, config_failures: 0, power_faults: 0,
                 last_config_ms: 1200,
             }.encode()),
-            0x21 => { self.fpga_state = 3; ok(&[]) }
+            0x21 => {
+                // firmware: BUSY while the flash is held, and while the FPGA is off / powering / faulted
+                if self.flash_owned || matches!(self.fpga_state, 0 | 1 | 7) { return err(Status::Busy); }
+                self.fpga_state = 3;
+                ok(&[])
+            }
             0x22 => { self.fpga_state = if p.first().copied().unwrap_or(0) != 0 { 3 } else { 0 }; ok(&[]) }
             0x30 => ok(&self.sfp.encode()),
+            0x33 => ok(&self.power.encode()),
             0x31 => {
                 if p.len() != 3 { return err(Status::BadLen); }
                 let page = match p[0] { 0x50 => &self.a0, 0x51 => &self.a2, _ => return err(Status::BadArg) };

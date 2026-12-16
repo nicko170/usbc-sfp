@@ -8,6 +8,10 @@ fn run(m: &mut MockMgmt, args: &[&str]) -> Result<String, String> {
     run_with(m, args, false, false).map_err(|e| e.to_string())
 }
 
+fn run_json(m: &mut MockMgmt, args: &[&str]) -> String {
+    run_with(m, args, true, false).unwrap()
+}
+
 #[test]
 fn status_reports_ids_and_states() {
     let mut m = MockMgmt::new();
@@ -65,6 +69,38 @@ fn sfp_power_denied_is_explained() {
         let out = run(&mut m, &cmd).unwrap();
         assert!(out.contains("refused: module needs 2.0 W, board budget 1.5 W"), "{out}");
     }
+}
+
+#[test]
+fn power_level_4_is_3_5_w_like_the_firmware() {
+    let mut m = MockMgmt::new();
+    m.sfp.flags |= SFP_F_POWER_DENIED | SFP_F_TX_DISABLED;
+    m.sfp.power_level = 4;
+    let out = run(&mut m, &["sfp", "info"]).unwrap();
+    assert!(out.contains("power 3.5 W"), "{out}");
+    assert!(out.contains("module needs 3.5 W"), "{out}");
+}
+
+#[test]
+fn power_command_shows_advert_budget_deny_and_state() {
+    let mut m = MockMgmt::new();
+    m.power = PowerStatus {
+        cc1_mv: 400, cc2_mv: 0, advert: 1, orient: 1, sfp_deny: 2, usb_u0: 0,
+        host_budget_mw: 2500, sfp_budget_mw: 0, module_max_mw: 1500,
+    };
+    m.sfp.state = 6; // denied
+    m.sfp.flags |= SFP_F_POWER_DENIED | SFP_F_TX_DISABLED;
+    m.sfp.power_level = 2;
+    let out = run(&mut m, &["power"]).unwrap();
+    assert!(out.contains("usb-c advert default"), "{out}");
+    assert!(out.contains("host budget 2500 mW, sfp budget 0 mW"), "{out}");
+    assert!(out.contains("sfp state denied"), "{out}");
+    assert!(out.contains("sfp deny reason host-power"), "{out}");
+    assert!(out.contains("superspeed link (U0) down"), "{out}");
+    assert!(out.contains("board budget 0.0 W"), "{out}");
+    let j = run_json(&mut m, &["power"]);
+    assert!(j.contains("\"sfp_deny\":\"host-power\"") && j.contains("\"sfp_state\":\"denied\""), "{j}");
+    assert!(j.contains("\"sfp_budget_mw\":0"), "{j}");
 }
 
 #[test]

@@ -26,6 +26,7 @@ typedef struct {
     spi_nor_t          nor;
     bool               acquired;
     bool               golden_ok;      /* acquired with MGMT_FLASH_F_GOLDEN */
+    bool               header_dropped; /* header sector already invalidated this session */
     uint32_t           last_activity_ms;
     uint32_t           bytes_written, sectors_erased;
 } flash_update_t;
@@ -40,6 +41,8 @@ uint8_t flash_update_commit(flash_update_t *fu, uint32_t addr, uint32_t len, uin
 uint8_t flash_update_read_header(flash_update_t *fu, image_header_t *h, bool *valid);
 void    flash_update_touch(flash_update_t *fu, uint32_t now_ms);   /* any host activity */
 void    flash_update_tick(flash_update_t *fu, uint32_t now_ms);    /* idle auto-release (reconfigure) */
+/* The bus was taken away underneath us (power off, reconfigure): forget ownership. */
+void    flash_update_bus_lost(flash_update_t *fu);
 uint8_t flash_update_release(flash_update_t *fu, bool reconfigure);
 uint8_t flash_update_erase(flash_update_t *fu, uint32_t addr, uint32_t len);
 uint8_t flash_update_write(flash_update_t *fu, uint32_t addr, const uint8_t *data, uint32_t len);

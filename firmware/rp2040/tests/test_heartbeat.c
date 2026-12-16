@@ -34,6 +34,35 @@ static void test_wrong_id(void) {
     CHECK_EQ(ubsim_writes(&sim, CSR_USB_SERIAL0_ADDR), 0);   /* no hand-off to an unknown design */
 }
 
+static void test_usb_u0_tracked(void) {
+    setup(0x0F5F0002u);
+    ubsim_set_reg(&sim, CSR_USB_STATUS_ADDR, 0);
+    CHECK_EQ(fpga_heartbeat_poll(&hb, &link_, true, false, UID), HB_UP);
+    CHECK(!hb.usb_u0);
+    ubsim_set_reg(&sim, CSR_USB_STATUS_ADDR, 1u << CSR_USB_STATUS_U0_OFFSET);
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    CHECK(hb.usb_u0);
+    ubsim_set_reg(&sim, CSR_USB_STATUS_ADDR, (1u << CSR_USB_STATUS_LANE_OFFSET) | (1u << CSR_USB_STATUS_GEN_OFFSET));
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    CHECK(!hb.usb_u0);                                       /* lane/gen bits alone are not U0 */
+    ubsim_set_reg(&sim, CSR_USB_STATUS_ADDR, 1);
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    CHECK(hb.usb_u0);
+    fpga_heartbeat_poll(&hb, &link_, true, true, UID);       /* bridge open: silent, value held */
+    CHECK(hb.usb_u0);
+    fpga_heartbeat_poll(&hb, &link_, false, false, UID);     /* FPGA no longer running */
+    CHECK(!hb.usb_u0);
+    /* heartbeat lost: u0 forgotten once the link is declared down */
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    CHECK(hb.usb_u0);
+    sim.silent = true;
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    fpga_heartbeat_poll(&hb, &link_, true, false, UID);
+    CHECK_EQ(hb.state, HB_DOWN);
+    CHECK(!hb.usb_u0);
+}
+
 static void test_down_after_misses(void) {
     setup(0x0F5F0002u);
     CHECK_EQ(fpga_heartbeat_poll(&hb, &link_, true, false, UID), HB_UP);
@@ -110,6 +139,7 @@ int main(void) {
     log_init(NULL);
     RUN(test_up_on_correct_id);
     RUN(test_wrong_id);
+    RUN(test_usb_u0_tracked);
     RUN(test_down_after_misses);
     RUN(test_not_running_is_down_and_silent);
     RUN(test_serial_written_once);

@@ -1,7 +1,10 @@
 /* OpenSFP-USB rev2 — SFP+ cage management state machine (portable; HAL via sfp_mgmt_ops_t).
  *
- * Insertion: MOD_ABS debounce -> cage power on (if switchable) -> t_init wait -> read+decode A0h
- * -> (DDM) read thresholds/calibration -> rate select -> power-level check -> TX enable.
+ * Insertion: MOD_ABS debounce -> try to read A0h with the cage unpowered -> if the module's class fits
+ * the budget (or is unknown and the budget covers level 1, SFF-8431 inrush) cage power on -> t_init
+ * wait -> read+decode A0h -> power-class check (over budget: power OFF again, state DENIED) -> (DDM)
+ * read thresholds/calibration -> rate select -> TX enable. A budget change re-evaluates every state:
+ * a denied module is never left powered, and a denied one is powered again once it fits.
  * Running: poll A2h[96..119] every SFP_POLL_MS; TX_FAULT recovery by TX_DISABLE toggle
  * (SFF-8431 §2.4.4, bounded retries). Removal: TX_DISABLE, power off, forget module.
  * MIT License
@@ -21,6 +24,7 @@
 #define SFP_POLL_MS           1000u
 #define SFP_FAULT_RETRIES     3u
 #define SFP_TX_DISABLE_PULSE_MS 1u    /* t_reset >= 10 us */
+#define SFP_LEVEL1_MW         1000u   /* SFF-8431 power level 1: what any module may draw at power-up (inrush) */
 
 typedef struct {
     void *ctx;
@@ -41,6 +45,7 @@ typedef enum {
     SFP_ST_IDENTIFY,
     SFP_ST_READY,
     SFP_ST_ERROR,
+    SFP_ST_DENIED,      /* module (or its unknown class) does not fit the budget: load switch OFF */
 } sfp_state_t;
 
 /* Why TX is withheld (host-visible via MGMT_CMD_POWER_STATUS / SFP status). */

@@ -16,6 +16,13 @@ static uint16_t effective_budget(const sfp_mgmt_t *s) {
     return s->host_budget_mw < s->power_budget_mw ? s->host_budget_mw : s->power_budget_mw;
 }
 
+/* Does the module fit the budget? An unread module is assumed to draw SFF-8431 power level 1 at
+ * power-up, so it needs at least that much budget to be powered at all (even for the EEPROM read). */
+static bool fits(const sfp_mgmt_t *s) {
+    uint16_t b = effective_budget(s);
+    return s->have_info ? s->info.max_power_mw <= b : b >= SFP_LEVEL1_MW;
+}
+
 /* Recompute power_denied / deny from the current facts. A host-budget deny that clears while READY holds TX
  * off for SFP_T_INIT_MS so a flapping budget cannot chatter the laser. */
 static void update_deny(sfp_mgmt_t *s) {
@@ -28,8 +35,10 @@ static void update_deny(sfp_mgmt_t *s) {
     } else if (s->have_info) {
         if (s->info.max_power_mw > s->power_budget_mw) d = SFP_DENY_MODULE_POWER;
         else if (s->info.max_power_mw > s->host_budget_mw) d = SFP_DENY_HOST_POWER;
-        s->power_denied = d != SFP_DENY_NONE;
+    } else if (s->state == SFP_ST_DENIED && !fits(s)) {   /* class never read: unpowered, budget < level 1 */
+        d = s->power_budget_mw < SFP_LEVEL1_MW ? SFP_DENY_MODULE_POWER : SFP_DENY_HOST_POWER;
     }
+    s->power_denied = d == SFP_DENY_MODULE_POWER || d == SFP_DENY_HOST_POWER;
     if (s->deny == SFP_DENY_HOST_POWER && d == SFP_DENY_NONE && s->state == SFP_ST_READY) {
         s->tx_hold = true;
         s->tx_hold_until = s->now + SFP_T_INIT_MS;
@@ -99,7 +108,7 @@ void sfp_mgmt_init(sfp_mgmt_t *s, const sfp_mgmt_ops_t *ops, uint32_t now_ms) {
 
 /* Modules above power level 1 must be allowed to draw it: A2h[118] bit 0 (SFF-8472 §9.12). */
 static void request_power_level(sfp_mgmt_t *s) {
-    if (s->power_denied || s->info.power_level < 2 || !s->a2_ok || !s->ops.i2c_write) return;
+    if (s->info.power_level < 2 || !s->a2_ok || !s->ops.i2c_write) return;
     uint8_t ext;
     if (s->ops.i2c_read(s->ops.ctx, SFP_I2C_ADDR_A2, 118, &ext, 1) == 0) {
         if (ext & SFP_EXT_POWER_LEVEL_SELECT) return;
@@ -110,9 +119,10 @@ static void request_power_level(sfp_mgmt_t *s) {
     }
 }
 
-static bool identify(sfp_mgmt_t *s) {
+/* quiet: an unpowered attempt is expected to fail on most modules and is not an I2C error */
+static bool identify(sfp_mgmt_t *s, bool quiet) {
     if (s->ops.i2c_read(s->ops.ctx, SFP_I2C_ADDR_A0, 0, s->a0, sizeof(s->a0))) {
-        s->i2c_errors++;
+        if (!quiet) s->i2c_errors++;
         return false;
     }
     sfp_decode_a0(s->a0, &s->info);
@@ -132,9 +142,45 @@ static bool identify(sfp_mgmt_t *s) {
             s->a2_ok = false;
         }
     }
-    s->power_denied = s->info.max_power_mw > effective_budget(s);
-    request_power_level(s);
     return true;
+}
+
+/* Cut the cage load switch and hold the module off until it fits the budget. The module data stays
+ * (have_info) so the host can see what was refused and why. */
+static void deny_off(sfp_mgmt_t *s, uint32_t now) {
+    if (s->ops.set_power) s->ops.set_power(s->ops.ctx, false);
+    enter(s, SFP_ST_DENIED, now);
+}
+
+/* After the debounce: read the class with the cage unpowered if the module allows it; power the cage
+ * (level 1 inrush state) only for a module that fits, or whose class is unknown while the budget
+ * covers level 1. */
+static void probe(sfp_mgmt_t *s, uint32_t now) {
+    if (!s->have_info) identify(s, true);
+    if (!fits(s)) {
+        deny_off(s, now);
+        return;
+    }
+    if (s->ops.set_power) s->ops.set_power(s->ops.ctx, true);
+    enter(s, SFP_ST_POWERING, now);
+}
+
+/* Budget re-evaluation for every state: over budget -> power off + DENIED; denied and fits again ->
+ * power on again (via a fresh probe/identify). */
+static void check_budget(sfp_mgmt_t *s, uint32_t now) {
+    switch (s->state) {
+    case SFP_ST_POWERING:
+    case SFP_ST_IDENTIFY:
+    case SFP_ST_READY:
+    case SFP_ST_ERROR:
+        if (!fits(s)) deny_off(s, now);
+        break;
+    case SFP_ST_DENIED:
+        if (s->rails_good && fits(s)) probe(s, now);
+        break;
+    default:
+        break;
+    }
 }
 
 static void poll_ddm(sfp_mgmt_t *s) {
@@ -174,6 +220,7 @@ void sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now) {
         return;
     }
 
+    check_budget(s, now);
     switch (s->state) {
     case SFP_ST_ABSENT:
         if (!absent && s->rails_good) enter(s, SFP_ST_DEBOUNCE, now);
@@ -181,8 +228,7 @@ void sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now) {
     case SFP_ST_DEBOUNCE:
         if (due(now, s->t_state + SFP_DEBOUNCE_MS)) {
             s->insertions++;
-            if (s->ops.set_power) s->ops.set_power(s->ops.ctx, true);
-            enter(s, SFP_ST_POWERING, now);
+            probe(s, now);
         }
         break;
     case SFP_ST_POWERING:
@@ -193,7 +239,12 @@ void sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now) {
         break;
     case SFP_ST_IDENTIFY:
         if (!due(now, s->t_next)) break;
-        if (identify(s)) {
+        if (identify(s, false)) {
+            if (!fits(s)) {                      /* class read: too much for the budget, cut power again */
+                deny_off(s, now);
+                break;
+            }
+            request_power_level(s);
             enter(s, SFP_ST_READY, now);
             apply_rate(s);
             poll_ddm(s);
@@ -230,6 +281,8 @@ void sfp_mgmt_poll(sfp_mgmt_t *s, uint32_t now) {
             enter(s, SFP_ST_IDENTIFY, now);
         }
         break;
+    case SFP_ST_DENIED:
+        break;                    /* power stays off; check_budget() re-probes when the budget grows */
     }
     apply_tx(s);
 }
@@ -246,10 +299,7 @@ void sfp_mgmt_set_rate_policy(sfp_mgmt_t *s, sfp_rate_policy_t p) {
 }
 
 static void budget_changed(sfp_mgmt_t *s) {
-    if (s->have_info) {
-        s->power_denied = s->info.max_power_mw > effective_budget(s);
-        request_power_level(s);
-    }
+    check_budget(s, s->now);
     apply_tx(s);
 }
 
@@ -276,6 +326,6 @@ const char *sfp_deny_name(sfp_deny_t d) {
 }
 
 const char *sfp_state_name(sfp_state_t st) {
-    static const char *const n[] = { "absent", "debounce", "powering", "identify", "ready", "error" };
+    static const char *const n[] = { "absent", "debounce", "powering", "identify", "ready", "error", "denied" };
     return (unsigned)st < sizeof(n) / sizeof(n[0]) ? n[st] : "?";
 }

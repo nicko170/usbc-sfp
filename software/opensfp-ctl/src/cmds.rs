@@ -3,12 +3,11 @@
 use crate::client::{Client, CtlError};
 use crate::csr_generated::{CSR_CTRL_ID, CSR_TABLE};
 use crate::device::{select_device, Link};
-use crate::mock::{Layout, MockMgmt};
+use crate::mock::MockMgmt;
 use crate::proto::*;
 use crate::sfp::{parse_sfp_pages, SfpTelemetry};
 use crate::update;
 
-pub const BOARD_SFP_BUDGET_MW: u32 = 1500;
 
 // ---- tiny JSON writer (no serde dependency) ----
 pub enum J {
@@ -47,19 +46,57 @@ impl J {
 fn s(x: &str) -> J { J::S(x.to_string()) }
 
 pub fn power_level_mw(level: u8) -> u32 {
-    match level { 0 | 1 => 1000, 2 => 1500, 3 => 2000, _ => 2500 }
+    // matches firmware sfp_ddm.c level_mw[]: level 4 (SFF-8472 high-power declaration) is budgeted at 3.5 W
+    match level { 0 | 1 => 1000, 2 => 1500, 3 => 2000, _ => 3500 }
 }
 
-fn denial_text(st: &SfpStatus) -> Option<String> {
+/// Static budget used only when the firmware cannot report its live one (no POWER_STATUS).
+const FALLBACK_SFP_BUDGET_MW: u32 = 1500;
+
+fn denial_text(st: &SfpStatus, pw: Option<&PowerStatus>) -> Option<String> {
     if st.flags & SFP_F_POWER_DENIED == 0 {
         return None;
     }
-    let need = power_level_mw(st.power_level);
+    let need = if st.flags & SFP_F_INFO != 0 { power_level_mw(st.power_level) } else { 1000 };
+    let budget = pw.map_or(FALLBACK_SFP_BUDGET_MW, |p| p.sfp_budget_mw as u32);
     Some(format!(
         "refused: module needs {:.1} W, board budget {:.1} W",
         need as f64 / 1000.0,
-        BOARD_SFP_BUDGET_MW as f64 / 1000.0
+        budget as f64 / 1000.0
     ))
+}
+
+/// `power`: USB-C advert, budgets, SFP deny reason and SFP state (POWER_STATUS + SFP_STATUS).
+fn power_cmd(c: &mut Client, json: bool) -> Result<String, CtlError> {
+    let p = c.power_status()?;
+    let sf = c.sfp_status()?;
+    if json {
+        return Ok(J::O(vec![
+            ("advert".to_string(), s(p.advert_name())),
+            ("orient".into(), s(p.orient_name())),
+            ("cc1_mv".into(), J::N(p.cc1_mv as i64)),
+            ("cc2_mv".into(), J::N(p.cc2_mv as i64)),
+            ("usb_u0".into(), J::B(p.usb_u0 != 0)),
+            ("host_budget_mw".into(), J::N(p.host_budget_mw as i64)),
+            ("sfp_budget_mw".into(), J::N(p.sfp_budget_mw as i64)),
+            ("module_max_mw".into(), J::N(p.module_max_mw as i64)),
+            ("sfp_deny".into(), s(p.deny_name())),
+            ("sfp_state".into(), s(sf.state_name())),
+        ]).render());
+    }
+    let mut out = format!(
+        "usb-c advert {} (CC1 {} mV, CC2 {} mV, {})\nsuperspeed link (U0) {}\nhost budget {} mW, sfp budget {} mW\nsfp state {}\nsfp deny reason {}",
+        p.advert_name(), p.cc1_mv, p.cc2_mv, p.orient_name(),
+        if p.usb_u0 != 0 { "up" } else { "down" },
+        p.host_budget_mw, p.sfp_budget_mw, sf.state_name(), p.deny_name()
+    );
+    if p.module_max_mw != 0 {
+        out += &format!("\nmodule declares {} mW", p.module_max_mw);
+    }
+    if let Some(d) = denial_text(&sf, Some(&p)) {
+        out += &format!("\n{d}");
+    }
+    Ok(out)
 }
 
 pub fn parse_num(t: &str) -> Result<u32, String> {
@@ -90,6 +127,7 @@ fn update_image_line(c: &mut Client) -> (String, J) {
 fn status(c: &mut Client, json: bool) -> Result<String, CtlError> {
     let f = c.fpga_status()?;
     let sf = c.sfp_status()?;
+    let pw = c.power_status().ok();
     let (img_txt, img_j) = update_image_line(c);
     let mut regs: Vec<(String, J)> = vec![];
     let mut ctrl_id = None;
@@ -114,7 +152,7 @@ fn status(c: &mut Client, json: bool) -> Result<String, CtlError> {
             ("sfp".into(), s(sf.state_name())),
             ("update_image".into(), img_j),
         ];
-        if let Some(d) = denial_text(&sf) {
+        if let Some(d) = denial_text(&sf, pw.as_ref()) {
             o.push(("sfp_denied".into(), J::S(d)));
         }
         if let Some(id) = ctrl_id {
@@ -128,7 +166,7 @@ fn status(c: &mut Client, json: bool) -> Result<String, CtlError> {
         c.info.proto_version, c.info.fw_version >> 8, c.info.fw_version & 0xFF, c.info.build,
         f.state_name(), sf.state_name()
     );
-    if let Some(d) = denial_text(&sf) {
+    if let Some(d) = denial_text(&sf, pw.as_ref()) {
         out += &format!("sfp {d}\n");
     }
     match ctrl_id {
@@ -173,7 +211,8 @@ fn sfp_cmd(c: &mut Client, a: &[&str], json: bool) -> Result<String, CtlError> {
     match sub {
         "info" => {
             let st = c.sfp_status()?;
-            let den = denial_text(&st);
+            let pw = c.power_status().ok();
+            let den = denial_text(&st, pw.as_ref());
             if json {
                 let mut o = vec![
                     ("state".to_string(), s(st.state_name())),
@@ -310,10 +349,10 @@ fn flash_cmd(link: &mut dyn Link, a: &[&str], golden: bool) -> Result<String, Ct
             };
             let ver = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or(1);
             let mut last = 0u32;
-            update::update(link, &image, golden, &Layout::build_default(), ver, &mut |done, total| {
+            update::update(link, &image, golden, ver, &mut |done, total| {
                 let pct = done * 100 / total;
                 if pct != last && pct % 10 == 0 { eprintln!("flash {pct}%"); last = pct; }
-            })
+            }, &mut |msg| eprintln!("{msg}"))
             .map_err(|e| match e { update::UpdateError::Ctl(c) => c, o => CtlError::Other(o.to_string()) })?;
             Ok(format!("flash write ok ({} bytes), fpga reconfiguring", image.len()))
         }
@@ -331,6 +370,7 @@ pub const USAGE: &str = "opensfp-ctl 2.0 - OpenSFP-USB rev2 host CLI
 usage: opensfp-ctl [--serial S] [--mock] [--link tcp:host:port] [--json] <command>
   status
   sfp [info|ddm|tx on|tx off]
+  power                      USB-C advert, budgets, SFP deny reason and state
   fpga [status|reconfig|power on|power off]
   stats
   reg read <name|addr> [n]
@@ -347,6 +387,7 @@ pub fn run_with(link: &mut dyn Link, pos: &[&str], json: bool, golden: bool) -> 
     match pos.first().copied() {
         Some("status") => status(&mut c, json),
         Some("sfp") => sfp_cmd(&mut c, &rest, json),
+        Some("power") => power_cmd(&mut c, json),
         Some("fpga") => fpga_cmd(&mut c, &rest, json),
         Some("stats") => stats(&mut c, json),
         Some("reg") => reg_cmd(&mut c, &rest),
