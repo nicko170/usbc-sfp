@@ -12,7 +12,7 @@ access; `selftest` runs without it (checks framing against the firmware's golden
   opensfp_mgmt.py reg-read 0x4 [count] | reg-write 0x4 0x12345678
   opensfp_mgmt.py reboot [--bootsel]
 
-JTAG instead goes through openFPGALoader:  openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x5347 ...
+JTAG instead goes through openFPGALoader:  openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002 ...
 MIT License
 """
 import argparse
@@ -21,7 +21,8 @@ import struct
 import sys
 import time
 
-VID, PID = 0x1209, 0x5347
+VID, PID = 0x1209, 0x0002
+PROTO_VERSION = 2
 MAGIC = b"SF"
 HDR = struct.Struct("<2sBBBBH")
 MAX_PAYLOAD = 1024

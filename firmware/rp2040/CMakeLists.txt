@@ -20,8 +20,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 pico_sdk_init()
 
 set(DJTAG_PROTO_VERSION 3 CACHE STRING "DirtyJTAG protocol advertised to openFPGALoader (2 or 3)")
-set(MGMT_USB_PID 0x5347 CACHE STRING "USB PID (pid.codes VID 0x1209); placeholder until registered")
-set(PICO_FLASH_SIZE_BYTES 2097152 CACHE STRING "RP2040 boot flash size (W25Q16 = 2 MiB)")
+set(MGMT_USB_PID 0x0002 CACHE STRING "USB PID (pid.codes VID 0x1209); pid.codes test PID (C6)")
+set(PICO_FLASH_SIZE_BYTES 16777216 CACHE STRING "RP2040 boot flash size (W25Q128JVSIQ = 16 MiB)")
 
 execute_process(COMMAND git describe --always --dirty --abbrev=10
                 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}

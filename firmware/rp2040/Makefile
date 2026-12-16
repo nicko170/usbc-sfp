@@ -5,7 +5,7 @@
 PICO_ROOT ?= /opt/pico
 GEN := $(shell command -v ninja >/dev/null 2>&1 && echo "-G Ninja")
 
-.PHONY: all firmware test clean
+.PHONY: all firmware test ci clean
 all: firmware
 
 firmware:
@@ -16,6 +16,8 @@ firmware:
 test:
 	cmake -S tests -B tests/build $(GEN) >/dev/null && cmake --build tests/build
 	cd tests/build && ctest --output-on-failure
+
+ci: test firmware
 
 clean:
 	rm -rf build tests/build

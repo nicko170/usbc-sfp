@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-#define MGMT_PROTO_VERSION      1u
+#define MGMT_PROTO_VERSION      2u
 #define MGMT_INFO_MAGIC         0x4D46534Fu   /* "OSFM" */
 
 /* commands (request payload -> response payload) */
