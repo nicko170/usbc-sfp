@@ -25,6 +25,9 @@ typedef struct {
     uint32_t ms;
     /* statistics / violations */
     uint32_t page_programs, sector_erases, block_erases, ops_without_wel, ops_while_busy, wrsr;
+    bool     stuck_en;     /* fault injection: one bit that always reads 0 (stuck-at-0) */
+    uint32_t stuck_addr;
+    uint8_t  stuck_mask;
     bool     owned;        /* bus currently handed to the "RP2040" (asserted by the tests) */
     uint32_t access_without_ownership;
 } nor_sim_t;

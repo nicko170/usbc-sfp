@@ -14,12 +14,14 @@
 /* commands (request payload -> response payload) */
 #define MGMT_CMD_INFO           0x01u  /* -> mgmt_info_t */
 #define MGMT_CMD_REBOOT         0x02u  /* u8 mode (0 = restart, 1 = BOOTSEL/UF2) -> - */
-#define MGMT_CMD_FLASH_ACQUIRE  0x10u  /* - -> mgmt_flash_info_t (FPGA held in reconfiguration) */
+#define MGMT_CMD_FLASH_ACQUIRE  0x10u  /* [u8 flags] -> mgmt_flash_info_t (FPGA held in reconfiguration) */
 #define MGMT_CMD_FLASH_RELEASE  0x11u  /* u8 reconfigure -> - */
 #define MGMT_CMD_FLASH_ERASE    0x12u  /* u32 addr, u32 len (4 KiB aligned) -> - */
 #define MGMT_CMD_FLASH_WRITE    0x13u  /* u32 addr, u8 data[] -> - */
 #define MGMT_CMD_FLASH_READ     0x14u  /* u32 addr, u16 len -> u8 data[len] */
 #define MGMT_CMD_FLASH_CRC32    0x15u  /* u32 addr, u32 len -> u32 crc (CRC-32/ISO-HDLC) */
+#define MGMT_CMD_IMAGE_COMMIT   0x16u  /* u32 addr, u32 len, u32 crc32, u32 version -> - (verifies, writes OSFP header) */
+#define MGMT_CMD_IMAGE_INFO     0x17u  /* - -> mgmt_image_info_t (header read from flash; needs FLASH_ACQUIRE) */
 #define MGMT_CMD_FPGA_STATUS    0x20u  /* - -> mgmt_fpga_status_t */
 #define MGMT_CMD_FPGA_RECONFIG  0x21u  /* - -> - */
 #define MGMT_CMD_FPGA_POWER     0x22u  /* u8 on -> - */
@@ -29,6 +31,8 @@
 #define MGMT_CMD_POWER_STATUS   0x33u  /* - -> mgmt_power_status_t */
 #define MGMT_CMD_FPGA_REG_READ  0x40u  /* u32 byte_addr, u8 count (1..32) -> u32 words[count] */
 #define MGMT_CMD_FPGA_REG_WRITE 0x41u  /* u32 byte_addr, u32 words[1..32] -> - */
+
+#define MGMT_FLASH_F_GOLDEN     0x01u  /* FLASH_ACQUIRE flag: allow writing the golden region */
 
 /* response status */
 #define MGMT_ST_OK              0u
@@ -101,6 +105,11 @@ typedef struct {
     uint32_t i2c_errors;
 } mgmt_sfp_status_t;
 typedef struct {
+    uint8_t  header[28];       /* image_header_t as stored in flash (little-endian) */
+    uint8_t  valid;            /* 1 = magic + header CRC ok */
+} mgmt_image_info_t;
+
+typedef struct {
     uint16_t cc1_mV, cc2_mV;
     uint8_t  advert;           /* usbc_advert_t: 0 none, 1 default, 2 1.5 A, 3 3.0 A */
     uint8_t  orient;           /* usbc_orient_t: 0 unknown, 1 CC1, 2 CC2 */
@@ -116,6 +125,7 @@ _Static_assert(sizeof(mgmt_info_t) == 36, "mgmt_info_t layout");
 _Static_assert(sizeof(mgmt_flash_info_t) == 8, "mgmt_flash_info_t layout");
 _Static_assert(sizeof(mgmt_fpga_status_t) == 20, "mgmt_fpga_status_t layout");
 _Static_assert(sizeof(mgmt_sfp_status_t) == 92, "mgmt_sfp_status_t layout");
+_Static_assert(sizeof(mgmt_image_info_t) == 29, "mgmt_image_info_t layout");
 _Static_assert(sizeof(mgmt_power_status_t) == 16, "mgmt_power_status_t layout");
 
 #endif

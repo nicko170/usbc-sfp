@@ -7,7 +7,8 @@ access; `selftest` runs without it (checks framing against the firmware's golden
   opensfp_mgmt.py info
   opensfp_mgmt.py fpga [status|reconfig|on|off]
   opensfp_mgmt.py sfp [status|a0|a2|tx-on|tx-off]
-  opensfp_mgmt.py flash-write design.fs|design.bin [--addr 0] [--no-reconfig]
+  opensfp_mgmt.py flash-write design.fs|design.bin [--golden] [--addr A] [--no-reconfig]
+  opensfp_mgmt.py power | image-info
   opensfp_mgmt.py flash-read out.bin --addr 0 --len 1048576
   opensfp_mgmt.py reg-read 0x4 [count] | reg-write 0x4 0x12345678
   opensfp_mgmt.py reboot [--bootsel]
@@ -29,8 +30,8 @@ MAX_PAYLOAD = 1024
 RESP = 0x80
 
 CMD = dict(INFO=0x01, REBOOT=0x02, FLASH_ACQUIRE=0x10, FLASH_RELEASE=0x11, FLASH_ERASE=0x12,
-           FLASH_WRITE=0x13, FLASH_READ=0x14, FLASH_CRC32=0x15, FPGA_STATUS=0x20,
-           FPGA_RECONFIG=0x21, FPGA_POWER=0x22, SFP_STATUS=0x30, SFP_READ=0x31, SFP_CTRL=0x32,
+           FLASH_WRITE=0x13, FLASH_READ=0x14, FLASH_CRC32=0x15, IMAGE_COMMIT=0x16, IMAGE_INFO=0x17, FPGA_STATUS=0x20,
+           FPGA_RECONFIG=0x21, FPGA_POWER=0x22, SFP_STATUS=0x30, SFP_READ=0x31, SFP_CTRL=0x32, POWER_STATUS=0x33,
            FPGA_REG_READ=0x40, FPGA_REG_WRITE=0x41)
 STATUS = ["OK", "BAD_CMD", "BAD_LEN", "BAD_ARG", "NOT_OWNER", "IO", "TIMEOUT", "BUSY",
           "UNSUPPORTED", "NO_DEVICE", "PROTECTED"]
@@ -39,6 +40,15 @@ FPGA_STATES = ["off", "powering", "configuring", "running", "unconfigured", "con
 SFP_STATES = ["absent", "debounce", "powering", "identify", "ready", "error"]
 INFO_FMT = struct.Struct("<IHHHBB24s")
 FLASH_INFO_FMT = struct.Struct("<3sBI")
+POWER_STATUS_FMT = struct.Struct("<HHBBBBHHHH")
+IMAGE_HDR_FMT = struct.Struct("<IHHIIIII")     # image_header_t, 28 bytes (hdr_crc32 last)
+FLASH_F_GOLDEN = 0x01
+INFO_F_SAFE_MODE = 0x01        # mgmt_info_t.reserved bit 0
+INFO_F_MULTIBOOT = 0x02        # mgmt_info_t.reserved bit 1: golden at 0, update slot at 0x800000
+HEADER_ADDR = 0xFFF000
+UPDATE_ADDR_MULTIBOOT = 0x800000
+ADVERT = ["none/default", "default", "1.5A", "3.0A"]
+DENY = ["none", "module-power", "host-power", "module-unreadable", "rails-down"]
 FPGA_STATUS_FMT = struct.Struct("<BBBBIIII")
 SFP_STATUS_FMT = struct.Struct("<BBBBiIIIIHHHH16s16s16s4sII")
 GOLDEN = "5346130700000a00000102030405060708098c3efefb"   # == tests/test_flash_update.c
@@ -183,30 +193,66 @@ def cmd_sfp(d, a):
                            " RX-LOS" if flags & 16 else ""))
 
 
+def flash_target(multiboot, golden, addr=None):
+    """(address, acquire flags) for a flash-write. Update slot by default; --golden -> 0x0."""
+    if addr is None:
+        addr = 0 if (golden or not multiboot) else UPDATE_ADDR_MULTIBOOT
+    return addr, (FLASH_F_GOLDEN if golden else 0)
+
+
 def cmd_flash_write(d, a):
     raw = open(a.file, "rb").read()
     img = fs_to_bin(raw.decode("ascii")) if a.file.endswith(".fs") else raw
-    jedec, sr1, size = FLASH_INFO_FMT.unpack(d.call("FLASH_ACQUIRE"))
-    print("flash %s, %d KiB; image %d bytes @ 0x%06x" % (jedec.hex(), size // 1024, len(img), a.addr))
+    multiboot = bool(INFO_FMT.unpack(d.call("INFO"))[5] & INFO_F_MULTIBOOT)
+    addr, flags = flash_target(multiboot, a.golden, a.addr)
+    jedec, sr1, size = FLASH_INFO_FMT.unpack(d.call("FLASH_ACQUIRE", bytes([flags])))
+    print("flash %s, %d KiB; image %d bytes @ 0x%06x%s" % (jedec.hex(), size // 1024, len(img), addr,
+                                                          " (GOLDEN)" if a.golden else ""))
+    reconfig = not a.no_reconfig
     try:
-        if a.addr % 4096 or a.addr + len(img) > size:
+        if addr % 4096 or addr + len(img) > HEADER_ADDR:
             raise MgmtError("bad address/size")
         elen = (len(img) + 4095) & ~4095
         t0 = time.monotonic()
-        d.call("FLASH_ERASE", struct.pack("<II", a.addr, elen), timeout_ms=60000)
+        d.call("FLASH_ERASE", struct.pack("<II", addr, elen), timeout_ms=60000)
         chunk = MAX_PAYLOAD - 4
         for off in range(0, len(img), chunk):
-            d.call("FLASH_WRITE", struct.pack("<I", a.addr + off) + img[off:off + chunk])
+            d.call("FLASH_WRITE", struct.pack("<I", addr + off) + img[off:off + chunk])
             if off % (64 * chunk) == 0:
                 print("\r  %3d%%" % (100 * off // len(img)), end="", flush=True)
-        (crc,) = struct.unpack("<I", d.call("FLASH_CRC32", struct.pack("<II", a.addr, len(img)),
+        (crc,) = struct.unpack("<I", d.call("FLASH_CRC32", struct.pack("<II", addr, len(img)),
                                             timeout_ms=60000))
         want = binascii.crc32(img) & 0xFFFFFFFF
         if crc != want:
             raise MgmtError("verify failed: crc %08x != %08x" % (crc, want))
-        print("\r  done in %.1f s, crc32 %08x verified" % (time.monotonic() - t0, crc))
+        d.call("IMAGE_COMMIT", struct.pack("<IIII", addr, len(img), want, a.version))
+        print("\r  done in %.1f s, crc32 %08x verified, header committed" % (time.monotonic() - t0, crc))
+    except BaseException:
+        reconfig = True        # never leave the FPGA held; the golden/previous image still boots
+        raise
     finally:
-        d.call("FLASH_RELEASE", bytes([0 if a.no_reconfig else 1]))
+        d.call("FLASH_RELEASE", bytes([1 if reconfig else 0]))
+
+
+def cmd_power(d, a):
+    cc1, cc2, adv, ori, deny, _, host, sfp, mod, _ = POWER_STATUS_FMT.unpack(d.call("POWER_STATUS"))
+    print("usb-c: CC1 %d mV, CC2 %d mV, advert %s, orientation %s" % (
+        cc1, cc2, ADVERT[adv], ["unknown", "CC1", "CC2"][ori]))
+    print("budget: host %d mW, sfp %d mW, module declares %d mW; sfp deny: %s" % (
+        host, sfp, mod, DENY[deny] if deny < len(DENY) else deny))
+
+
+def cmd_image_info(d, a):
+    d.call("FLASH_ACQUIRE")
+    try:
+        raw = d.call("IMAGE_INFO")
+    finally:
+        d.call("FLASH_RELEASE", b"\x01")
+    magic, ver, slot, addr, length, crc, iver, _ = IMAGE_HDR_FMT.unpack(raw[:28])
+    if not raw[28]:
+        print("no valid image header")
+        return
+    print("image header: slot %d, addr 0x%06x, len %d, crc32 %08x, version %d" % (slot, addr, length, crc, iver))
 
 
 def cmd_flash_read(d, a):
@@ -250,6 +296,10 @@ def selftest():
     assert [(c, s, st, len(b)) for c, s, st, b in got] == [(0x94, 1, 0, 3), (0x81, 2, 3, 0), (0x82, 4, 0, 1024)], got
     assert fs_to_bin("//comment\n0000000110000000\n11111111\n\n") == b"\x01\x80\xff"
     assert FPGA_STATUS_FMT.size == 20 and SFP_STATUS_FMT.size == 92 and INFO_FMT.size == 36
+    assert POWER_STATUS_FMT.size == 16 and IMAGE_HDR_FMT.size == 28
+    assert flash_target(False, False) == (0, 0)
+    assert flash_target(True, False) == (0x800000, 0)
+    assert flash_target(True, True) == (0, FLASH_F_GOLDEN)
     print("host tool selftest OK")
     return 0
 
@@ -266,8 +316,12 @@ def main(argv=None):
                                                 choices=["status", "reconfig", "on", "off"]); s.set_defaults(fn=cmd_fpga)
     s = sub.add_parser("sfp"); s.add_argument("action", nargs="?", default="status",
                                                choices=["status", "a0", "a2", "tx-on", "tx-off"]); s.set_defaults(fn=cmd_sfp)
-    s = sub.add_parser("flash-write"); s.add_argument("file"); s.add_argument("--addr", type=lambda x: int(x, 0), default=0)
+    s = sub.add_parser("flash-write"); s.add_argument("file"); s.add_argument("--addr", type=lambda x: int(x, 0), default=None)
+    s.add_argument("--golden", action="store_true", help="write the golden image at 0x0 (protected otherwise)")
+    s.add_argument("--version", type=lambda x: int(x, 0), default=0)
     s.add_argument("--no-reconfig", action="store_true"); s.set_defaults(fn=cmd_flash_write)
+    sub.add_parser("power").set_defaults(fn=cmd_power)
+    sub.add_parser("image-info").set_defaults(fn=cmd_image_info)
     s = sub.add_parser("flash-read"); s.add_argument("file"); s.add_argument("--addr", type=lambda x: int(x, 0), default=0)
     s.add_argument("--len", type=lambda x: int(x, 0), required=True); s.set_defaults(fn=cmd_flash_read)
     s = sub.add_parser("reg-read"); s.add_argument("addr", type=lambda x: int(x, 0))

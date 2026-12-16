@@ -269,6 +269,7 @@ static void service_nested(void *ctx) {
     (void)ctx;
     uint32_t now = hal_millis();
     tud_task();
+    flash_update_touch(&g.flash, now);        /* a long erase is host-driven progress, not silence */
     fpga_ctrl_poll(&g.fpga, now);
     service_leds(now);
 }
@@ -281,6 +282,7 @@ static void service(void) {
     service_console_input();
     service_uart_bridge();
     fpga_ctrl_poll(&g.fpga, now);
+    flash_update_tick(&g.flash, now);          /* host vanished mid-update: release the FPGA */
     service_power(now);
     sfp_mgmt_poll(&g.sfp, now);
     service_link(now);

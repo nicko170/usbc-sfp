@@ -31,7 +31,9 @@ typedef struct {
     const char     *build_id;
     uint8_t         djtag_version;
     mgmt_reboot_t   pending_reboot;   /* executed by the main loop after the response is sent */
+    bool            safe_mode;        /* BOOT_SAFE: FPGA + SFP power off (Task 8) */
     bool            busy;
+    uint32_t        now_ms;           /* time of the frame being dispatched */
     uint32_t        requests, errors;
 } mgmt_if_t;
 

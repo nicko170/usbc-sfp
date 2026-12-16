@@ -4,6 +4,7 @@
  */
 #include "crc32.h"
 #include "flash_update.h"
+#include "image_header.h"
 #include "frame.h"
 #include "mgmt_if.h"
 #include "mgmt_proto.h"
@@ -310,6 +311,23 @@ static void test_mgmt_flash_update_e2e(void) {
     CHECK_EQ(request(MGMT_CMD_FLASH_READ, rq, 6, NULL, NULL), MGMT_ST_BAD_ARG);
     le32(er, 0xFFF000); le32(er + 4, 0x2000);             /* beyond the end */
     CHECK_EQ(request(MGMT_CMD_FLASH_ERASE, er, 8, NULL, NULL), MGMT_ST_BAD_ARG);
+
+    /* commit flow: IMAGE_COMMIT verifies the CRC and writes the OSFP header; IMAGE_INFO reads it */
+    uint8_t cm[16];
+    le32(cm, base); le32(cm + 4, len); le32(cm + 8, crc32_calc(img, len) ^ 1u); le32(cm + 12, 9);
+    CHECK_EQ(request(MGMT_CMD_IMAGE_COMMIT, cm, 16, NULL, NULL), MGMT_ST_BAD_ARG);
+    CHECK_EQ(request(MGMT_CMD_IMAGE_INFO, NULL, 0, out, &n), MGMT_ST_OK);
+    CHECK_EQ(n, sizeof(mgmt_image_info_t));
+    CHECK_EQ(out[28], 0);                                 /* no valid header yet */
+    le32(cm + 8, crc32_calc(img, len));
+    CHECK_EQ(request(MGMT_CMD_IMAGE_COMMIT, cm, 16, NULL, NULL), MGMT_ST_OK);
+    CHECK_EQ(request(MGMT_CMD_IMAGE_INFO, NULL, 0, out, &n), MGMT_ST_OK);
+    CHECK_EQ(out[28], 1);
+    image_header_t hdr;
+    memcpy(&hdr, out, sizeof hdr);
+    CHECK(image_header_valid(&hdr) && hdr.image_len == len && hdr.image_version == 9);
+    uint8_t acq_bad[2] = { 0x80, 0 };
+    CHECK_EQ(request(MGMT_CMD_FLASH_ACQUIRE, acq_bad, 2, NULL, NULL), MGMT_ST_BAD_LEN);
 
     uint8_t rc = 1;
     CHECK_EQ(request(MGMT_CMD_FLASH_RELEASE, &rc, 1, NULL, NULL), MGMT_ST_OK);
