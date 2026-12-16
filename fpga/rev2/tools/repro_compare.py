@@ -14,6 +14,13 @@ def main(a, b):
         if not (os.path.exists(pa) and os.path.exists(pb)):
             print(f"{f}: missing"); ok = False; continue
         ha, hb = sha(pa), sha(pb)
+        if ha != hb and f.endswith(".fs"):
+            # Gowin writes its run time in the .fs header ("//Created Time: ..."): compare without it.
+            strip = lambda p: b"".join(l for l in open(p, "rb") if not l.startswith(b"//Created Time:"))
+            if strip(pa) == strip(pb):
+                print(f"{f}: identical except the //Created Time header line "
+                      f"(SHA-256 without it {hashlib.sha256(strip(pa)).hexdigest()[:16]})")
+                continue
         print(f"{f}: {'identical' if ha == hb else 'DIFFERENT'} {ha[:16]} {hb[:16]}")
         if ha != hb:
             ok = False
