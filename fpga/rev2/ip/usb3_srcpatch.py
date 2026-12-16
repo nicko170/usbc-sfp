@@ -77,6 +77,29 @@ PATCHES = {
         ]
         tx_ready = tx_pipe_in.ready
 """),
+        # Selected Header Packet loaded on every IDLE cycle (only used in the HP states, entered
+        # from IDLE: the value loaded on the start cycle is the same), not on start_hp (timings: the
+        # credits/sequence/Link Command priority chain to the enables of ~110 registers).
+        ("""            If(u0 & ~u0_rise,
+                If(start_hp,
+                    tx_sent_hp.eq(1),
+                    NextValue(hp_dws,  tx_dws[send_seq[0:ib]]),
+                    NextValue(hp_dpp,  tx_dpps[send_seq[0:ib]] & ~tx_sent[send_seq[0:ib]]),
+                    NextValue(hp_null, tx_dpps[send_seq[0:ib]] &  tx_sent[send_seq[0:ib]] & ssp),
+                    # DL bit (Delayed: retransmitted Header Packet, 7.2.4.1.12).
+                    NextValue(hp_info,
+                        Cat(send_seq, C(0, 9 - sw), tx_sent[send_seq[0:ib]], C(0, 1))),
+                    NextState("HP0")""",
+         """            NextValue(hp_dws,  tx_dws[send_seq[0:ib]]), # OpenSFP: every IDLE cycle.
+            NextValue(hp_dpp,  tx_dpps[send_seq[0:ib]] & ~tx_sent[send_seq[0:ib]]),
+            NextValue(hp_null, tx_dpps[send_seq[0:ib]] &  tx_sent[send_seq[0:ib]] & ssp),
+            # DL bit (Delayed: retransmitted Header Packet, 7.2.4.1.12).
+            NextValue(hp_info,
+                Cat(send_seq, C(0, 9 - sw), tx_sent[send_seq[0:ib]], C(0, 1))),
+            If(u0 & ~u0_rise,
+                If(start_hp,
+                    tx_sent_hp.eq(1),
+                    NextState("HP0")"""),
         # TX DPP words (link_words=1): PipeValid (registered words to the TX framer) and the CRC-32
         # retimed on the words entering it: the CRC of a DPP's last word is a register when the
         # framer outputs it (no CRC-32 equations between the DPP words and the TX words).
@@ -200,6 +223,18 @@ PATCHES = {
             elif pipe_cd is None:
                 self.comb += getattr(self, name).eq(getattr(ltssm, name))"""),
     ],
+    "usb3_core.slots": [
+        # IN packet writer full flag registered: the written slots (ptr after this cycle's commit)
+        # against the freed pointer of this cycle (rd_ptr only grows: a slot freed in this cycle is
+        # seen one cycle later, the sink ready a cycle late when the slots were all used; never
+        # ready on a full ring). Timings: the user (NCM IN builder) advances on its sink ready.
+        ("""        self.comb += [
+            used.eq(ptr - rd_ptr),
+            full.eq(used == n),
+        ]""",
+         """        self.comb += used.eq(ptr - rd_ptr)
+        self.sync += full.eq(((ptr + commit - rd_ptr) & (2*n - 1)) == n) # OpenSFP: registered."""),
+    ],
     "usb3_core.bulk": [
         # Bulk IN send candidate in two registered stages (timings: the in-window/available
         # compares of snd_seq = ack_seq + snd_ptr - ack_ptr were a chain of three adders before the
@@ -292,10 +327,11 @@ LTSSM_STATE_DECODES = {
 
 def TXDPPCRC32():
     """CRC-32 of DPP words (link_words=1) as they enter a pipe (ce: word accepted, bytes 0-4,
-    data[0:8] first, last: last word of its DPP). value: CRC of the accepted words of the current
-    DPP (registered state; after a last word: that DPP's CRC, the next word restarts from the
-    initial value). One equation set per byte count, a single consumer (the state)."""
-    from migen import Signal, Cat, Case, Replicate, If
+    data[0:8] first, last: last word of its DPP; the other words are full: the Link Layer sends
+    them as whole words). value: CRC of the last DPP whose last word was accepted (registered).
+    The state loop only has the 4-byte equations (restarted after a last word); the 0-4 bytes
+    equations of a last word go to the value register (no byte count multiplexer in the loop)."""
+    from migen import Signal, Cat, Case, If, Mux
     from litex.gen import LiteXModule
     from usb3_pipe.crc import crc_next, crc_value
     class _TXDPPCRC32(LiteXModule):
@@ -304,19 +340,19 @@ def TXDPPCRC32():
             self.data  = Signal(32)
             self.bytes = Signal(3)
             self.last  = Signal()
-            self.value = Signal(32)
+            self.value = Signal(32, reset_less=True)
             poly  = 0x04c11db7
             state = Signal(32, reset=0xffffffff)
-            fresh = Signal(reset=1) # Next word starts a DPP: state from the initial value.
-            base  = Signal(32)
-            new   = Signal(32)
-            self.comb += [
-                base.eq(state | Replicate(fresh, 32)), # Initial value: all ones.
-                Case(self.bytes, {**{n: new.eq(Cat(*crc_next(32, poly, base, self.data[:8*n])))
-                    for n in [1, 2, 3, 4]}, "default": new.eq(base)}),
-                self.value.eq(crc_value(32, state)),
-            ]
-            self.sync += If(self.ce, state.eq(new), fresh.eq(self.last))
+            new   = {n: Signal(32, name=f"new{n}") for n in [1, 2, 3, 4]}
+            newb  = Signal(32)
+            self.comb += [new[n].eq(Cat(*crc_next(32, poly, state, self.data[:8*n])))
+                for n in [1, 2, 3, 4]]
+            self.comb += Case(self.bytes, {**{n: newb.eq(new[n]) for n in [1, 2, 3, 4]},
+                "default": newb.eq(state)})
+            self.sync += If(self.ce,
+                state.eq(Mux(self.last, 0xffffffff, new[4])),
+                If(self.last, self.value.eq(crc_value(32, newb))),
+            )
     return _TXDPPCRC32()
 
 def rx_crc_residues():
