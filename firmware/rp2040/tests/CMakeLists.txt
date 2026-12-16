@@ -56,6 +56,16 @@ foreach(t test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_l
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+# DirtyJTAG against the real openFPGALoader (libusb LD_PRELOAD shim, see ofl_shim/)
+find_path(LIBUSB_INCLUDE_DIR libusb.h PATH_SUFFIXES libusb-1.0)
+add_library(ofl_djtag_shim SHARED ofl_shim/libusb_shim.c tap_sim.c ${SRC}/djtag.c ${SRC}/jtag_core.c)
+set_target_properties(ofl_djtag_shim PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror;-Wno-unused-parameter;-g;-O1;-fPIC"
+                      LINK_OPTIONS "" POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(ofl_djtag_shim PRIVATE OFL_SHIM=1)
+target_include_directories(ofl_djtag_shim PRIVATE ${LIBUSB_INCLUDE_DIR})
+add_test(NAME openfpgaloader_detect COMMAND bash ${CMAKE_CURRENT_LIST_DIR}/test_openfpgaloader.sh $<TARGET_FILE:ofl_djtag_shim>)
+set_tests_properties(openfpgaloader_detect PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     add_test(NAME identity COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_LIST_DIR}/test_identity.py)
