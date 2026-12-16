@@ -10,9 +10,9 @@
 #   CRC checks, registered), not at hp_check: the compare carry chain was the head of the
 #   hp_accept -> dpp_new -> CRC-32/timers/DPP-parser paths (the worst sys paths). rx_seq only
 #   changes on hp_accept/reset, never between a Header Packet's last word and its check.
-# - link: the link reset (polling idle / hot reset, an LTSSM state decode fanning out to the
-#   endpoint/protocol resets) registered in the link layer. (U0 registered too broke upstream's
-#   recovery/bulk/LPM suites: the link layer relies on U0 in the same cycle as the LTSSM; not done.)
+# Not patched (tried): U0 registered in the link layer breaks upstream's recovery/bulk/LPM suites
+# (the link layer relies on U0 in the LTSSM's cycle); the link reset registered costs +700 logic in
+# Gowin synthesis (sync-reset mapping of the endpoint registers) and sys 113 MHz.
 # MIT License.
 
 import sys
@@ -40,16 +40,6 @@ PATCHES = {
             rx_hp_seqer.eq(hp_check & hp_ok & ~lbad_wait &
                 (~hp_seq_ok | ~rx_buffer.sink.ready)),
             hp_accept.eq(hp_check & hp_ok & ~lbad_wait & hp_seq_ok & rx_buffer.sink.ready),"""),
-        ("""        self.comb += [
-            u0.eq(phy.u0),
-            u0_rise.eq(u0 & ~u0_d),
-            self.reset.eq(phy.polling_idle | phy.hot_reset),
-        ]""",
-         """        self.comb += [
-            u0.eq(phy.u0),
-            u0_rise.eq(u0 & ~u0_d),
-        ]
-        self.sync += self.reset.eq(phy.polling_idle | phy.hot_reset) # OpenSFP: registered."""),
     ],
 }
 

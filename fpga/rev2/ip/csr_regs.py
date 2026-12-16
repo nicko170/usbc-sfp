@@ -149,22 +149,10 @@ class RegisteredCSRBridge:
     def add_csr_bridge(self, name="csr", origin=None, with_register=False):
         return super().add_csr_bridge(name=name, origin=origin, with_register=True)
 
-class _EP0ROMPatch(Module):
-    """One read-data intercept per control endpoint ROM (all patches share the address register
-    and one Case, built at finalization)."""
-    def __init__(self, old, raw, adr_q):
-        self.old, self.raw, self.adr_q = old, raw, adr_q
-        self.entries = {}
-
-    def do_finalize(self):
-        cases = {k: self.old.eq(w) for k, w in self.entries.items()}
-        cases["default"] = self.old.eq(self.raw)
-        self.comb += Case(self.adr_q, cases)
-
 def patch_ep0_rom(top, ep0, descriptors, key, words):
     """Replace the control endpoint ROM data words of one request response on read (its read port
     data intercepted): key = (bmRequestType, bRequest, wValue), words = 32-bit expressions (LE byte
-    order, as the ROM). Several patches of one ROM share one intercept."""
+    order, as the ROM). Chains with other patches of the same ROM."""
     from migen.fhdl.specials import Memory
     # ROM offsets as built by USB3EndpointControl (requests in order, 4-byte words).
     rom = 0
@@ -176,21 +164,18 @@ def patch_ep0_rom(top, ep0, descriptors, key, words):
         if response is not None:
             rom += (len(response) + 3)//4
     assert offset is not None, f"request {key} not in the control endpoint table"
-    patch = getattr(ep0, "_opensfp_rom_patch", None)
-    if patch is None:
-        mems  = [s for s in ep0._fragment.specials if isinstance(s, Memory)]
-        assert len(mems) == 1
-        port  = next(p for p in mems[0].ports if p.we is None and not p.async_read)
-        old   = port.dat_r
-        raw   = Signal(32)
-        port.dat_r = raw
-        adr_q = Signal(len(port.adr))
-        top.sync += If(port.re, adr_q.eq(port.adr))
-        patch = ep0._opensfp_rom_patch = _EP0ROMPatch(old, raw, adr_q)
-        top.submodules += patch
-    for j, w in enumerate(words):
-        assert offset + j not in patch.entries
-        patch.entries[offset + j] = w
+    mems  = [s for s in ep0._fragment.specials if isinstance(s, Memory)]
+    assert len(mems) == 1
+    mem   = mems[0]
+    port  = next(p for p in mem.ports if p.we is None and not p.async_read)
+    old   = port.dat_r
+    raw   = Signal(32)
+    port.dat_r = raw
+    adr_q = Signal(len(port.adr))
+    top.sync += If(port.re, adr_q.eq(port.adr))
+    cases = {offset + j: old.eq(w) for j, w in enumerate(words)}
+    cases["default"] = old.eq(raw)
+    top.comb += Case(adr_q, cases)
 
 def add_runtime_serial(top, ep0, descriptors, serial0, serial1, serial_index=3):
     """iSerialNumber string descriptor (16 characters) from serial0/serial1 (64 bits, MSB first,
