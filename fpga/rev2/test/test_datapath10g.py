@@ -1,0 +1,166 @@
+#
+# OpenSFP-USB rev2: NCM10GDatapath with endpoint stand-ins (no USB core: fast), 10GBASE-R loopback.
+# NTBs from the upstream usb3_pipe CDC-NCM test helpers, IN NTBs parsed with its parse_ntb16.
+# MIT License.
+
+import os
+import sys
+import random
+import struct
+import unittest
+
+from migen import *
+
+from litex.gen import *
+from litex.soc.interconnect import stream
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "third_party", "usb3_pipe"))
+
+from usb3_core.common import endpoint_layout
+from test.test_core_cdc_ncm import ntb16, ntb16_linux, parse_ntb16
+
+from ip.datapath10g import NCM10GDatapath
+
+class EP0Stub:
+    def __init__(self):
+        self.configured    = Signal()
+        self.set_interface = Signal()
+        self.interface     = Signal(8)
+        self.alt_setting   = Signal(8)
+        self.req_type      = Signal(8)
+        self.req_request   = Signal(8)
+        self.req_done      = Signal()
+        self.rx_dpp        = stream.Endpoint(endpoint_layout(32))
+        self.rx_dpp_setup  = Signal()
+
+class EPStub:
+    def __init__(self, dw):
+        self.sink   = stream.Endpoint(endpoint_layout(dw))
+        self.source = stream.Endpoint(endpoint_layout(dw))
+        self.flush  = Signal()
+
+class LoopbackPMA(LiteXModule):
+    def __init__(self):
+        self.cd_eth_tx = ClockDomain("eth_tx")
+        self.cd_eth_rx = ClockDomain("eth_rx")
+        self.tx_data   = Signal(64)
+        self.tx_header = Signal(2)
+        self.tx_ce     = Signal()
+        self.rx_data   = Signal(64)
+        self.rx_header = Signal(2)
+        self.rx_ce     = Signal()
+        self.rx_slip   = Signal()
+        self.link      = Signal(reset=1)
+        count = Signal(6)
+        self.sync.eth_tx += If(count == 32, count.eq(0)).Else(count.eq(count + 1))
+        self.comb += self.tx_ce.eq(count != 32)
+        self.sync.eth_rx += [
+            self.rx_data.eq(Mux(self.link, self.tx_data, 0)),
+            self.rx_header.eq(Mux(self.link, self.tx_header, 0)),
+            self.rx_ce.eq(self.tx_ce),
+        ]
+
+class DUT(LiteXModule):
+    def __init__(self, bank_words=256, ring_words=512, ntb_in=4096):
+        self.ep0 = EP0Stub()
+        self.bin = EPStub(64)
+        self.bout = EPStub(64)
+        self.notif = EPStub(32)
+        self.pma = pma = LoopbackPMA()
+        self.dp = NCM10GDatapath(self.ep0, self.bin, self.bout, self.notif, pma,
+            bank_words=bank_words, ring_words=ring_words, ntb_in_default=ntb_in, count_125us=16)
+
+def pad60(d):
+    return list(d) + [0]*max(0, 60 - len(d))
+
+def run_dp(ntbs, nframes, dut=None, in_ready=1.0, seed=0, timeout=60000, extra=None):
+    rng = random.Random(seed)
+    dut = dut or DUT()
+    res = {"ntbs": [], "link": 0, "notif": []}
+    def host_out():
+        yield dut.ep0.configured.eq(1)
+        yield dut.ep0.interface.eq(1)
+        yield dut.ep0.alt_setting.eq(1)
+        yield dut.ep0.set_interface.eq(1)
+        yield
+        yield dut.ep0.set_interface.eq(0)
+        for _ in range(5000):
+            if (yield dut.dp.link_up):
+                break
+            yield
+        res["link"] = (yield dut.dp.link_up)
+        src = dut.bout.source
+        for ntb in ntbs:
+            # 1024-byte packets, 8 bytes per word, short packet or ZLP marker at the end.
+            pk = [ntb[i:i+1024] for i in range(0, len(ntb), 1024)]
+            zlp = (len(ntb) % 1024 == 0) and len(ntb) < 256*8*4 # (bank size test param)
+            for p in pk:
+                words = [p[i:i+8] for i in range(0, len(p), 8)]
+                for j, w in enumerate(words):
+                    yield src.valid.eq(1)
+                    yield src.data.eq(int.from_bytes(bytes(w) + bytes(8 - len(w)), "little"))
+                    yield src.be.eq((1 << len(w)) - 1)
+                    yield src.last.eq(j == len(words) - 1)
+                    yield
+                    while not (yield src.ready):
+                        yield
+            yield src.valid.eq(0)
+            if extra:
+                yield from extra(dut)
+        yield src.valid.eq(0)
+    def host_in():
+        sink = dut.bin.sink
+        cur = []
+        pkt = 0
+        for _ in range(timeout):
+            r = int(rng.random() < in_ready)
+            yield sink.ready.eq(r)
+            yield
+            if r and (yield sink.valid):
+                d = (yield sink.data)
+                be = (yield sink.be)
+                n = bin(be).count("1")
+                cur += list(d.to_bytes(8, "little")[:n])
+                if (yield sink.last):
+                    res["ntbs"].append(cur)
+                    cur = []
+                    if sum(len(parse_ntb16(x)) for x in res["ntbs"]) >= nframes:
+                        break
+    def notif():
+        yield "passive"
+        yield dut.notif.sink.ready.eq(1)
+        while True:
+            if (yield dut.notif.sink.valid):
+                res["notif"].append((yield dut.notif.sink.data))
+            yield
+    run_simulation(dut, [host_out(), host_in(), notif()], clocks={"sys": 16, "eth_tx": 16, "eth_rx": 16})
+    return res
+
+class TestDatapath10G(unittest.TestCase):
+    def test_round_trip(self):
+        rng = random.Random(11)
+        frames = [[rng.randrange(256) for _ in range(n)] for n in [100, 42, 61, 300, 64, 65, 1514]]
+        bad = ntb16(frames[1:2]); bad[0] ^= 0xff
+        ntbs = [bad, ntb16_linux(frames[:4], pad_to=2048), ntb16(frames[4:], split=2)]
+        res = run_dp(ntbs, len(frames))
+        self.assertEqual(res["link"], 1)
+        got = [d for n in res["ntbs"] for d in parse_ntb16(n)]
+        self.assertEqual(got, [pad60(f) for f in frames])
+        seqs = [struct.unpack_from("<H", bytes(n), 6)[0] for n in res["ntbs"]]
+        self.assertEqual(seqs, list(range(len(res["ntbs"]))))
+        for n in res["ntbs"]:
+            self.assertTrue(len(n) <= 4096 and len(n) % 1024 != 0)
+
+    def test_backpressure_multi_datagram_ntbs(self):
+        rng = random.Random(12)
+        frames = [[rng.randrange(256) for _ in range(rng.randrange(60, 400))] for _ in range(10)]
+        ntbs = [ntb16_linux(frames[i:i+5]) for i in range(0, 10, 5)]
+        res = run_dp(ntbs, len(frames), in_ready=0.3)
+        got = [d for n in res["ntbs"] for d in parse_ntb16(n)]
+        self.assertEqual(got, [pad60(f) for f in frames])
+        self.assertTrue(any(len(parse_ntb16(n)) > 1 for n in res["ntbs"]))
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,554 @@
+#
+# OpenSFP-USB rev2: 10GBASE-R frame engines (no XGMII, no separate MAC): NTB OUT buffer -> 64b/66b
+# blocks and 64b/66b blocks -> RX frame ring, with the FCS generated/checked on 64-bit words.
+# MIT License.
+#
+# Replaces LiteEth's LiteEthMACCore + LiteEthPHYXGMII + XGMIIBaseREncoder/Decoder on this design
+# (their generality - any XGMII control character in any lane, 32<->64 conversions, CDC FIFOs,
+# per-byte-count CRC equations - is ~3k LUT on the GW5AT-15). LiteEth's PCS interface parts are
+# reused unmodified: scrambler/descrambler, block synchronization, BER monitor, watchdog
+# (liteeth.phy.serial.baser.pcs.{tx.PCSTXInterface, rx.PCSRXInterface}).
+#
+# Block convention ("encoded" level of LiteEth's PCS): data[0:8] = block type field / lane 0,
+# bits in transmission order, header SYNC_DATA = 0b10, SYNC_CTRL = 0b01.
+#
+# Frames are kept 64-bit word aligned end to end: a frame starts at byte 0 or 4 of a memory word
+# (NTB datagrams are 4-byte aligned) and is sent with a Start in lane 0 or lane 4 (block types 0x78
+# or 0x33) so that no byte shifter is needed; received frames are written as they come (Start lane
+# 0 -> frame at byte 0, Start lane 4 -> byte 4).
+
+from migen import *
+from migen.genlib.cdc import MultiReg, PulseSynchronizer
+
+from litex.gen import *
+
+from ip.crc import CRC32Gen64, CRC32Check64, init_for_leading
+
+SYNC_DATA = 0b10
+SYNC_CTRL = 0b01
+
+BT_CTRL    = 0x1e
+BT_START_0 = 0x78
+BT_START_4 = 0x33
+BT_OS_ST   = 0x66
+BT_OS_4    = 0x2d
+BT_OS_04   = 0x55
+BT_OS_0    = 0x4b
+BT_TERM    = [0x87, 0x99, 0xaa, 0xb4, 0xcc, 0xd2, 0xe1, 0xff]
+
+PREAMBLE = [0x55]*7 + [0xd5]                       # Bytes S..SFD (S replaced by the block type).
+IDLE_BLOCK   = BT_CTRL                             # Type + 8 idle codes (0x00).
+START0_BLOCK = BT_START_0 | (int.from_bytes(bytes(PREAMBLE[1:]), "little") << 8)
+START4_BLOCK = BT_START_4 | (int.from_bytes(bytes([0x55]*3), "little") << 40)
+PRE4_WORD    = int.from_bytes(bytes([0x55, 0x55, 0x55, 0xd5]), "little") # Lanes 0-3 after 0x33.
+
+NCMH = 0x484d434e
+NCM0 = 0x304d434e
+
+ETH_MIN_LEN  = 60   # Without FCS (shorter datagrams are zero padded).
+ETH_MAX_DLEN = 1518 # Datagram (frame without FCS), VLAN tagged frames included.
+ETH_MAX_LEN  = ETH_MAX_DLEN + 4
+
+def byte_mask_from(lo, hi, i):
+    """1 when lo <= byte i < hi (lo/hi: expressions, byte positions in a word, hi may be 8+)."""
+    return (lo <= i) & (i < hi)
+
+# TX: NTB OUT banks -> blocks ----------------------------------------------------------------------
+
+class NTBTXFramer(LiteXModule):
+    """Parses the NTB16 of a received OUT bank (NTH16, NDP16 chain) and transmits its datagrams
+    as 10GBASE-R frames (preamble, zero padding to 60 bytes, FCS), in order.
+
+    Runs in the (clock-enabled) eth_tx domain: one block out per cycle (block_data/block_hdr,
+    registered). Bank interface: bank_valid (a bank is ready, bank_sel/bank_len valid), bank_done
+    (pulse: bank released). Memory: rd_adr/rd_dat (synchronous read, one cycle latency, the
+    caller ties the port read enable to the clock enable).
+
+    Two passes per datagram (FCS on the first, blocks on the second): ~5 Gb/s with 1514-byte
+    frames, above the USB Gen 1 rate. Malformed NTBs/datagrams are dropped and counted, the bank
+    is always released.
+    """
+    def __init__(self, bank_words=1024, nbanks=2):
+        aw = log2_int(bank_words) + max(1, log2_int(nbanks, need_pow2=False))
+        bw = log2_int(bank_words)
+        self.bank_valid = Signal()
+        self.bank_sel   = Signal(max=max(nbanks, 2))
+        self.bank_len   = Signal(bw + 4)  # Bytes received in the bank.
+        self.bank_done  = Signal()
+        self.rd_adr     = Signal(aw)
+        self.rd_dat     = Signal(64)
+        self.enable     = Signal(reset=1) # Transmit datagrams (else parsed and dropped).
+
+        self.block_data = Signal(64, reset=IDLE_BLOCK)
+        self.block_hdr  = Signal(2,  reset=SYNC_CTRL)
+
+        # Events (pulses).
+        self.ev_frame     = Signal() # Datagram transmitted.
+        self.ev_bad_ntb   = Signal() # NTH16/NDP16 invalid (rest of the NTB dropped).
+        self.ev_bad_dg    = Signal() # Datagram invalid (index/length/alignment/size), dropped.
+        self.ev_drop      = Signal() # Valid datagram dropped (not enabled: link down/inactive).
+
+        # # #
+
+        bank_bytes = 8*bank_words
+        w     = self.rd_dat
+        base  = Signal(aw)
+        self.comb += base.eq(self.bank_sel << bw)
+        radr  = Signal(bw) # Word address in the bank.
+        self.comb += self.rd_adr.eq(base | radr)
+
+        blen     = Signal(16)
+        limit    = Signal(16)    # min(wBlockLength, bytes received).
+        ndp      = Signal(16)
+        ndp_end  = Signal(17)
+        ndp_next = Signal(16)
+        ndp_cnt  = Signal(3)
+        ent      = Signal(17)    # Next NDP16 entry byte index.
+        idx      = Signal(16)
+        dlen     = Signal(16)
+        s4       = Signal()
+        flen     = Signal(11)    # Frame length without FCS (padded to 60).
+        nwords   = Signal(9)     # Words of the frame (padded) in memory.
+        widx     = Signal(9)
+        e        = Signal(3)     # (4*s4 + flen) % 8 (0: last word full).
+        dend     = Signal(12)    # 4*s4 + dlen: data bytes end (byte position from the first word).
+
+        # Word read and masks ----------------------------------------------------------------------
+        # Pass word j: frame bytes [8j - 4*s4, 8j + 8 - 4*s4): data bytes below dend (data), zero
+        # bytes up to the padded length.
+        wj     = Signal(9)   # Index of the word on rd_dat.
+        mask   = Signal(8)
+        w0     = Signal()
+        wlt    = Signal()
+        weq    = Signal()
+        self.comb += [
+            w0.eq(wj == 0),
+            wlt.eq(wj < dend[3:]),
+            weq.eq(wj == dend[3:]),
+        ]
+        self.comb += [mask[i].eq((~w0 | ~s4 | (i >= 4)) & (wlt | (weq & (dend[:3] > i))))
+            for i in range(8)]
+        wm = Signal(64)
+        self.comb += wm.eq(Cat(*[w[8*i:8*(i + 1)] & Replicate(mask[i], 8) for i in range(8)]))
+
+        # FCS --------------------------------------------------------------------------------------
+        self.crc = crc = CRC32Gen64()
+        self.comb += [
+            crc.data.eq(wm),
+            crc.mask.eq(0xff), # Masked here (shared with the blocks).
+            crc.s4.eq(s4),
+            crc.pad.eq((8 - e)[:3]),
+        ]
+        # FCS placed at byte v = e or 8 of a 12-byte window (fwin), shifted in during pass 2: load
+        # at lanes 1-4, v-1 shifts.
+        fwin   = Signal(96)
+        fshift = Signal(3)
+        v      = Signal(4)
+        self.comb += v.eq(Mux(e == 0, 8, e))
+
+        # Block output -----------------------------------------------------------------------------
+        K_IDLE, K_START, K_DATA, K_LAST, K_TA, K_TB = range(6)
+        kind  = Signal(3)
+        first = Signal() # First data word (s4: preamble lanes 0-3).
+        x     = Signal(64)
+        ttype = Signal(8)
+        self.comb += x.eq(wm | Mux(first & s4, PRE4_WORD, 0) | Mux(kind == K_LAST, fwin[:64], 0))
+        self.comb += Case(Mux(kind == K_TA, (v + 4)[:3], (v - 4)[:3]),
+            {k: ttype.eq(BT_TERM[k]) for k in range(8)})
+        self.sync += [
+            Case(kind, {
+                K_IDLE  : [self.block_data.eq(IDLE_BLOCK), self.block_hdr.eq(SYNC_CTRL)],
+                K_START : [self.block_data.eq(Mux(s4, START4_BLOCK, START0_BLOCK)),
+                           self.block_hdr.eq(SYNC_CTRL)],
+                K_DATA  : [self.block_data.eq(x), self.block_hdr.eq(SYNC_DATA)],
+                K_LAST  : [self.block_data.eq(x), self.block_hdr.eq(SYNC_DATA)],
+                K_TA    : [self.block_data.eq(Cat(ttype, (wm | fwin[:64])[:56])),
+                           self.block_hdr.eq(SYNC_CTRL)],
+                K_TB    : [self.block_data.eq(Cat(ttype, fwin[64:96], C(0, 24))),
+                           self.block_hdr.eq(SYNC_CTRL)],
+            }),
+        ]
+
+        # Parser / framer FSM ----------------------------------------------------------------------
+        bad_nth = Signal()
+        self.fsm = fsm = FSM(reset_state="IDLE")
+        fsm.act("IDLE",
+            If(self.bank_valid,
+                NextValue(radr, 0),
+                NextState("NTH0")
+            )
+        )
+        # NTH0: word 0 being read.
+        fsm.act("NTH0",
+            NextValue(radr, 1),
+            NextState("NTH1")
+        )
+        fsm.act("NTH1", # rd_dat: word 0.
+            NextValue(bad_nth, (w[0:32] != NCMH) | (w[32:48] != 12)),
+            NextState("NTH2")
+        )
+        fsm.act("NTH2", # rd_dat: word 1.
+            NextValue(blen, w[0:16]),
+            NextValue(limit, Mux(w[0:16] < self.bank_len, w[0:16], self.bank_len)),
+            NextValue(ndp, w[16:32]),
+            If(bad_nth | (w[0:16] > self.bank_len) | (w[0:16] > bank_bytes),
+                NextState("BAD")
+            ).Else(
+                NextValue(ndp_cnt, 0),
+                NextState("NDP")
+            )
+        )
+        # NDP: check the NDP16 index, read its header.
+        fsm.act("NDP",
+            If((ndp[0:2] != 0) | (ndp < 12) | ((ndp + 16) > limit) | (ndp_cnt == 7),
+                NextState("BAD")
+            ).Else(
+                NextValue(radr, ndp[3:]),
+                NextState("NDP0")
+            )
+        )
+        fsm.act("NDP0", # Read in flight.
+            NextValue(radr, radr + 1),
+            NextState("NDP1")
+        )
+        # NDP1: rd_dat = word at ndp (signature and, at byte 0, wLength/wNextNdpIndex).
+        hdr_len  = Signal(16)
+        fsm.act("NDP1",
+            If(ndp[2],
+                If(w[32:64] != NCM0, NextState("BAD")).Else(NextState("NDP2"))
+            ).Else(
+                NextValue(hdr_len, w[32:48]),
+                NextValue(ndp_next, w[48:64]),
+                If(w[0:32] != NCM0, NextState("BAD")).Else(NextState("NDP3"))
+            )
+        )
+        fsm.act("NDP2", # rd_dat = next word: wLength/wNextNdpIndex at byte 0.
+            NextValue(hdr_len, w[0:16]),
+            NextValue(ndp_next, w[16:32]),
+            NextState("NDP3")
+        )
+        fsm.act("NDP3",
+            NextValue(ndp_end, ndp + hdr_len),
+            NextValue(ent, ndp + 8),
+            NextValue(ndp_cnt, ndp_cnt + 1),
+            If((hdr_len < 16) | (hdr_len[0:2] != 0) | ((ndp + hdr_len) > limit),
+                NextState("BAD")
+            ).Else(
+                NextState("ENT")
+            )
+        )
+        # ENT: read the entry at ent (end of the NDP16 without terminator: end).
+        fsm.act("ENT",
+            NextValue(radr, ent[3:]),
+            If((ent + 4) > ndp_end,
+                NextState("NDP-END")
+            ).Else(
+                NextState("ENT0")
+            )
+        )
+        fsm.act("ENT0",
+            NextState("ENT1")
+        )
+        fsm.act("ENT1", # rd_dat = entry word.
+            NextValue(idx,  Mux(ent[2], w[32:48], w[0:16])),
+            NextValue(dlen, Mux(ent[2], w[48:64], w[16:32])),
+            NextValue(ent, ent + 4),
+            If(Mux(ent[2], (w[32:48] == 0) | (w[48:64] == 0), (w[0:16] == 0) | (w[16:32] == 0)),
+                NextState("NDP-END")
+            ).Else(
+                NextState("DG")
+            )
+        )
+        fsm.act("NDP-END",
+            If(ndp_next == 0,
+                NextState("DONE")
+            ).Else(
+                NextValue(ndp, ndp_next),
+                NextState("NDP")
+            )
+        )
+        # DG: datagram checks, frame geometry.
+        padlen = Signal(11)
+        self.comb += padlen.eq(Mux(dlen < ETH_MIN_LEN, ETH_MIN_LEN, dlen))
+        dg_ok = Signal()
+        self.comb += dg_ok.eq((idx >= 12) & (idx[0:2] == 0) & ((idx + dlen) <= limit) &
+            (dlen >= 14) & (dlen <= ETH_MAX_DLEN))
+        fsm.act("DG",
+            NextValue(s4, idx[2]),
+            NextValue(flen, padlen),
+            NextValue(dend, Cat(C(0, 2), idx[2]) + dlen),
+            NextValue(e, (Cat(C(0, 2), idx[2]) + padlen)[:3]),
+            NextValue(nwords, ((Cat(C(0, 2), idx[2]) + padlen + 7) >> 3)),
+            NextValue(radr, idx[3:]),
+            If(~dg_ok,
+                self.ev_bad_dg.eq(1),
+                NextState("ENT")
+            ).Elif(~self.enable,
+                self.ev_drop.eq(1),
+                NextState("ENT")
+            ).Else(
+                NextValue(widx, 0),
+                NextState("P1")
+            )
+        )
+        # P1: pass 1, words read for the FCS (word widx on rd_dat one cycle after its address).
+        frame_base = Signal(bw)
+        p1_v   = Signal()
+        self.sync += If(fsm.ongoing("DG"), frame_base.eq(idx[3:]))
+        fsm.act("P1",
+            crc.init.eq(widx == 0), # s4 registered in DG.
+            NextValue(radr, radr + 1),
+            NextValue(widx, widx + 1),
+            NextValue(p1_v, 1),
+            If(widx == nwords - 1,
+                NextState("P1-END")
+            )
+        )
+        fsm.act("P1-END",
+            NextValue(p1_v, 0),
+            NextState("P1-WAIT")
+        )
+        self.sync += If(fsm.ongoing("P1") | fsm.ongoing("P1-END"), wj.eq(widx)).Elif(fsm.ongoing("DG"), wj.eq(0))
+        self.comb += [
+            crc.valid.eq(p1_v),
+            crc.last.eq(p1_v & (wj == nwords - 1)),
+        ]
+        fsm.act("P1-WAIT",
+            NextValue(radr, frame_base),
+            If(crc.done,
+                NextValue(widx, 0),
+                NextState("P2-START")
+            )
+        )
+        # P2: Start block, then the words as blocks, then the terminate.
+        fsm.act("P2-START",
+            kind.eq(K_START),
+            NextValue(fwin, Cat(C(0, 8), crc.value, C(0, 56))),
+            NextValue(fshift, (v - 1)[:3]),
+            NextValue(radr, radr + 1),
+            NextValue(widx, 1),
+            NextValue(first, 1),
+            NextState("P2")
+        )
+        self.sync += If(~fsm.ongoing("P2-START") & (fshift != 0),
+            fwin.eq(Cat(C(0, 8), fwin[:88])),
+            fshift.eq(fshift - 1),
+        )
+        is_last = Signal()
+        self.comb += is_last.eq(wj == nwords - 1)
+        fsm.act("P2", # rd_dat: word wj.
+            NextValue(radr, radr + 1),
+            NextValue(widx, widx + 1),
+            NextValue(first, 0),
+            If(is_last,
+                If(v <= 3,
+                    kind.eq(K_TA),
+                    NextState("P2-END")
+                ).Else(
+                    kind.eq(K_LAST),
+                    NextState("P2-TB")
+                )
+            ).Else(
+                kind.eq(K_DATA)
+            )
+        )
+        self.sync += If(fsm.ongoing("P2-START") | fsm.ongoing("P2"), wj.eq(widx))
+        fsm.act("P2-TB",
+            kind.eq(K_TB),
+            NextState("P2-END")
+        )
+        fsm.act("P2-END",
+            self.ev_frame.eq(1),
+            NextState("ENT")
+        )
+        fsm.act("BAD",
+            self.ev_bad_ntb.eq(1),
+            NextState("DONE")
+        )
+        fsm.act("DONE",
+            self.bank_done.eq(1),
+            NextState("IDLE")
+        )
+
+
+# RX: blocks -> frame ring -------------------------------------------------------------------------
+
+def rx_descriptor_layout(aw):
+    return [("start", aw), ("words", 8), ("len", 11), ("s4", 1), ("ok", 1)]
+
+class RXFramer(LiteXModule):
+    """Received 64b/66b blocks (descrambled, block_valid with the clock enable) -> frames in a ring
+    of 64-bit words (wr_adr/wr_dat/wr_we), one descriptor per frame written (desc_*, ok=0: bad
+    frame, its ring words still to be released by the reader).
+
+    A frame is written only when the ring has room for a maximum size frame at its Start (else it
+    is dropped whole and counted). FCS checked (residue), length 64..1522 bytes with the FCS,
+    errors (invalid/unexpected blocks, lock loss) make the frame bad. rel_adr: ring address released
+    by the reader (frames before it consumed), synchronized by the caller.
+    """
+    def __init__(self, ring_words=2048):
+        aw = log2_int(ring_words)
+        self.block_valid = Signal()
+        self.block_data  = Signal(64)
+        self.block_hdr   = Signal(2)
+        self.block_lock  = Signal()
+        self.enable      = Signal(reset=1)
+        self.rel_adr     = Signal(aw)
+
+        self.wr_adr = Signal(aw)
+        self.wr_dat = Signal(64)
+        self.wr_we  = Signal()
+
+        self.desc_valid = Signal()
+        self.desc_data  = Signal(len(Cat(*[Signal(n) for _, n in rx_descriptor_layout(aw)])))
+        self.desc_room  = Signal() # Descriptor FIFO can take 2 more entries.
+
+        self.rx_bad_block      = Signal() # For the PCS watchdog.
+        self.rx_sequence_error = Signal()
+
+        self.ev_frame   = Signal() # Good frame written.
+        self.ev_crc     = Signal() # FCS error.
+        self.ev_error   = Signal() # Other bad frame (length, block errors).
+        self.ev_drop    = Signal() # Frame dropped at its Start (ring/descriptors full, disabled).
+
+        # # #
+
+        d, h = self.block_data, self.block_hdr
+        btype = d[0:8]
+        is_data = (h == SYNC_DATA)
+        is_ctrl = (h == SYNC_CTRL)
+        is_s0   = is_ctrl & (btype == BT_START_0)
+        is_s4   = is_ctrl & ((btype == BT_START_4) | (btype == BT_OS_ST))
+        term_k  = Signal(3)
+        is_term = Signal()
+        self.comb += Case(btype, {**{t: [term_k.eq(k), is_term.eq(is_ctrl)] for k, t in enumerate(BT_TERM)},
+            "default": is_term.eq(0)})
+        is_idle = is_ctrl & ((btype == BT_CTRL) | (btype == BT_OS_4) | (btype == BT_OS_04) | (btype == BT_OS_0))
+        pre0_ok = (d[8:64] == int.from_bytes(bytes(PREAMBLE[1:]), "little"))
+        pre4_ok = (d[40:64] == 0x555555)
+
+        wptr   = Signal(aw)
+        start  = Signal(aw)
+        words  = Signal(8)
+        flen   = Signal(12)   # Bytes received (with FCS).
+        s4     = Signal()
+        err    = Signal()
+        first  = Signal()     # Next data block is the first of the frame.
+        active = Signal()     # In a frame being written.
+        free   = Signal(aw)
+        self.comb += free.eq(self.rel_adr - wptr - 1)
+        room = Signal()
+        self.comb += room.eq((free >= ((ETH_MAX_LEN + 8 + 7)//8 + 2)) & self.desc_room & self.enable)
+
+        # CRC (residue) on the written words; T blocks: payload shifted by one byte (zeros after
+        # the data: idle codes), pad = 8 - k (k = 0: a zero word, pad 8).
+        self.crc = crc = CRC32Check64([init_for_leading([]), init_for_leading([0x55, 0x55, 0x55, 0xd5])],
+            pad0_is_8=True)
+        tword = Cat(d[8:64], C(0, 8))
+        self.comb += [
+            crc.data.eq(Mux(is_term, tword, d)),
+            crc.sel.eq(s4),
+            crc.pad.eq((8 - term_k)[:3]),
+        ]
+
+        # Pending descriptor (FCS result two cycles after the terminate).
+        p_valid = Signal()
+        p_start = Signal(aw)
+        p_words = Signal(8)
+        p_len   = Signal(11)
+        p_s4    = Signal()
+        p_err   = Signal()
+        p_wait  = Signal(2)
+
+        bad_seq = Signal()
+        self.comb += [
+            self.wr_dat.eq(Mux(is_term, tword, d)),
+            self.wr_adr.eq(wptr),
+        ]
+        len_ok = Signal()
+        self.comb += len_ok.eq((flen + term_k >= 64) & (flen + term_k <= ETH_MAX_LEN))
+        v = self.block_valid
+        self.sync += [
+            # Descriptor push (after the FCS result for terminated frames): first, so that a new
+            # pending descriptor set in the same cycle wins.
+            If(p_valid,
+                If(p_wait != 0,
+                    p_wait.eq(p_wait - 1)
+                ).Else(
+                    p_valid.eq(0)
+                )
+            ),
+        ]
+        self.sync += [
+            # Frame start.
+            If(v & ~self.block_lock,
+                If(active,
+                    # Lock lost in a frame: bad frame.
+                    p_valid.eq(1), p_start.eq(start), p_words.eq(words), p_len.eq(0),
+                    p_s4.eq(s4), p_err.eq(1), p_wait.eq(0),
+                ),
+                active.eq(0),
+            ).Elif(v & (is_s0 | is_s4),
+                If(active,
+                    # Start in a frame: the current frame is bad.
+                    p_valid.eq(1), p_start.eq(start), p_words.eq(words), p_len.eq(0),
+                    p_s4.eq(s4), p_err.eq(1), p_wait.eq(0),
+                ),
+                active.eq(room),
+                start.eq(wptr),
+                words.eq(0),
+                flen.eq(0),
+                s4.eq(is_s4),
+                err.eq(Mux(is_s4, ~pre4_ok, ~pre0_ok)),
+                first.eq(1),
+            ).Elif(v & active & is_data,
+                first.eq(0),
+                wptr.eq(wptr + 1),
+                words.eq(words + 1),
+                flen.eq(Mux(first & s4, 4, flen + 8)),
+                If(first & s4 & (d[0:32] != PRE4_WORD), err.eq(1)),
+                If(flen > ETH_MAX_LEN, active.eq(0),
+                    p_valid.eq(1), p_start.eq(start), p_words.eq(words + 1), p_len.eq(0),
+                    p_s4.eq(s4), p_err.eq(1), p_wait.eq(0)),
+            ).Elif(v & active & is_term,
+                active.eq(0),
+                If(term_k != 0,
+                    wptr.eq(wptr + 1),
+                ),
+                p_valid.eq(1), p_start.eq(start), p_words.eq(words + (term_k != 0)),
+                p_len.eq(flen + term_k), p_s4.eq(s4),
+                p_err.eq(err | first | ~len_ok),
+                p_wait.eq(1),
+            ).Elif(v & active,
+                # Any other block in a frame.
+                active.eq(0),
+                p_valid.eq(1), p_start.eq(start), p_words.eq(words), p_len.eq(0),
+                p_s4.eq(s4), p_err.eq(1), p_wait.eq(0),
+            ),
+        ]
+        self.comb += [
+            self.wr_we.eq(v & active & (is_data | (is_term & (term_k != 0)))),
+            crc.init.eq(v & active & is_data & first),
+            crc.valid.eq(v & active & (is_data | is_term)),
+            crc.last.eq(v & active & is_term),
+        ]
+        # The FCS result (crc.done/ok) is with the descriptor push of a terminated frame (p_wait:
+        # 2 cycles after the terminate).
+        push = Signal()
+        self.comb += push.eq(p_valid & (p_wait == 0))
+        ok = Signal()
+        term_push = Signal()
+        self.sync += If(v & active & is_term, term_push.eq(1)).Elif(push, term_push.eq(0))
+        crc_good = Signal()
+        self.comb += crc_good.eq(crc.done & crc.ok)
+        self.comb += ok.eq(~p_err & term_push & crc_good)
+        self.comb += [
+            self.desc_valid.eq(push),
+            self.desc_data.eq(Cat(p_start, p_words, p_len, p_s4, ok)),
+            self.ev_frame.eq(push & ok),
+            self.ev_crc.eq(push & ~p_err & term_push & ~crc_good),
+            self.ev_error.eq(push & (p_err | ~term_push)),
+            self.ev_drop.eq(v & (is_s0 | is_s4) & ~room & self.block_lock),
+            self.rx_bad_block.eq(v & ~is_data & ~is_ctrl),
+            self.rx_sequence_error.eq(0),
+        ]

@@ -1,0 +1,228 @@
+//Copyright (C)2014-2026 Gowin Semiconductor Corporation.
+//All rights reserved.
+
+
+1. PnR Messages
+
+  <Report Title>: PnR Report
+  <Design File>: /root/dev/tid/usbc-sfp/fpga/rev2/build/usb3_gen1_loopback/gateware/impl/gwsynthesis/project.vg
+  <Physical Constraints File>: /root/dev/tid/usbc-sfp/fpga/rev2/build/usb3_gen1_loopback/gateware/usb3_gen1_loopback.cst
+  <Timing Constraints File>: /root/dev/tid/usbc-sfp/fpga/rev2/build/usb3_gen1_loopback/gateware/usb3_gen1_loopback.sdc
+  <Tool Version>: V1.9.12.04
+  <Part Number>: GW5AT-LV15MG132C1/I0
+  <Device>: GW5AT-15
+  <Device Version>: B
+  <Created Time>:Wed Dec 16 08:15:02 2026
+
+
+2. PnR Details
+
+  Running placement:
+    Placement Phase 0: CPU time = 0h 0m 3s, Elapsed time = 0h 0m 3s
+    Placement Phase 1: CPU time = 0h 0m 1s, Elapsed time = 0h 0m 1s
+    Placement Phase 2: CPU time = 0h 0m 16s, Elapsed time = 0h 0m 16s
+    Placement Phase 3: CPU time = 0h 0m 7s, Elapsed time = 0h 0m 7s
+    Total Placement: CPU time = 0h 0m 27s, Elapsed time = 0h 0m 27s
+ Running routing:
+    Routing Phase 0: CPU time = 0h 0m 0.012s, Elapsed time = 0h 0m 0.012s
+    Routing Phase 1: CPU time = 0h 0m 44s, Elapsed time = 0h 0m 44s
+    Routing Phase 2: CPU time = 0h 0m 0.279s, Elapsed time = 0h 0m 0.28s
+    Routing Phase 3: CPU time = 0h 0m 0s, Elapsed time = 0h 0m 0s
+    Total Routing: CPU time = 0h 0m 44s, Elapsed time = 0h 0m 44s
+ Generate output files:
+    CPU time = 0h 0m 2s, Elapsed time = 0h 0m 2s
+
+ Total Time and Memory Usage: CPU time = 0h 1m 13s, Elapsed time = 0h 1m 13s, Peak memory usage = 700MB
+
+
+3. Resource Usage Summary
+
+  --------------------------------------------------------------------------------
+  Resources                   | Usage                               | Utilization
+  --------------------------------------------------------------------------------
+  Logic                       | 10901/15120                         |  73%
+    --LUT,ALU,ROM16           | 10031(9247 LUT, 784 ALU, 0 ROM16)   | -
+    --SSRAM(RAM16)            | 145                                 | -
+  Register                    | 4887/15276                          |  32%
+    --Logic Register as Latch | 0/15120                             |  0%
+    --Logic Register as FF    | 4887/15120                          |  33%
+    --I/O Register as Latch   | 0/156                               |  0%
+    --I/O Register as FF      | 0/156                               |  0%
+  CLS                         | 6480/7560                           |  86%
+  I/O Port                    | 3/53                                |  6%
+  I/O Buf                     | 3                                   | -
+    --Input Buf               | 1                                   | -
+    --Output Buf              | 2                                   | -
+    --Inout Buf               | 0                                   | -
+  BSRAM                       | 32/35                               | 92%
+    --SDPB                    | 26
+    --SDPX9B                  | 4
+    --pROM                    | 2
+  GTR12_UPARA                 | 1/1                                 | 100%
+  GTR12_QUADB                 | 1/1                                 | 100%
+  ================================================================================
+
+
+
+4. I/O Bank Usage Summary
+
+  --------------------------------------
+  I/O Bank  | Usage       | Utilization 
+  --------------------------------------
+  bank 1   | 3/30        | 10%         
+  bank 2   | 0/7         | 0%          
+  bank 3   | 0/8         | 0%          
+  bank 4   | 0/8         | 0%          
+  ======================================
+
+
+5. Clock Resource Usage Summary
+
+  ------------------------------------------
+  Clock Resource| Usage         | Utilization 
+  ------------------------------------------
+  PRIMARY       | 5/8           | 63%
+  LW            | 8/8           | 100%
+  GCLK_PIN      | 2/16          | 13%
+  PLLA          | 1/2           | 50%
+  ==========================================
+
+
+6. Global Clock Signals
+
+  -------------------------------------------
+  Signal         | Global Clock   | Location
+  -------------------------------------------
+  clk50_d        | PRIMARY        |  TOP
+  add_usb3_example_link_rx_words_reg_sink_ready| PRIMARY        |  TOP BOTTOM
+  crg_clkout     | PRIMARY        |  TOP BOTTOM
+  rx_clk         | PRIMARY        |  TOP BOTTOM
+  tx_clk         | PRIMARY        |  TOP BOTTOM
+  n94753_4       | LW             |  -
+  n92813_5       | LW             |  -
+  add_usb3_example_link_tx_pipe_sink_ready| LW             |  -
+  add_usb3_example_link_rx_window_cand_d1_31_10| LW             |  -
+  sys_rst        | LW             |  -
+  tx_rst         | LW             |  -
+  rx_rst         | LW             |  -
+  usb3_phy_usb3phy_tx_cdc_buffer_pipe_ready_valid| LW             |  -
+  ===========================================
+
+
+7. Pinout by Port Name
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Port Name  | Diff Pair | Loc./Bank     | Constraint | Dir.  | Site     | CFG             | IO Type    | Drive | Pull Mode | PCI Clamp | Hysteresis | Open Drain | Slew Rate | Vref       | Single Resistor | Diff Resistor | BankVccio  | Pull Strength | Ctle          | Threshold Offset | ADC_INPUT    
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+clk50      | -         | N9/1          | Y          | in    | IOB24[A] | GCLKT_2/BPLL_T_IN0/BPLL_T_FB1 | LVCMOS33   | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3        | MEDIUM        | NONE          | OFF           | bus1         
+user_led0  | -         | G14/1         | Y          | out   | IOB45[B] | EMCCLK          | LVCMOS33   | 8     | NONE      | OFF       | OFF        | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3        | MEDIUM        | NONE          | NONE          | bus1         
+user_led1  | -         | G13/1         | Y          | out   | IOB32[B] | GCLKC_1/BPLL_C_IN1/BPLL_C_FB0 | LVCMOS33   | 8     | NONE      | OFF       | OFF        | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3        | MEDIUM        | NONE          | NONE          | bus1         
+==================================================================================================================================================================================================================
+
+
+
+
+8. All Package Pins
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Loc./Bank| Signal     | Dir.  | Site     | CFG             | IO Type  | Drive | Pull Mode | PCI Clamp | Hysteresis | Open Drain | Slew Rate | Vref       | Single Resistor | Diff Resistor | Bank Vccio | Pull Strength | Ctle          | Threshold Offset | ADC_INPUT    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+K13/2    | -          | in    | IOB3[A]  | D02/MI2         | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+K14/2    | -          | in    | IOB3[B]  | D01/DIN/MISO/MI1 | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+L14/2    | -          | in    | IOB5[A]  | CCLK            | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+L13/2    | -          | in    | IOB5[B]  | MCS_N           | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+M14/2    | -          | in    | IOB7[A]  | D03/MI3         | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+M13/2    | -          | in    | IOB7[B]  | D00/MOSI/MI0    | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+M12/2    | -          | in    | IOB9[A]  | READY           | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+M8/1     | -          | in    | IOB11[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P14/1    | -          | in    | IOB12[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+N14/1    | -          | in    | IOB12[B] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P13/1    | -          | in    | IOB14[A] | D15             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+N13/1    | -          | in    | IOB14[B] | D14             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+N12/1    | -          | in    | IOB16[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P12/1    | -          | in    | IOB16[B] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P10/1    | -          | in    | IOB18[A] | D13             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+N10/1    | -          | in    | IOB18[B] | D12             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+N8/1     | -          | in    | IOB20[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P8/1     | -          | in    | IOB20[B] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+N11/1    | -          | in    | IOB22[A] | GCLKT_3         | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P11/1    | -          | in    | IOB22[B] | GCLKC_3         | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+N9/1     | clk50      | in    | IOB24[A] | GCLKT_2/BPLL_T_IN0/BPLL_T_FB1 | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+P9/1     | -          | in    | IOB24[B] | GCLKC_2/BPLL_C_IN0/BPLL_C_FB1 | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+J12/1    | -          | in    | IOB31[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+H13/1    | -          | in    | IOB32[A] | GCLKT_1/BPLL_T_IN1/BPLL_T_FB0 | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+G13/1    | user_led1  | out   | IOB32[B] | GCLKC_1/BPLL_C_IN1/BPLL_C_FB0 | LVCMOS33 | 8     | NONE      | OFF       | OFF        | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | NONE          | bus1         
+F13/1    | -          | in    | IOB34[A] | GCLKT_0         | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+E13/1    | -          | in    | IOB34[B] | GCLKC_0         | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+D13/1    | -          | in    | IOB36[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+C13/1    | -          | in    | IOB36[B] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+D14/1    | -          | in    | IOB39[A] | D11             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+C14/1    | -          | in    | IOB39[B] | D10             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+J13/1    | -          | in    | IOB41[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+J14/1    | -          | in    | IOB41[B] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+F14/1    | -          | in    | IOB43[A] | D09             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+E14/1    | -          | in    | IOB43[B] | D08             | LVCMOS33 | OFF   | NONE      | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+H14/1    | -          | in    | IOB45[A] | -               | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus1         
+G14/1    | user_led0  | out   | IOB45[B] | EMCCLK          | LVCMOS33 | 8     | NONE      | OFF       | OFF        | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | NONE          | bus1         
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+G2/4     | -          | in    | IOL20[A] | TCK             | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+G3/4     | -          | in    | IOL20[B] | TMS             | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+H3/4     | -          | in    | IOL22[A] | GCLKT_7/Q0REF_T_IN0/SSPI_CLK | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+H2/4     | -          | in    | IOL22[B] | GCLKC_7/Q0REF_C_IN0/RDWR_B/SO/SSI1/PCIE_HOST_RSTN | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+J3/4     | -          | in    | IOL24[A] | TDI             | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+J2/4     | -          | out   | IOL24[B] | TDO             | LVCMOS33 | 8     | UP        | OFF       | OFF        | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | NONE          | bus0         
+K3/4     | -          | in    | IOL26[A] | GCLKT_6/LPLL_T_IN0/LPLL_T_FB1/Q0REF_T_IN1/D06/CLKHOLD_N/SSI3 | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+K2/4     | -          | in    | IOL26[B] | GCLKC_6/LPLL_C_IN0/LPLL_C_FB1/Q0REF_C_IN1/D07/SSPI_WPN/SSI2 | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+L3/3     | -          | in    | IOL29[A] | DONE            | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+M3/3     | -          | in    | IOL29[B] | RECONFIG_N      | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+N1/3     | -          | in    | IOL31[A] | GCLKT_5/MODE1   | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+N2/3     | -          | in    | IOL31[B] | GCLKC_5/MODE0   | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | -            
+M2/3     | -          | out   | IOL33[A] | GCLKT_4/LPLL_T_IN1/LPLL_T_FB0/CSO_B/DOUT/SCL | LVCMOS33 | 8     | UP        | OFF       | OFF        | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | NONE          | bus0         
+M1/3     | -          | in    | IOL33[B] | GCLKC_4/LPLL_C_IN1/LPLL_C_FB0/CSI_B/SDA | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+P2/3     | -          | in    | IOL35[A] | D04/SI/SSI0     | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+P1/3     | -          | in    | IOL35[B] | D05/SSPI_CS_N   | LVCMOS33 | OFF   | UP        | OFF       | ON         | OFF        | SLOW      | OFF        | OFF             | OFF           | 3.3   | MEDIUM        | NONE          | OFF           | bus0         
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+P5/MIPI  | -          | inout | M0_CKN  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+N5/MIPI  | -          | inout | M0_CKP  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+P7/MIPI  | -          | inout | M0_D0N  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+N7/MIPI  | -          | inout | M0_D0P  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+P6/MIPI  | -          | inout | M0_D1N  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+N6/MIPI  | -          | inout | M0_D1P  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+P4/MIPI  | -          | inout | M0_D2N  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+N4/MIPI  | -          | inout | M0_D2P  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+P3/MIPI  | -          | inout | M0_D3N  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+N3/MIPI  | -          | inout | M0_D3P  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+F2/MIPI  | -          | inout | M1_D0A  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+F1/MIPI  | -          | inout | M1_D0B  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+G1/MIPI  | -          | inout | M1_D0C  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+L1/MIPI  | -          | inout | M1_D1A  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+K1/MIPI  | -          | inout | M1_D1B  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+J1/MIPI  | -          | inout | M1_D1C  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+C1/MIPI  | -          | inout | M1_D2A  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+D2/MIPI  | -          | inout | M1_D2B  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+D1/MIPI  | -          | inout | M1_D2C  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A1/Q0    | -          | in    | Q0_LN0_RXM_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A2/Q0    | -          | in    | Q0_LN0_RXP_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+C3/Q0    | -          | out   | Q0_LN0_TXM_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+B3/Q0    | -          | out   | Q0_LN0_TXP_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A5/Q0    | -          | in    | Q0_LN1_RXM_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A4/Q0    | -          | in    | Q0_LN1_RXP_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+C6/Q0    | -          | out   | Q0_LN1_TXM_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+B6/Q0    | -          | out   | Q0_LN1_TXP_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A11/Q0   | -          | in    | Q0_LN2_RXM_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A10/Q0   | -          | in    | Q0_LN2_RXP_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+C8/Q0    | -          | out   | Q0_LN2_TXM_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+B8/Q0    | -          | out   | Q0_LN2_TXP_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A14/Q0   | -          | in    | Q0_LN3_RXM_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A13/Q0   | -          | in    | Q0_LN3_RXP_I  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+B12/Q0   | -          | out   | Q0_LN3_TXM_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+C12/Q0   | -          | out   | Q0_LN3_TXP_O  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A7/Q0    | -          | in    | Q0_REFCLKM_0  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+B10/Q0   | -          | in    | Q0_REFCLKM_1  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+A8/Q0    | -          | in    | Q0_REFCLKP_0  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+C10/Q0   | -          | in    | Q0_REFCLKP_1  | -               | -          | -     | -         | -         | -          | -          | -         | -          | -               | -             | -          | -             | -             | -             | -            
+=======================================================================================================================================================================================
+
+
