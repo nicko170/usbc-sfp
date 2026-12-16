@@ -14,11 +14,14 @@ PATTERNS = {
     "USB2": ["USB_DP", "USB_DM", "USB_C_DP", "USB_C_DM", "USB_DP_*", "USB_DM_*"],
     "SFP_HS": ["SFP_TD_*", "SFP_RD_*", "SFP_TDC_*", "SFP_RDC_*", "TEST_LANE3_*"],
     "REFCLK": ["REFCLK*"],
-    "PWR": ["VBUS*", "3V3*", "1V8*", "1V2*", "0V9*", "VSYS*", "GND"],
+    # high-current rails (Task 15): VBUS path, main 3V3 (feeds the SFP load switch), switched SFP 3V3
+    # (>= 0.8 A, owner rule) and the core supply; routed 0.8 mm (IPC-2152 check in tests/test_route_complete)
+    "PWR_HI": ["VBUS*", "3V3", "3V3_REG", "3V3_SFP*", "0V9_CORE*"],
+    "PWR": ["3V3_*", "1V8*", "1V2*", "0V9_*", "VSYS*", "GND"],
 }
 
 
-def netclass(name, width, clearance, dp_width=None, dp_gap=None):
+def netclass(name, width, clearance, dp_width=None, dp_gap=None, via=(0.25, 0.15)):
     return {
         "bus_width": 12, "clearance": clearance,
         "diff_pair_gap": dp_gap or 0.15, "diff_pair_via_gap": 0.25,
@@ -26,7 +29,7 @@ def netclass(name, width, clearance, dp_width=None, dp_gap=None):
         "microvia_diameter": 0.3, "microvia_drill": 0.1, "name": name,
         "pcb_color": "rgba(0, 0, 0, 0.000)", "priority": 0 if name != "Default" else 2147483647,
         "schematic_color": "rgba(0, 0, 0, 0.000)", "track_width": width,
-        "via_diameter": 0.25, "via_drill": 0.15, "wire_width": 6,
+        "via_diameter": via[0], "via_drill": via[1], "wire_width": 6,
     }
 
 
@@ -43,6 +46,7 @@ def classes():
             out.append(netclass(n, g["width_mm"], max(0.1, g["gap_mm"]), g["width_mm"], g["gap_mm"]))
         else:   # placeholder until Task 2
             out.append(netclass(n, 0.1, 0.1, 0.1, 0.15))
+    out.append(netclass("PWR_HI", 0.8, 0.15, via=(0.45, 0.25)))   # ~1.5 A per via
     out.append(netclass("PWR", 0.3, 0.1))
     for i, c in enumerate(out[1:], 1):
         c["priority"] = i

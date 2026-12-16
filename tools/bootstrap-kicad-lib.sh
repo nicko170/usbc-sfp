@@ -14,9 +14,45 @@
 # Needs: KiCad 9 (kicad-cli + python3 pcbnew), poppler-utils (pdftotext/pdfinfo),
 # network access to easyeda.com, and the Gowin PDFs in vendor/gowin/ (not
 # redistributable, gitignored): UG1224E.pdf, UG983E.pdf, dk_usb15_sch.pdf.
+#
+# Routing toolchain (Plan 02 Task 15), installed into third_party/ (gitignored) and pinned by sha256:
+#   Java 21 JRE : Eclipse Temurin 21.0.13.1+2 (Freerouting 2.1.x needs Java 21; 2.2+ needs Java 25)
+#   Freerouting : v2.1.0 jar (GitHub release asset; sha256 recorded here 2026-12-16)
+# Run only this part with:  tools/bootstrap-kicad-lib.sh --routing-tools
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TP="${THIRD_PARTY:-$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | xargs -r dirname)/third_party}"
+[[ -d "$(dirname "$TP")" ]] || TP="$ROOT/third_party"
+JRE_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz"
+JRE_SHA256="18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0"
+FR_VER="2.1.0"
+FR_URL="https://github.com/freerouting/freerouting/releases/download/v${FR_VER}/freerouting-${FR_VER}.jar"
+FR_SHA256="2c07d58f75dac03782664081e7a58b41c25400d871a9fcf166a2ea6fe60d5def"
+
+install_routing_tools() {
+  mkdir -p "$TP/jre21" "$TP/freerouting"
+  local dl; dl="$(mktemp -d -t routing-dl.XXXXXX)"
+  if [[ ! -x "$TP/jre21/bin/java" ]]; then
+    curl -fsSL "$JRE_URL" -o "$dl/jre.tgz"
+    echo "$JRE_SHA256  $dl/jre.tgz" | sha256sum -c -
+    tar -xzf "$dl/jre.tgz" -C "$TP/jre21" --strip-components=1
+  fi
+  if [[ ! -f "$TP/freerouting/freerouting-${FR_VER}.jar" ]]; then
+    curl -fsSL "$FR_URL" -o "$dl/fr.jar"
+    echo "$FR_SHA256  $dl/fr.jar" | sha256sum -c -
+    mv "$dl/fr.jar" "$TP/freerouting/freerouting-${FR_VER}.jar"
+  fi
+  echo "$FR_SHA256  $TP/freerouting/freerouting-${FR_VER}.jar" | sha256sum -c - >/dev/null
+  rm -rf "$dl"
+  "$TP/jre21/bin/java" -version 2>&1 | head -1
+}
+
+if [[ "${1:-}" == "--routing-tools" ]]; then
+  install_routing_tools
+  exit 0
+fi
+install_routing_tools
 LIB="$ROOT/hardware/rev2/lib"
 VENDOR="${GOWIN_DOCS:-$ROOT/vendor/gowin}"
 VENV="$ROOT/.venv-kicadlib"

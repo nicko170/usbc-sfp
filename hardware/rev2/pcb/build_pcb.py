@@ -5,8 +5,8 @@ Stages (each re-run from scratch, nothing is edited by hand):
   1. outline + stackup                     pcb/outline.py
   2. footprints from the netlist           pcb/netimport.py   (keeps schematic parity)
   3. placement                             pcb/placement.yaml, pcb/place.py
-  4. BGA fan-out                           pcb/fanout.py
-  5. high-speed routes                     pcb/routes.yaml, pcb/route_hs.py
+  4. high-speed routes (+ their BGA escapes) pcb/routes.yaml, pcb/route_hs.py
+  5. BGA / connector fan-out (all other balls) pcb/fanout.py
   6. planes / zones                        pcb/zones.py
   7. low-speed routes (Freerouting SES)    pcb/freeroute.sh -> pcb/freerouted.ses (imported if present)
 
@@ -26,7 +26,7 @@ import outline  # noqa: E402
 import place  # noqa: E402
 
 PCB = HW / "opensfp_rev2.kicad_pcb"
-STAGES = ["outline", "footprints", "place", "fanout", "hs", "zones", "lowspeed"]
+STAGES = ["outline", "footprints", "place", "hs", "fanout", "zones", "lowspeed"]
 
 
 def build(upto="lowspeed", out=PCB):
@@ -41,11 +41,11 @@ def build(upto="lowspeed", out=PCB):
         import silk
         silk.apply(board, fps, silk.board_labels)
     if n >= 3:
-        import fanout
-        fanout.apply(board, fps)
-    if n >= 4:
         import route_hs
         route_hs.apply(board, fps)
+    if n >= 4:
+        import fanout
+        fanout.apply(board, fps)
     if n >= 5:
         import zones
         zones.apply(board, fps)

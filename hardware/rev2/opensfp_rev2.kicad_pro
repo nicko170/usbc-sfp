@@ -272,11 +272,29 @@
         "microvia_drill": 0.1,
         "name": "PWR",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 5,
+        "priority": 6,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.3,
         "via_diameter": 0.25,
         "via_drill": 0.15,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.15,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.8,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "PWR_HI",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 5,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.8,
+        "via_diameter": 0.45,
+        "via_drill": 0.25,
         "wire_width": 6
       },
       {
@@ -411,12 +429,28 @@
         "pattern": "REFCLK*"
       },
       {
-        "netclass": "PWR",
+        "netclass": "PWR_HI",
         "pattern": "VBUS*"
       },
       {
+        "netclass": "PWR_HI",
+        "pattern": "3V3"
+      },
+      {
+        "netclass": "PWR_HI",
+        "pattern": "3V3_REG"
+      },
+      {
+        "netclass": "PWR_HI",
+        "pattern": "3V3_SFP*"
+      },
+      {
+        "netclass": "PWR_HI",
+        "pattern": "0V9_CORE*"
+      },
+      {
         "netclass": "PWR",
-        "pattern": "3V3*"
+        "pattern": "3V3_*"
       },
       {
         "netclass": "PWR",
@@ -428,7 +462,7 @@
       },
       {
         "netclass": "PWR",
-        "pattern": "0V9*"
+        "pattern": "0V9_*"
       },
       {
         "netclass": "PWR",

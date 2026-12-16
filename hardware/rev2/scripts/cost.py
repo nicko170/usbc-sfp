@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Landed cost per board at qty 5/10/20 (MIT).
 
-Assembly rules: https://jlcpcb.com/help/article/pcb-assembly-price ("Standard PCBA" column; a 6-layer board
-with a BGA on a double-sided assembly), accessed 2026-12-16. The PCB price comes from scripts/pcb_quote.yaml,
-recorded from a live JLC quote (or, while pending, the spec sec 9 estimate, labelled as such).
+Assembly: JLC **Economic PCBA**, single-sided (ledger ruling 2026-12-16). Eligibility checked against
+https://jlcpcb.com/capabilities/pcb-assembly-capabilities (accessed 2026-12-16): Economic = "2,4,6-layers",
+thickness "0.8mm - 1.6mm", "Single sided placement (SMT/Thru-hole)", min BGA pitch "0.5mm (center to
+center)", min package "0402", ENIG offered for 1.6 mm green, "Standard stack-up only" -> 6 L, 1.6 mm,
+JLC06161H-3313, 0.5 mm MBGA-132, 0402 passives and the THT cage / USB-C shell all qualify (BGA pitch is
+exactly at the limit). Fees: https://jlcpcb.com/help/article/pcb-assembly-price, Economic PCBA column,
+accessed 2026-12-16. THT joints (cage tails, USB-C shell legs) are priced as manual assembly per joint plus
+the per-order hand-soldering labour. The PCB price comes from scripts/pcb_quote.yaml.
 """
 import csv
 import sys
@@ -12,12 +17,13 @@ from pathlib import Path
 import yaml
 
 HW = Path(__file__).resolve().parents[1]
-RULES_SRC = "https://jlcpcb.com/help/article/pcb-assembly-price, Standard PCBA, accessed 2026-12-16"
+RULES_SRC = ("https://jlcpcb.com/help/article/pcb-assembly-price (Economic PCBA) + "
+             "https://jlcpcb.com/capabilities/pcb-assembly-capabilities, accessed 2026-12-16")
 RULES = dict(
-    setup_double_side=51.12, stencil_double_side=16.42, handling_min=14.93, fixture_1_29=16.42,
-    confirm_placement=0.45, feeder_per_unique_part=1.53,      # Standard PCBA: Basic and Extended
-    smt_per_joint=0.0016, xray_tiers=[(10, 1.64), (50, 0.82), (200, 0.49), (500, 0.33), (1000, 0.25)],
-    extended_fee_per_unique=0.0,   # Standard PCBA charges feeder loading for every part instead
+    setup=8.18, stencil=1.53, confirm_placement=0.45,
+    feeder_per_unique_part=3.07,          # Economic: "Feeder loading $3.07 (Extend)" - Basic parts free
+    smt_per_joint=0.0016, manual_per_joint=0.0164, hand_solder_labour=3.58,
+    xray_tiers=[(10, 1.64), (50, 0.82), (200, 0.49), (500, 0.33), (1000, 0.25)],
 )
 
 
@@ -28,13 +34,15 @@ def xray_unit(n):
     return RULES["xray_tiers"][-1][1]
 
 
-def estimate(report_rows, qty, joints_per_board, xray_parts_per_board, pcb_total):
-    """report_rows: jlc_stock.Row-like (count, unit_usd, basic). Returns totals in USD."""
+def estimate(report_rows, qty, joints_per_board, xray_parts_per_board, pcb_total, tht_joints_per_board=0):
+    """report_rows: jlc_stock.Row-like (count, unit_usd, basic). Returns totals in USD (Economic PCBA)."""
     parts = sum(r.count * qty * r.unit_usd for r in report_rows)
-    unique = len(report_rows)
-    asm = (RULES["setup_double_side"] + RULES["stencil_double_side"] + RULES["handling_min"] +
-           RULES["fixture_1_29"] + RULES["confirm_placement"] + unique * RULES["feeder_per_unique_part"] +
+    extended = sum(1 for r in report_rows if not r.basic)
+    asm = (RULES["setup"] + RULES["stencil"] + RULES["confirm_placement"] +
+           extended * RULES["feeder_per_unique_part"] +
            joints_per_board * qty * RULES["smt_per_joint"] +
+           (tht_joints_per_board * qty * RULES["manual_per_joint"] + RULES["hand_solder_labour"]
+            if tht_joints_per_board else 0) +
            xray_parts_per_board * qty * xray_unit(xray_parts_per_board * qty))
     total = parts + pcb_total + asm
     return dict(parts=round(parts, 2), pcb=round(pcb_total, 2), assembly=round(asm, 2), total=round(total, 2),
@@ -61,10 +69,11 @@ def main():
     lines += ["| Qty | Parts | PCB | Assembly | Total | Per board | PCB source |", "|---|---|---|---|---|---|---|"]
     for qty in (5, 10, 20):
         pcb, src = pcb_price(qty)
-        e = estimate(rows, qty, stats["joints"], stats["xray_parts"], pcb)
+        e = estimate(rows, qty, stats["joints"] - stats["tht_joints"], stats["xray_parts"], pcb, stats["tht_joints"])
         lines.append(f"| {qty} | ${e['parts']} | ${e['pcb']} | ${e['assembly']} | ${e['total']} | "
                      f"**${e['per_board']}** | {src} |")
-    lines += ["", f"Joints per board: {stats['joints']}; X-ray parts per board: {stats['xray_parts']} "
+    lines += ["", f"Board 80 x 42 mm, 6 L, single-sided Economic PCBA. THT joints (manual): {stats['tht_joints']}. "
+              f"Joints per board: {stats['joints']}; X-ray parts per board: {stats['xray_parts']} "
               f"({', '.join(stats['xray_refs'])}); unique parts: {len(rows)}."]
     flagged = [r for r in rows if r.flag]
     lines += ["", "Stock flags: " + (", ".join(f"{r.lcsc} {r.flag}" for r in flagged) if flagged else "none")]

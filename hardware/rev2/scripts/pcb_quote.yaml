@@ -4,5 +4,7 @@
 # from this host on 2026-12-16, so the live quote is PENDING: the owner records it from a browser.
 live_date: null
 live: {}
-# Spec sec 9 (approved 2026-12-16): "6L PCB ~ $4-6/board". Upper bound used until the live quote exists.
-spec_estimate_per_board: 6.0
+# Spec sec 9 (approved 2026-12-16): "6L PCB ~ $4-6/board" for the <= 75 x 25 mm board. The board grew to
+# 80 x 42 mm (33.6 cm2 vs 18.75 cm2, ledger ruling): the estimate is scaled by area -> $10.8/board.
+# UNVERIFIED until a live quote is recorded here.
+spec_estimate_per_board: 10.8

@@ -14,7 +14,10 @@ HW = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HW / "scripts"))
 from kinetlist import read_components  # noqa: E402
 
-FAB = HW / "generated" / "fab"
+FAB = HW / "fab"                      # ledger ruling: fab outputs in hardware/rev2/fab/
+PCB = HW / "opensfp_rev2.kicad_pcb"
+ROT_CSV = HW / "scripts" / "jlc_rotations.csv"
+BOARD_H = 42.0
 # leadless / hidden-joint packages JLC X-rays (assembly price page: "BGA, QFN, and other leadless packages")
 XRAY_FOOTPRINT_KEYS = ("MBGA", "QFN", "USON", "Oscillator_SMD", "Crystal_SMD")
 
@@ -61,22 +64,69 @@ def write_bom(path=FAB / "bom_jlc.csv"):
     return path
 
 
-def _pads(fpid):
+def _pads(fpid, tht=False):
     import pcbnew
     lib, name = fpid.split(":")
     base = HW / "lib" / f"{lib}.pretty" if lib == "usbc_sfp" else Path(f"/usr/share/kicad/footprints/{lib}.pretty")
     fp = pcbnew.FootprintLoad(str(base), name)
+    if tht:
+        return sum(1 for p in fp.Pads() if p.GetNumber() and p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH)
     return sum(1 for p in fp.Pads() if p.GetNumber())
 
 
 def board_stats():
-    joints, xray = 0, []
+    joints, tht, xray = 0, 0, []
     for ref, c in placed().items():
         joints += _pads(c["footprint"])
+        tht += _pads(c["footprint"], tht=True)
         if any(k in c["footprint"] for k in XRAY_FOOTPRINT_KEYS):
             xray.append(ref)
-    return dict(joints=joints, xray_parts=len(xray), xray_refs=sorted(xray))
+    return dict(joints=joints, tht_joints=tht, xray_parts=len(xray), xray_refs=sorted(xray))
+
+
+def rotations(path=ROT_CSV):
+    with open(path, newline="") as fh:
+        return {(r["footprint"], r["lcsc"]): r for r in csv.DictReader(fh)}
+
+
+def cpl_rows(pcb=PCB):
+    """JLC CPL: Designator, Mid X, Mid Y, Layer, Rotation. Mid = JLC (EasyEDA) footprint origin, in mm from
+    the board's bottom-left corner (KiCad aux origin), y up; Rotation = KiCad orientation + the per-footprint
+    correction derived from JLC's own footprint (scripts/jlc_rotations.py)."""
+    import math
+    import pcbnew
+    sys.path.insert(0, str(HW / "pcb"))
+    from geom import to_board
+    rot = rotations()
+    board = pcbnew.LoadBoard(str(pcb))
+    out = []
+    for ref, c in sorted(placed().items()):
+        fp = board.FindFootprintByReference(ref)
+        key = (c["footprint"].split(":")[-1], c["fields"]["LCSC"])
+        r = rot[key]
+        a = fp.GetOrientationDegrees()
+        dx, dy = float(r["dx_mm"]), float(r["dy_mm"])
+        t = math.radians(a)
+        if fp.IsFlipped():
+            dx = -dx
+        ox, oy = dx * math.cos(t) + dy * math.sin(t), -dx * math.sin(t) + dy * math.cos(t)
+        x, y = to_board(fp.GetPosition())
+        side = "Bottom" if fp.IsFlipped() else "Top"
+        out.append(dict(Designator=ref, **{"Mid X": f"{x + ox:.3f}mm", "Mid Y": f"{BOARD_H - (y + oy):.3f}mm"},
+                        Layer=side, Rotation=f"{(a + float(r['rotation'])) % 360:g}"))
+    return out
+
+
+def write_cpl(path=FAB / "cpl_jlc.csv", pcb=PCB):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, ["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+        w.writeheader()
+        w.writerows(cpl_rows(pcb))
+    return path
 
 
 if __name__ == "__main__":
     print(write_bom())
+    if "--cpl" in sys.argv:
+        print(write_cpl())

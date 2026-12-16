@@ -11,6 +11,7 @@ tests/test_placement.py::test_edge_connector_mating checks:
           (approximate); open front at x = -48.7, which overhangs datum X (PCB edge, x = -41.6) by 7.1 mm.
 KiCad VRML units are 2.54 mm and +y is up (footprint -y).
 """
+import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,24 +39,97 @@ def write(name, shapes):
 
 
 METAL, DARK, BLACK = (0.75, 0.75, 0.78), (0.15, 0.15, 0.15), (0.05, 0.05, 0.05)
+STEEL, TONGUE, GOLD = (0.82, 0.83, 0.86), (0.12, 0.12, 0.13), (0.85, 0.68, 0.25)
+
+
+def _mesh(pts, faces, rgb):
+    P = lambda x, y, z: (x / U, -y / U, z / U)  # noqa: E731
+    v = ", ".join("%.4f %.4f %.4f" % P(*q) for q in pts)
+    ix = ", ".join(" ".join(map(str, f)) + " -1" for f in faces)
+    r, g, b = rgb
+    return (f"Shape {{ appearance Appearance {{ material Material {{ diffuseColor {r} {g} {b} "
+            f"specularColor 0.5 0.5 0.5 shininess 0.4 }} }}\n"
+            f"  geometry IndexedFaceSet {{ solid FALSE coord Coordinate {{ point [ {v} ] }} coordIndex [ {ix} ] }} }}\n")
+
+
+def stadium(w, h, n=10):
+    """closed outline (x, z) of a rounded slot w wide, h tall, centred at x=0, bottom at z=0"""
+    r = h / 2
+    out = []
+    for i in range(n + 1):                       # right half circle, bottom -> top
+        a = -math.pi / 2 + math.pi * i / n
+        out.append((w / 2 - r + r * math.cos(a), r + r * math.sin(a)))
+    for i in range(n + 1):                       # left half circle, top -> bottom
+        a = math.pi / 2 + math.pi * i / n
+        out.append((-w / 2 + r + r * math.cos(a), r + r * math.sin(a)))
+    return out
+
+
+def tube_y(outer, inner, y0, y1, rgb, cap_back=True):
+    """extrude the ring between two (x, z) outlines along y (y0 = back, y1 = open mouth)"""
+    n = len(outer)
+    pts = [(x, y, z) for (x, z) in outer for y in (y0, y1)] + [(x, y, z) for (x, z) in inner for y in (y0, y1)]
+    faces = []
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((2 * i, 2 * j, 2 * j + 1, 2 * i + 1))                    # outer skin
+        o = 2 * n
+        faces.append((o + 2 * i, o + 2 * i + 1, o + 2 * j + 1, o + 2 * j))    # inner skin
+        faces.append((2 * i + 1, 2 * j + 1, o + 2 * j + 1, o + 2 * i + 1))    # mouth lip
+    shapes = [_mesh(pts, faces, rgb)]
+    if cap_back:
+        shapes.append(_mesh([(x, y0, z) for (x, z) in outer], [tuple(range(n))], rgb))
+    return shapes
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    # USB-C: shell open at +y (mouth), tongue inside
-    write("Molex_105450-0101_gen.wrl", [
-        _box(-4.47, 4.47, -3.96, 4.5, 0.0, 3.26, METAL, skip=("+y",)),
-        _box(-3.3, 3.3, -3.0, 3.9, 1.38, 1.88, BLACK),
-    ])
+    # USB-C (Molex 105450-0101, SD-105450-001): rounded stadium shell 8.94 x 3.26, wall 0.25, mouth at +y
+    # (PCB edge side), black insulator tongue recessed 0.6 mm in the mouth with gold contact strips both
+    # faces, rear housing, four shell tabs to the PCB
+    sh = []
+    sh += tube_y(stadium(8.94, 3.26), [(x * 0.94, 0.25 + z * 0.846) for x, z in stadium(8.94, 3.26)], -3.96, 4.5, STEEL)
+    sh.append(_box(-3.3, 3.3, -3.6, 3.9, 1.33, 1.93, TONGUE))
+    for k in range(12):
+        x = -2.75 + k * 0.5
+        sh.append(_box(x - 0.12, x + 0.12, 1.2, 3.85, 1.93, 1.95, GOLD))
+        sh.append(_box(x - 0.12, x + 0.12, 1.2, 3.85, 1.31, 1.33, GOLD))
+    sh.append(_box(-4.2, 4.2, -3.9, -3.2, 0.3, 2.96, BLACK))             # rear insulator
+    for x in (-4.6, 4.37):
+        for y in (-3.2, 2.2):
+            sh.append(_box(x, x + 0.23, y, y + 1.0, -0.8, 1.2, STEEL))      # shell tabs
+    write("Molex_105450-0101_gen.wrl", sh)
     # SFP host connector: body + dark card slot on the -x face
     write("Molex_74441-0010_gen.wrl", [
         _box(-9.8, -2.6, -5.5, 5.5, 0.0, 5.4, BLACK),
         _box(-9.85, -9.6, -4.2, 4.2, 2.1, 3.3, (0.5, 0.5, 0.5)),
     ])
-    # SFP+ cage: sheet-metal walls, open front at x = -48.7 and open bottom
-    write("TE_2007194_cage_gen.wrl", [
-        _box(-48.7, 0.0, -7.25, 7.25, 0.0, 9.0, METAL, skip=("-x", "-z")),
-    ])
+    # SFP+ cage (TE 2007194-1): 0.25 mm sheet-metal top / side / rear walls, open front (x = -48.7) and open
+    # bottom, EMI spring-finger collar round the mouth, latch window and vents on top, press-fit tails
+    t = 0.25
+    x0, x1, w, h = -48.7, 0.0, 7.25, 9.0
+    cg = [
+        _box(x0, x1, -w, w, h - t, h, STEEL),                      # top
+        _box(x0, x1, -w, -w + t, 0.0, h, STEEL),                   # side walls
+        _box(x0, x1, w - t, w, 0.0, h, STEEL),
+        _box(x1 - t, x1, -w, w, 0.0, h, STEEL),                    # rear wall
+    ]
+    for k in range(14):                                          # spring fingers on top / sides of the collar
+        y = -w + 0.6 + k * 1.0
+        cg.append(_box(x0 + 0.3, x0 + 3.2, y, y + 0.7, h, h + 0.22, STEEL))
+    for k in range(8):
+        z = 0.6 + k * 1.05
+        for s in (-1, 1):
+            yy = s * (w + 0.11)
+            cg.append(_box(x0 + 0.3, x0 + 3.2, yy - 0.11, yy + 0.11, z, z + 0.75, STEEL))
+    cg.append(_box(x0 + 6.0, x0 + 10.5, -3.0, 3.0, h, h + 0.01, DARK))   # latch window
+    for i in range(6):                                                # vent slots
+        for j in range(3):
+            cg.append(_box(x0 + 16 + 4.2 * i, x0 + 18.6 + 4.2 * i, -4.5 + 3.4 * j, -3.5 + 3.4 * j, h, h + 0.01, DARK))
+    for xt in (-44.1, -37.1, -27.1, -17.1, -12.1, -7.1, -4.6, -2.1):     # tails into the PCB
+        for s in (-1, 1):
+            cg.append(_box(xt - 0.4, xt + 0.4, s * w - 0.15, s * w + 0.15, -1.6, 0.0, STEEL))
+    write("TE_2007194_cage_gen.wrl", cg)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 """Placement legaliser (tool, MIT): take placement.yaml seed positions, keep the anchors where they are,
 and move every other part the shortest distance (spiral search) to a spot where its courtyard is inside
 the board, clear of other courtyards on its side, clear of plated/NPTH holes on either side, and clear of
-the SFP cage courtyard on F.Cu. Writes the result back as an explicit `parts:` map, so placement.yaml
+the SFP cage courtyard on F.Cu, and outside the F.Cu `reserve:` boxes of placement.yaml (high-speed
+corridors, Task 14) unless listed in the box's `allow`. Writes the result back as an explicit `parts:` map, so placement.yaml
 stays plain, reviewable data. Run it after editing seeds; the build itself never moves anything.
 
   legalize.py [--anchor REF ...]
@@ -61,6 +62,7 @@ def main(extra_anchors=()):
     plc = place.load()
     place.apply(board, fps, plc)
     hl = holes(fps)
+    reserves = (yaml.safe_load(Path(place.YAML).read_text()) or {}).get("reserve") or []
     cage_top = bbox(fps["J502"])
     cage_top[0] = 0.0
     placed = {"F": [], "B": []}
@@ -87,6 +89,8 @@ def main(extra_anchors=()):
             if any(overlap(b, o) for _, o in placed[side]):
                 return False
             if any(overlap(b, o) for hr, o in hl if hr != ref):
+                return False
+            if side == "F" and any(overlap(b, rv["box"]) and ref not in (rv.get("allow") or []) for rv in reserves):
                 return False
             return True
 
@@ -117,7 +121,7 @@ def main(extra_anchors=()):
         placed[side].append((ref, bbox(fp)))
         result[ref] = [nx, ny, r, side]
     text = Path(place.YAML).read_text()
-    head = text.split("\nparts:")[0]
+    head = text.split("\nparts:")[0]   # keeps the reserve: block (HS corridors) above parts:
     body = {"parts": {k: result[k] for k in sorted(result, key=lambda s: (s.rstrip("0123456789"),
                                                                         int(s[len(s.rstrip('0123456789')):] or 0)))}}
     out = head + "\n" + yaml.safe_dump(body, default_flow_style=None, sort_keys=False, width=200)

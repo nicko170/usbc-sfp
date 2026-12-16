@@ -1,0 +1,184 @@
+# Explicit high-speed routes (Task 14), board mm (origin top-left, y down). Read with pcb/route_hs.py.
+# U1 (GW5AT MBGA-132, rot 180) at (51.0, 9.2): ball (row r=0..13 A..P, col c=1..14) at
+#   x = 54.75 - 0.5 c,  y = 12.45 - 0.5 r.   Rows A-C = SerDes (south), col 1 = east (USB side).
+# Layers: L1 F.Cu over L2 GND, L6 B.Cu over L5 GND: both microstrip on 3313 prepreg, same geometry
+# (scripts/impedance.py). Every layer change is an L1<->L6 through via (no stub) with GND stitching.
+# Topology rulings (ledger 2026-12-16): USB TX pairs 4 vias each, RX pairs 2 each (lane A == lane B);
+# SFP TD/RD 2 vias per leg; RD P/N crossover at the balls; REFCLK0 P/N crossover on In2.Cu (L3).
+
+# Balls handled here (via-in-pad / dogbone / escape owned by this file): fanout.py skips them.
+u1_balls: [A1, A2, A4, A5, A7, A8, A10, A11, A13, A14, B3, C3, B6, C6, B8, C8, B12, C12]
+
+# Power/GND balls that sit on a high-speed escape lane: F.Cu dogbone to an interior via instead of VIP.
+dogbones:
+  - {ball: D3, to: [52.75, 10.45]}     # GND     -> E4   frees row D for TX_A
+  - {ball: F3, to: [52.75, 9.45]}      # VCCIO   -> G4   frees row F for TX_B
+  - {ball: F12, to: [49.25, 9.45]}     # 1V8     -> G11  frees row F (west) for lane-3 TX
+  - {ball: C10, to: [50.25, 10.95]}    # REFCLK1_P (DNP clock) -> D9, frees C10 for REFCLK1_N
+
+pairs:
+  # ---------------- USB 3 SS lane A (CC1 orientation): TX on A2/A3, RX on B10/B11 ----------------
+  USB_TX_A:
+    class: USB_SS
+    p: USB_SS_A_TX_P
+    n: USB_SS_A_TX_N
+    path:
+      - {layer: F.Cu, p: [[53.25, 11.95]], n: [[53.25, 11.45], [52.75, 10.95]]}   # B3 VIP; C3 dogbone -> D4
+      - {via: pn}
+      - {layer: B.Cu, p: [[53.25, 11.095]], n: [[52.75, 10.805]]}
+      - {layer: B.Cu, c: [[53.25, 10.95], [57.9, 10.95], [58.4, 11.45], [58.4, 12.4], [57.9, 12.9], [57.15, 12.9], [56.9, 13.15]], side: R}   # out along row D; loop = lane A/B TX length match
+      - {layer: B.Cu, p: [[56.6, 13.25], [56.6, 14.5]], n: [[57.2, 13.45], [57.2, 13.85]]}
+      - {via: pn, stitch: [[56.05, 14.3], [56.0, 13.55]]}
+      - {layer: F.Cu, p: [[56.8, 14.7], [58.12, 14.7]], n: [[58.12, 13.7]]}       # C301 / C302 (AC caps)
+      - {jump: {p: [59.08, 14.7], n: [59.08, 13.7]}, p_net: USB_SS_A_TXC_P, n_net: USB_SS_A_TXC_N}
+      - {layer: F.Cu, c: [[59.6, 14.2], [60.0, 13.85]], side: R}
+      - {layer: F.Cu, c: [[60.0, 13.85], [65.6, 13.85]], side: R, tune: true}
+      - {layer: F.Cu, p: [[66.182, 14.1]], n: [[66.182, 13.6]]}                    # U402 (rot 180) pins 10 / 9
+      - {jump: {p: [67.017, 14.1], n: [67.017, 13.6]}}                             # ESD flow-through -> pins 1 / 2
+      - {layer: F.Cu, p: [[67.75, 14.1]], n: [[67.75, 13.6]]}
+      - {via: pn, stitch: [[67.75, 14.65], [67.75, 13.1]]}
+      - {layer: B.Cu, c: [[68.3, 13.85], [71.0, 13.85], [71.6, 13.25]], side: R}
+      - {layer: B.Cu, p: [[71.85, 13.5], [72.455, 13.5]], n: [[71.65, 13.0], [72.455, 13.0]]}
+      - {vip: pn}                                                                   # J401 A2 / A3
+  USB_RX_A:
+    class: USB_SS
+    p: USB_SS_A_RX_P
+    n: USB_SS_A_RX_N
+    path:
+      - {layer: F.Cu, n: [[54.25, 12.45], [54.25, 12.8]], p: [[53.75, 12.45], [53.75, 13.09]]}   # A1 / A2 on L1
+      - {layer: F.Cu, c: [[54.25, 12.945], [56.3, 12.945], [56.9, 12.345], [61.2, 12.345], [61.5, 12.045], [61.5, 10.715], [61.8, 10.415], [62.2, 10.415], [62.5, 10.715], [62.5, 12.045], [62.8, 12.345], [63.2, 12.345], [63.5, 12.045], [63.5, 10.715], [63.8, 10.415], [64.2, 10.415], [64.5, 10.715], [64.5, 12.045], [64.8, 12.345], [65.5, 12.345]], side: R}   # accordion: lane A/B RX length match
+      - {layer: F.Cu, p: [[66.182, 12.6]], n: [[66.182, 12.1]]}                    # U402 pins 7 / 6
+      - {jump: {p: [67.017, 12.6], n: [67.017, 12.1]}}                             # -> pins 4 / 5
+      - {layer: F.Cu, p: [[67.75, 12.6]], n: [[67.75, 12.1]]}
+      - {via: pn, stitch: [[67.75, 11.55]]}
+      - {layer: B.Cu, c: [[68.3, 12.35], [72.3, 12.35]], side: R, tune: true}
+      - {layer: B.Cu, p: [[72.96, 12.495], [72.96, 13.25], [73.755, 13.25]], n: [[73.25, 12.205], [73.25, 12.75], [73.755, 12.75]]}
+      - {vip: pn}                                                                   # J401 B11 / B10
+  # ---------------- USB 3 SS lane B (CC2 orientation): TX on B2/B3, RX on A10/A11 ----------------
+  USB_TX_B:
+    class: USB_SS
+    p: USB_SS_B_TX_P
+    n: USB_SS_B_TX_N
+    path:
+      - {layer: F.Cu, p: [[51.75, 11.95]], n: [[51.75, 11.45], [52.25, 10.95]]}   # B6 VIP; C6 dogbone -> D5
+      - {via: pn}
+      - {layer: B.Cu, p: [[51.75, 9.805]], n: [[52.25, 10.095]]}
+      - {layer: B.Cu, c: [[52.25, 9.95], [54.5, 9.95], [55.5, 8.95]], side: L}       # out along row F
+      - {layer: B.Cu, p: [[55.95, 8.3], [55.95, 7.9]], n: [[56.35, 8.65]]}
+      - {via: pn, stitch: [[55.4, 7.55], [56.6, 9.3]]}
+      - {layer: F.Cu, p: [[57.12, 7.65]], n: [[57.12, 8.65]]}                       # C303 / C304
+      - {jump: {p: [58.08, 7.65], n: [58.08, 8.65]}, p_net: USB_SS_B_TXC_P, n_net: USB_SS_B_TXC_N}
+      - {layer: F.Cu, c: [[58.6, 8.15], [65.6, 8.15]], side: L, tune: true}
+      - {layer: F.Cu, p: [[66.183, 7.9]], n: [[66.183, 8.4]]}                      # U403 pins 1 / 2
+      - {jump: {p: [67.018, 7.9], n: [67.018, 8.4]}}                               # -> pins 10 / 9
+      - {layer: F.Cu, p: [[67.75, 7.9]], n: [[67.75, 8.4]]}
+      - {via: pn, stitch: [[67.75, 7.35], [67.75, 8.95]]}
+      - {layer: B.Cu, c: [[68.3, 7.695], [72.6, 7.695]], side: L}
+      - {layer: B.Cu, p: [[73.24, 7.55], [73.24, 8.75], [73.755, 8.75]], n: [[72.95, 7.84], [72.95, 9.25], [73.755, 9.25]]}
+      - {vip: pn}                                                                   # J401 B2 / B3
+  USB_RX_B:
+    class: USB_SS
+    p: USB_SS_B_RX_P
+    n: USB_SS_B_RX_N
+    path:
+      - {layer: F.Cu, p: [[52.75, 12.45]], n: [[52.25, 12.45]]}                     # A4 / A5 VIP
+      - {via: pn}
+      - {layer: B.Cu, p: [[52.75, 14.75], [53.105, 15.105]], n: [[52.25, 14.9], [52.745, 15.395]]}
+      - {layer: B.Cu, c: [[53.1, 15.25], [64.2, 15.25], [64.9, 14.55], [64.9, 10.3]], side: L}
+      - {layer: B.Cu, p: [[64.755, 9.75], [65.105, 9.4], [65.3, 9.4]], n: [[65.045, 10.15], [65.3, 9.9]]}
+      - {via: pn, stitch: [[64.6, 9.0], [65.85, 10.5]]}
+      - {layer: F.Cu, p: [[66.183, 9.4]], n: [[66.183, 9.9]]}                      # U403 pins 4 / 5
+      - {jump: {p: [67.018, 9.4], n: [67.018, 9.9]}}                               # -> pins 7 / 6
+      - {layer: F.Cu, c: [[67.6, 9.65], [70.7, 9.65]], side: L, tune: true}
+      - {layer: F.Cu, c: [[70.7, 9.65], [71.6, 8.75]], side: L}
+      - {layer: F.Cu, p: [[71.65, 8.5], [72.455, 8.5]], n: [[71.85, 9.0], [72.455, 9.0]]}   # J401 A11 / A10
+  # ---------------- SFP+ lane 2 (10.3125 Gbps, 100 ohm) ----------------
+  SFP_TD:
+    class: SFP_HS
+    p: SFP_TD_P
+    n: SFP_TD_N
+    path:
+      - {layer: F.Cu, p: [[50.75, 11.95]], n: [[50.75, 11.45], [51.25, 10.95]]}   # B8 VIP; C8 dogbone -> D7
+      - {via: pn}
+      - {layer: B.Cu, p: [[50.75, 10.9], [50.5875, 10.7375]], n: [[50.9125, 10.6125]]}
+      - {layer: B.Cu, c: [[50.75, 10.6], [50.75, 7.35]], side: L}                  # north through the interior
+      - {layer: B.Cu, c: [[50.75, 7.3], [50.75, 6.1]], side: L, gap: 0.15}         # neck past M7/M9, N7/N9 vias
+      - {layer: B.Cu, c: [[50.75, 6.05], [50.75, 5.0], [50.3, 4.55]], side: L}
+      - {layer: B.Cu, c: [[50.3, 4.55], [47.4, 4.55]], side: L, tune: true}
+      - {layer: B.Cu, p: [[46.8, 4.7125], [46.8, 4.75]], n: [[47.3, 4.3875], [47.3, 4.25]]}
+      - {via: pn, stitch: [[47.9, 5.1], [46.6, 5.45]]}
+      - {layer: F.Cu, p: [[45.08, 5.45]], n: [[45.08, 4.45]]}                       # C305 / C307
+      - {jump: {p: [44.12, 5.45], n: [44.12, 4.45]}, p_net: SFP_TDC_P, n_net: SFP_TDC_N}
+      - {layer: F.Cu, c: [[43.6, 4.95], [42.8, 5.85], [40.3, 5.85]], side: L}
+      - {layer: F.Cu, p: [[39.9, 6.25]], n: [[39.9, 5.45]]}                         # J501 18 / 19
+  SFP_RD:
+    class: SFP_HS
+    p: SFP_RD_P
+    n: SFP_RD_N
+    path:
+      - {layer: F.Cu, n: [[49.25, 12.45]], p: [[49.75, 12.45], [49.75, 12.8], [49.6, 12.95], [48.85, 12.95]]}
+      - {via: pn}                                                                   # A11 VIP + P crossover via
+      - {layer: B.Cu, n: [[49.25, 13.325]]}
+      - {layer: B.Cu, c: [[48.85, 13.1625], [46.9, 13.1625]], side: R, tune: true}
+      - {layer: B.Cu, c: [[46.9, 13.1625], [46.05, 12.3125], [46.05, 11.6]], side: R}
+      - {layer: B.Cu, p: [[46.2125, 10.25]], n: [[45.8875, 11.5], [45.6, 11.25]]}
+      - {via: pn, stitch: [[45.6, 9.7], [45.15, 11.85]]}
+      - {layer: F.Cu, p: [[45.08, 10.25]], n: [[45.08, 11.25]]}                     # C306 / C308
+      - {jump: {p: [44.12, 10.25], n: [44.12, 11.25]}, p_net: SFP_RDC_P, n_net: SFP_RDC_N}
+      - {layer: F.Cu, c: [[43.6, 10.65], [40.3, 10.65]], side: R, tune: true}
+      - {layer: F.Cu, p: [[39.9, 10.25]], n: [[39.9, 11.05]]}                       # J501 13 / 12
+  # ---------------- GTR12 lane 3: AC-coupled loopback pads (test lane) ----------------
+  LANE3_TX:
+    class: SFP_HS
+    p: TEST_LANE3_TX_P
+    n: TEST_LANE3_TX_N
+    path:
+      - {layer: F.Cu, n: [[48.75, 11.95]], p: [[48.75, 11.45], [49.25, 10.95], [49.75, 10.95]]}   # B12 VIP; C12 -> D10
+      - {via: pn}
+      - {layer: B.Cu, n: [[48.75, 11.45], [49.25, 10.95], [49.25, 10.1125]], p: [[49.75, 9.8125]]}
+      - {layer: B.Cu, c: [[49.25, 9.95], [47.1, 9.95]], side: R, gap: 0.15}       # west along row F (necked)
+      - {layer: B.Cu, p: [[46.85, 9.8125], [46.85, 9.81]], n: [[47.35, 10.0875], [47.35, 10.4]]}
+      - {via: pn, stitch: [[47.35, 9.45]]}
+      - {layer: F.Cu, p: [[46.6, 10.06], [46.6, 10.4]], n: [[46.925, 10.4]]}
+      - {layer: F.Cu, c: [[46.7625, 10.4], [46.7625, 14.3]], side: R, tune: true}
+      - {layer: F.Cu, p: [[46.5, 14.6], [46.5, 15.12]], n: [[47.5, 14.8], [47.5, 15.12]]}   # C309 / C310
+  LANE3_TXC:
+    class: SFP_HS
+    p: TEST_LANE3_TXC_P
+    n: TEST_LANE3_TXC_N
+    path:
+      - {layer: F.Cu, p: [[46.5, 16.08], [46.5, 18.4], [47.22, 18.4]], n: [[47.5, 16.08], [47.22, 16.5], [47.22, 17.4]]}  # C309/C310 pad 2 -> R301 / R302 pad 1
+  LANE3_RX:
+    class: SFP_HS
+    p: TEST_LANE3_RX_P
+    n: TEST_LANE3_RX_N
+    path:
+      - {layer: F.Cu, p: [[48.25, 12.45], [48.25, 12.75]], n: [[47.75, 12.45], [47.75, 12.75]]}   # A13 / A14
+      - {layer: F.Cu, c: [[48.3, 12.95], [48.3, 14.6]], side: L, tune: true}
+      - {layer: F.Cu, c: [[48.3, 14.6], [48.3, 16.6]], side: L}
+      - {layer: F.Cu, n: [[48.18, 16.9], [48.18, 17.4]], p: [[48.85, 17.0], [48.85, 18.4], [48.18, 18.4]]}  # R302 / R301 pad 2
+  # ---------------- REFCLK0 125 MHz LVDS (USB + SFP CPLL reference) ----------------
+  REFCLK0:
+    class: REFCLK
+    p: REFCLK0_P
+    n: REFCLK0_N
+    path:
+      - {layer: F.Cu, p: [[50.75, 12.45], [50.75, 12.9], [51.0, 13.15], [51.0, 15.92]], n: [[51.25, 12.45], [51.25, 12.9], [52.05, 13.7], [52.45, 13.95], [52.45, 14.25], [52.05, 14.5], [52.05, 15.92]]}   # N detour: P/N skew (P crosses on L3)
+      - {jump: {p: [51.0, 16.88], n: [52.05, 16.88]}, p_net: REFCLK0_OSC_P, n_net: REFCLK0_OSC_N}   # C313 / C314
+      - {layer: F.Cu, p: [[51.0, 17.4]], n: [[52.05, 17.5], [51.4, 18.15], [51.4, 19.2]]}           # N -> Y301 pin 5
+      - {via: p}
+      - {layer: In2.Cu, p: [[52.67, 18.4]]}                                         # P crosses under N on L3
+      - {via: p}
+      - {layer: F.Cu, p: [[52.67, 19.2]]}                                           # Y301 pin 4
+
+# ---------------- SFP+ module supply (SFF-8431 VccT / VccR, >= 0.8 A each, owner rule) ----------------
+# B.Cu (1 oz outer) from J501 pads 16/15 (via-in-pad) out between the cage tails (T north-east, R east),
+# then south to the Fig 56 filter outputs; 0.35 mm only next to the 0.8 mm-pitch pads and cage tails, 1.0 mm elsewhere (IPC-2221 external, 10 C rise:
+# 0.35 mm 1.1 A, 1.0 mm 2.4 A; tests/test_route_complete.py). F.Cu under the cage stays chassis-GND only.
+power:
+  - {net: 3V3_SFP_T, layer: B.Cu, width: 0.35, pts: [[39.5, 7.85], [40.1, 7.85], [40.1, 7.0], [40.6, 6.5]]}
+  - {net: 3V3_SFP_T, layer: B.Cu, width: 1.0, pts: [[40.6, 6.5], [43.5, 6.5], [44.0, 7.0], [44.0, 33.65], [43.0, 34.65], [21.7, 34.65], [20.7, 35.65], [20.7, 36.3]], via_end: true}
+  - {net: 3V3_SFP_T, layer: F.Cu, width: 1.0, pts: [[20.7, 36.3], [20.7, 37.2]]}
+  - {net: 3V3_SFP_R, layer: B.Cu, width: 0.35, pts: [[39.5, 8.65], [40.2, 8.65], [40.2, 10.0], [40.6, 10.4], [42.5, 10.4], [42.85, 10.75], [42.85, 14.6]]}
+  - {net: 3V3_SFP_R, layer: B.Cu, width: 1.0, pts: [[42.85, 14.6], [42.85, 32.5], [41.85, 33.5], [16.1, 33.5], [15.1, 34.5], [15.1, 36.3]], via_end: true}
+  - {net: 3V3_SFP_R, layer: F.Cu, width: 1.0, pts: [[15.1, 36.3], [15.1, 37.2]]}
