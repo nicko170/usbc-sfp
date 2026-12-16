@@ -78,6 +78,7 @@ Protocol version: `MGMT_PROTO_VERSION` = 2 (returned by `INFO`).
 | 0x40 | `MGMT_CMD_FPGA_REG_READ` | `u32 byte_addr, u8 count (1..32)` | `u32 words[count]` |
 | 0x41 | `MGMT_CMD_FPGA_REG_WRITE` | `u32 byte_addr, u32 words[1..32]` | - |
 
+`FPGA_RECONFIG` answers `MGMT_ST_BUSY` while the FPGA is off, powering up or in power fault (and while the flash is held).
 `FPGA_REG_*` go over the C2 side channel (LiteX UARTBone) and answer `MGMT_ST_BUSY` while the host has the
 FPGA UART bridge port open. `INFO.reserved` bit 0 = safe mode, bit 1 = multiboot flash layout (see 5).
 

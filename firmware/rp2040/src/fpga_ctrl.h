@@ -81,7 +81,7 @@ void         fpga_ctrl_init(fpga_ctrl_t *f, const fpga_ctrl_ops_t *ops, unsigned
                             const uint16_t *settle_ms, uint32_t now_ms);
 void         fpga_ctrl_poll(fpga_ctrl_t *f, uint32_t now_ms);
 void         fpga_ctrl_power(fpga_ctrl_t *f, bool on);      /* on: also clears a latched FAULT */
-void         fpga_ctrl_reconfigure(fpga_ctrl_t *f);
+bool         fpga_ctrl_reconfigure(fpga_ctrl_t *f);   /* false (no-op) unless the FPGA is powered */
 /* Take/give the config flash. take: returns true once HOLD is reached (poll until true).
  * give: reconfigure=true lets the FPGA boot from flash; false keeps RECONFIG_N released but
  * without arming the timeout (same effect electrically — kept for API clarity). */

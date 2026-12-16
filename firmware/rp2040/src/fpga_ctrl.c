@@ -59,8 +59,8 @@ static bool powered(const fpga_ctrl_t *f) {
     return f->state != FPGA_ST_OFF && f->state != FPGA_ST_POWERING && f->state != FPGA_ST_FAULT;
 }
 
-void fpga_ctrl_reconfigure(fpga_ctrl_t *f) {
-    if (!powered(f)) return;
+bool fpga_ctrl_reconfigure(fpga_ctrl_t *f) {
+    if (!powered(f)) return false;      /* OFF / POWERING / FAULT: nothing to reconfigure */
     give_flash(f);
     f->ops.ready_low(f->ops.ctx, false);
     f->ops.reconfig_n_low(f->ops.ctx, true);
@@ -68,6 +68,7 @@ void fpga_ctrl_reconfigure(fpga_ctrl_t *f) {
     f->want_hold = false;
     f->t_mark = f->now;
     enter(f, FPGA_ST_CONFIGURING);
+    return true;
 }
 
 bool fpga_ctrl_hold(fpga_ctrl_t *f) {
@@ -121,6 +122,11 @@ void fpga_ctrl_poll(fpga_ctrl_t *f, uint32_t now) {
             if (f->rail_idx == 0 || due(now, f->t_mark + f->rail_settle_ms[f->rail_idx - 1])) {
                 f->ops.set_rail(f->ops.ctx, f->rail_idx, true);
                 f->rails_on = true;
+                if (f->rail_idx + 1 == f->n_rails) {      /* last rail (CORE): PG must now prove itself */
+                    f->pg_seen = true;                    /* stable-high window restarts here (C3), whatever */
+                    f->pg_level = pg;                     /* PG was doing before this rail came up */
+                    f->t_pg = now;
+                }
                 f->rail_idx++;
                 f->t_mark = now;
             }

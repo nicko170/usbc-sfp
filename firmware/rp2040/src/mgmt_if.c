@@ -212,8 +212,7 @@ static uint8_t dispatch(mgmt_if_t *m, const frame_t *f, uint16_t *len) {
     case MGMT_CMD_FPGA_RECONFIG:
         if (!m->fpga) return MGMT_ST_UNSUPPORTED;
         if (m->fpga->flash_owned || m->fpga->state == FPGA_ST_HOLD) return MGMT_ST_BUSY;
-        fpga_ctrl_reconfigure(m->fpga);
-        return MGMT_ST_OK;
+        return fpga_ctrl_reconfigure(m->fpga) ? MGMT_ST_OK : MGMT_ST_BUSY;   /* OFF/POWERING/FAULT */
     case MGMT_CMD_FPGA_POWER:
         if (!m->fpga) return MGMT_ST_UNSUPPORTED;
         if (n != 1) return MGMT_ST_BAD_LEN;

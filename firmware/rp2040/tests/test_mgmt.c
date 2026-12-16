@@ -398,6 +398,81 @@ static void test_pg_glitch_debounced(void) {
     CHECK(strstr(B.log, "R1- R0- ") != NULL);
 }
 
+/* PG that is already high (stale / tied high) when the last rail is enabled must not release RECONFIG_N
+ * before it has been stable for the debounce window AFTER that enable. */
+static bool pg_const_high(void *c) { (void)c; return true; }
+static uint32_t core_on_t, release_t;
+static void pgd_rail(void *c, unsigned r, bool on) { (void)c; B.rail[r] = on; if (r == 1 && on) core_on_t = T; }
+static void pgd_reconf(void *c, bool low) { (void)c; if (B.reconfig_low && !low) release_t = T; B.reconfig_low = low; }
+
+static void test_pg_debounce_tied_to_last_rail_enable(void) {
+    static const fpga_ctrl_ops_t ops = {
+        .ctx = NULL, .set_rail = pgd_rail, .power_good = pg_const_high, .reconfig_n_low = pgd_reconf,
+        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
+    memset(&B, 0, sizeof B); T = 0; core_on_t = release_t = 0;
+    static const uint16_t settle[2] = { 5, 1 };           /* CORE settles in less than the debounce */
+    fpga_ctrl_init(&F, &ops, 2, settle, T);
+    fpga_ctrl_power(&F, true);
+    run_fpga(40);
+    CHECK(core_on_t > 0);
+    CHECK(release_t > 0);
+    CHECK(release_t - core_on_t >= FPGA_PG_DEBOUNCE_MS);  /* old code: released 1 ms after CORE */
+
+    /* PG glitching low right after CORE restarts the window */
+    memset(&B, 0, sizeof B); T = 0; core_on_t = release_t = 0;
+    static bool glitch_pg;
+    glitch_pg = true;
+    static const fpga_ctrl_ops_t ops2 = {
+        .ctx = NULL, .set_rail = pgd_rail, .power_good = b_pg, .reconfig_n_low = pgd_reconf,
+        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
+    B.pg_ok = true;
+    fpga_ctrl_init(&F, &ops2, 2, settle, T);
+    fpga_ctrl_power(&F, true);
+    run_fpga(7);                                           /* CORE enabled at 5; PG follows the rails */
+    CHECK(B.rail[1]);
+    CHECK(B.reconfig_low);
+    B.pg_ok = false; run_fpga(1); B.pg_ok = true;          /* 1 ms dip: window restarts */
+    uint32_t dip = T;
+    run_fpga(40);
+    CHECK(release_t >= dip + FPGA_PG_DEBOUNCE_MS);
+    (void)glitch_pg;
+}
+
+static uint8_t resp[FRAME_MAX_LEN];
+static void cap_resp(void *c, const uint8_t *d, size_t n) { (void)c; memcpy(resp, d, n); }
+
+static void test_reconfig_refused_when_not_powered(void) {
+    fpga_setup();
+    mgmt_if_t m; mgmt_if_init(&m);
+    m.fpga = &F;
+    m.out = cap_resp;
+    uint8_t fr[32];
+    size_t n = frame_encode(fr, sizeof fr, MGMT_CMD_FPGA_RECONFIG, 1, 0, NULL, 0);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK_EQ(resp[4], MGMT_ST_BUSY);                       /* OFF */
+    CHECK_EQ(F.state, FPGA_ST_OFF);
+    fpga_ctrl_power(&F, true);
+    n = frame_encode(fr, sizeof fr, MGMT_CMD_FPGA_RECONFIG, 2, 0, NULL, 0);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK_EQ(resp[4], MGMT_ST_BUSY);                       /* POWERING */
+    B.pg_ok = false;
+    run_fpga(5 + 7 + FPGA_PG_TIMEOUT_MS + 5);
+    CHECK_EQ(F.state, FPGA_ST_FAULT);
+    n = frame_encode(fr, sizeof fr, MGMT_CMD_FPGA_RECONFIG, 3, 0, NULL, 0);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK_EQ(resp[4], MGMT_ST_BUSY);                       /* FAULT */
+    CHECK_EQ(F.state, FPGA_ST_FAULT);
+    B.pg_ok = true;
+    fpga_ctrl_power(&F, true);
+    B.done = true;
+    run_fpga(30);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    n = frame_encode(fr, sizeof fr, MGMT_CMD_FPGA_RECONFIG, 4, 0, NULL, 0);
+    mgmt_if_feed(&m, fr, n, 0);
+    CHECK_EQ(resp[4], MGMT_ST_OK);                         /* running: accepted */
+    CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+}
+
 static void test_rails_good_gate(void) {
     fpga_setup();
     CHECK(!fpga_ctrl_rails_good(&F));                      /* OFF */
@@ -577,6 +652,8 @@ int main(void) {
     RUN(test_lane_sel_before_reconfig_release);
     RUN(test_rail_order_and_settle);
     RUN(test_pg_glitch_debounced);
+    RUN(test_pg_debounce_tied_to_last_rail_enable);
+    RUN(test_reconfig_refused_when_not_powered);
     RUN(test_rails_good_gate);
     RUN(test_uartbone);
     RUN(test_console_and_log);

@@ -162,7 +162,7 @@ void console_exec(console_t *c, char *line) {
         } else if (a1 && !strcmp(a1, "power") && a2) {
             fpga_ctrl_power(c->fpga, !strcmp(a2, "on"));
         } else if (a1 && !strcmp(a1, "reconfig")) {
-            fpga_ctrl_reconfigure(c->fpga);
+            if (!fpga_ctrl_reconfigure(c->fpga)) console_printf(c, "refused: fpga not powered\r\n");
         }
         console_printf(c, "fpga %s\r\n", fpga_state_name(c->fpga->state));
     } else if (!strcmp(cmd, "jtag") && c->jtag) {
