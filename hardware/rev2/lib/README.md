@@ -70,6 +70,7 @@ EasyEDA data was treated as untrusted and used only as a cross-check.
 | CJiang FNR4030S2R2MT 2.2 uH (C167869) / FNR4030S4R7MT 4.7 uH (C167874) | `FNR4030S2R2MT`, `FNR4030S4R7MT` (stock L) | `Inductor_SMD:L_Changjiang_FNR4030S` | CJiang FNR datasheet p.2 land a/b/c = 1.9/1.1/3.7 | V |
 | MDD SMF5.0A TVS (C193402) | `SMF5.0A` (stock D_Zener) | `usbc_sfp:D_SOD-123FL_MDD_SMF` (generated) | MDD SMF suggested pad layout | V |
 | JCET B5819W SL Schottky, JLC **Basic** (C8598) | `B5819W` (stock D_Schottky) | `Diode_SMD:D_SOD-123` | JCET suggested pad layout (stock land covers it) | V |
+| Nexperia PESD24VS1UL,315 CC ESD (C477994) | `PESD24VS1UL` (stock D_Zener) | `Diode_SMD:D_SOD-882` | Nexperia PESDXS1UL datasheet Table 2 pinning (1 = K) and Fig 10 DFN1006-2 reflow footprint (lands 0.4 x 0.7) | V |
 | KENTO KT-0603R red LED, JLC **Basic** (C2286) | `KT-0603R` (stock LED) | `usbc_sfp:LED_0603_KENTO_KT-0603` (generated) | KENTO datasheet sec 2 pads; green mark = cathode = pad 1 | V |
 
 ## Findings and notes

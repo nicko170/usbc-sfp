@@ -8994,6 +8994,220 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R")
+		(at 177.8 325.12 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp yes)
+		(uuid "ae1d1c25-b003-93c6-9fdc-d1a1a69bcff3")
+		(property "Reference" "R309"
+			(at 180.34 318.77 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100"
+			(at 180.34 320.57 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 180.34 325.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 180.34 325.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 180.34 325.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 180.34 325.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF1000TCE"
+			(at 180.34 325.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "1377db43-f70a-986c-edf8-dafa347f072c")
+		)
+		(pin "2"
+			(uuid "1b4c6e7b-d4da-7a3a-7a8c-a6fc4ab4ee79")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/22188d2e-12fa-a870-a411-598739f0e441"
+					(reference "R309")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "REFCLK0_P"
+		(at 177.8 321.31 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "48a04234-89ea-df26-f5b2-af7fc70df9b6")
+	)
+	(label "REFCLK0_N"
+		(at 177.8 328.93 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fa54de59-07ad-8297-1f02-01c427d5361c")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 177.8 345.44 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp yes)
+		(uuid "ed6b0505-2d7d-9c97-7c6f-8ccbd710ac69")
+		(property "Reference" "R310"
+			(at 180.34 339.09 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100"
+			(at 180.34 340.89 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 180.34 345.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 180.34 345.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 180.34 345.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 180.34 345.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF1000TCE"
+			(at 180.34 345.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "11bcbeff-a374-52dc-45cd-dd6d00de835b")
+		)
+		(pin "2"
+			(uuid "28eeef52-dd3b-1d45-0edf-4371005fde3d")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/22188d2e-12fa-a870-a411-598739f0e441"
+					(reference "R310")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "REFCLK1_P"
+		(at 177.8 341.63 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "18e0e4c1-3489-502f-5ae8-4526b658d51c")
+	)
+	(label "REFCLK1_N"
+		(at 177.8 349.25 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "75933cc9-2321-a69d-e56d-ee9a640f796f")
+	)
+	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 264.16 30.48 0)
 		(unit 1)

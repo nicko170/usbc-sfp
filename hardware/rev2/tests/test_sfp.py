@@ -43,8 +43,10 @@ def test_sideband_pullups(net):
     # Table 3 note 4: outputs/2-wire pulled to the switched module rail, not an always-on rail
     for n in ("SFP_TX_FAULT", "SFP_RX_LOS", "SFP_SDA", "SFP_SCL"):
         assert any("3V3_SFP" in p.pins.values() for p in net.parts_on(n) if p.lib_id == "Device:R"), n
-    # TX_DISABLE: module pull-up (Table 3 note 5) -> host adds none
-    assert not [p for p in net.parts_on("SFP_TX_DISABLE") if p.lib_id == "Device:R"]
+    # TX_DISABLE: module has 4.7-10k to VccT (Table 3 note 5); the host adds 4.7k to the switched rail
+    # (review 2026-12-16: laser off by default; note 4 keeps it <= VccT + 0.5 V)
+    rs = [p for p in net.parts_on("SFP_TX_DISABLE") if p.lib_id == "Device:R"]
+    assert len(rs) == 1 and rs[0].value == "4.7k" and "3V3_SFP" in rs[0].pins.values()
 
 
 def test_host_power_filter(net):

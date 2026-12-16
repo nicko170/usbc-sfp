@@ -34,7 +34,7 @@ def test_rail_currents_within_rating():
 
 
 def test_ldo_dissipation():
-    for rail, fam in (("1V8_SDS", "TPS7A20"), ("0V9_TQ", "TPS7A20"), ("0V9_AQ", "TLV758P"), ("1V2", "TLV758P")):
+    for rail, fam in (("1V8_SDS", "TPS7A20"), ("0V9_TQ", "TLV758P"), ("0V9_AQ", "TLV758P"), ("1V2", "TLV758P")):
         r = PB.RAILS[rail]
         vin = 3.3 if r.vin_rail == "3V3" else 1.8
         pd = (vin - r.vout) * r.ma("max") / 1000
@@ -92,10 +92,11 @@ def test_power_sheet_netlist():
     import csv
     net = full_netlist()
     rows = list(csv.DictReader(open(HW / "lib" / "gw5at15_mg132_pinout.csv")))
-    want = {"VCC": "0V9_CORE", "VDDAQ0": "0V9_AQ", "VDDTQ0": "0V9_TQ", "VDDHAQ0": "1V8_SDS", "VCCX": "3V3",
-            "VCCIO1": "3V3", "VCCIO2": "3V3", "VCCIO3": "3V3", "VCCIO4": "3V3", "VCCLDO": "1V8", "VDD12M": "1V2",
-            "VSS": "GND"}
-    via_fb = {"VDDAM": "0V9_CORE", "VDDXM": "1V8"}
+    want = {"VCC": "0V9_CORE", "VDDAQ0": "0V9_AQ", "VDDTQ0": "0V9_TQ", "VDDHAQ0": "1V8_SDS",
+            "VCCLDO": "1V8", "VDD12M": "1V2", "VSS": "GND"}
+    # UG984 2.4 Fig 2-1/2-2: each supply bead-isolated (VCCX/VCCIO added by the 2026-12-16 review)
+    via_fb = {"VDDAM": "0V9_CORE", "VDDXM": "1V8", "VCCX": "3V3", "VCCIO1": "3V3", "VCCIO2": "3V3",
+              "VCCIO3": "3V3", "VCCIO4": "3V3"}
     ball_net = net.ball_nets("U1")
     for r in rows:
         n = r["name"]
@@ -109,8 +110,13 @@ def test_power_sheet_netlist():
             parts = net.parts_on(ball_net[r["ball"]])
             assert any(p.dnp and "1V8" in p.pins.values() for p in parts)
             assert any(p.value == "10k" and "GND" in p.pins.values() for p in parts)
-    # every rail has a 0R 0603 isolation link
-    from power import ISOLATED
+    # every rail has a 0R isolation link: 0805 (2 A, C17477) on the >1 A rails, 0603 elsewhere (review 2026-12-16)
+    from power import ISOLATED, LINK_0805, SENSED
     for rail in ISOLATED:
         links = [p for p in net.parts_on(rail) if p.value == "0" and f"{rail}_REG" in p.pins.values()]
-        assert links and "0603" in links[0].fields["Footprint"], rail
+        size = "0805" if rail in LINK_0805 else "0603"
+        assert links and size in links[0].fields["Footprint"], rail
+    # remote-sensed rails: R1 on the load side, 1k fallback bridge across the link
+    for rail in SENSED:
+        assert [p for p in net.parts_on(f"FB_{rail}") if rail in p.pins.values()], rail
+        assert [p for p in net.parts_on(rail) if p.value == "1k" and f"{rail}_REG" in p.pins.values()], rail

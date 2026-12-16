@@ -53,7 +53,7 @@ def test_flash_bus_shared(net):
     f = fl[0].pins
     assert (f["1"], f["2"], f["5"], f["6"], f["8"]) == ("FLASH_CS_N", "FLASH_MISO", "FLASH_MOSI", "FLASH_SCK", "3V3")
     for n in ("FLASH_CS_N", "FLASH_SCK", "FLASH_MOSI", "FLASH_MISO"):
-        assert _pull(net, n, "33", f"{n}_MCU"), n
+        assert _pull(net, n, "100", f"{n}_MCU"), n           # review 2026-12-16: contention-limiting 100R
     for pin in ("3", "7"):                                 # WP#, HOLD#
         assert _pull(net, f[pin], "4.7k", "3V3"), pin
 
@@ -68,7 +68,9 @@ def test_bank_voltage_iostandard(net):
     u1 = net.ball_nets("U1")
     for r in ROWS:
         if r["name"].startswith("VCCIO"):
-            assert u1[r["ball"]] == "3V3", r["ball"]             # banks 1-4 at 3.3 V -> LVCMOS33
+            assert u1[r["ball"]] == "3V3_VCCIO", r["ball"]       # banks 1-4 at 3.3 V -> LVCMOS33
+            fb = [p for p in net.parts_on("3V3_VCCIO") if p.lib_id == "Device:FerriteBead"]
+            assert fb and "3V3" in fb[0].pins.values()             # bead-fed from 3V3 (UG984 Fig 2-2)
     from fpga_core import BANK1_IO
     for ball in BANK1_IO:
         row = [r for r in ROWS if r["ball"] == ball][0]

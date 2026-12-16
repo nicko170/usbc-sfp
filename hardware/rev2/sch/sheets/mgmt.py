@@ -10,20 +10,25 @@ from common import NC, Builder, FP_TC2050, lib_part
 
 # GPIO -> net (RP2040 side). *_MCU nets reach their C1 net through a series resistor.
 GPIO = {
-    0: "FPGA_UART_TX", 1: "FPGA_UART_RX", 2: "FPGA_IRQ_N", 3: "FPGA_DONE",
+    0: "FPGA_UART_TX", 1: "FPGA_UART_RX", 2: "FPGA_IRQ_N", 3: "FPGA_DONE_MCU",
     4: "SFP_SDA", 5: "SFP_SCL", 6: "SFP_MOD_ABS", 7: "SFP_TX_FAULT",
     8: "FLASH_MISO_MCU", 9: "FLASH_CS_N_MCU", 10: "FLASH_SCK_MCU", 11: "FLASH_MOSI_MCU",
     12: "SFP_RX_LOS", 13: "SFP_TX_DISABLE", 14: "SFP_RS0", 15: "SFP_RS1",
     16: "JTAG_TCK_MCU", 17: "JTAG_TMS", 18: "JTAG_TDI", 19: "JTAG_TDO",
-    20: "FPGA_RECONFIG_N_MCU", 21: "FPGA_READY", 22: "PWR_EN_SFP", 23: "PWR_EN_AUX",
+    20: "FPGA_RECONFIG_N_MCU", 21: "FPGA_READY_MCU", 22: "PWR_EN_SFP", 23: "PWR_EN_AUX",
     24: "PWR_EN_CORE", 25: "LED_STATUS", 26: "USB_CC1_SENSE", 27: "USB_CC2_SENSE",
     28: "USB_LANE_SEL", 29: "PWR_PG",
 }
 ADC_NETS = {"USB_CC1_SENSE", "USB_CC2_SENSE"}
 
-# Tag-Connect TC2050-IDC-NL pad -> net (pinout recorded in docs/bringup_notes.md)
-TC2050 = {"1": "3V3_AON", "2": "SWDIO", "3": "GND", "4": "SWCLK", "5": "JTAG_TMS",
-          "6": "JTAG_TDO", "7": "JTAG_TCK", "8": "JTAG_TDI", "9": NC, "10": "RUN"}
+# Tag-Connect TC2050-IDC-NL pad -> net: the standard ARM Cortex 10-pin SWD header (review 2026-12-16;
+# a stock TC2050-ARM2010 cable grounds pins 3/5/9): RP2040 only. Pinout in docs/bringup_notes.md.
+TC2050 = {"1": "3V3_AON", "2": "SWDIO", "3": "GND", "4": "SWCLK", "5": "GND",
+          "6": NC, "7": NC, "8": NC, "9": "GND", "10": "RUN"}
+# Tag-Connect TC2030-IDC-NL pad -> net: FPGA JTAG (own pinout, silk-labelled), 33R series on TCK/TMS/TDI
+TC2030 = {"1": "3V3_VCCIO", "2": "JTAG_TMS_TC", "3": "GND", "4": "JTAG_TCK_TC", "5": "JTAG_TDO",
+          "6": "JTAG_TDI_TC"}
+FP_TC2030 = "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical"
 
 
 def rp2040_pin_map():
@@ -105,5 +110,13 @@ def sheet():
     b.add(__import__("netlist_model").Part(
         b.ref("J"), "Connector_Generic:Conn_02x05_Odd_Even", "TC2050-IDC-NL",
         {"Footprint": FP_TC2050, "LCSC": ""}, dict(TC2050), note="Tag-Connect, no BOM part"))
+    # ---- review 2026-12-16 additions (appended so earlier refs stay stable) --------------------------
+    b.R("1k", "FPGA_DONE_MCU", "FPGA_DONE", note="1k series (UG984 Fig 3-1 style) between FPGA DONE and the RP2040")
+    b.R("1k", "FPGA_READY_MCU", "FPGA_READY", note="1k series: RP2040 holds READY low to delay configuration")
+    b.add(__import__("netlist_model").Part(
+        b.ref("J"), "Connector_Generic:Conn_02x03_Odd_Even", "TC2030-IDC-NL",
+        {"Footprint": FP_TC2030, "LCSC": ""}, dict(TC2030), note="Tag-Connect FPGA JTAG, no BOM part"))
+    for n in ("JTAG_TCK", "JTAG_TMS", "JTAG_TDI"):
+        b.R("33", f"{n}_TC", n, note="33R series at the TC2030 JTAG probe pad")
     b.flag("RP_1V1")
     return b.sheet

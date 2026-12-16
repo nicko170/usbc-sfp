@@ -71,5 +71,6 @@ def sheet():
     b.R("4.7k", "FLASH_WP_N", "3V3", note="UG720 3.2 MI2 4.7k pull-up (WP# high)")
     b.R("4.7k", "FLASH_HOLD_N", "3V3", note="UG720 3.2 MI3 4.7k pull-up (HOLD# high)")
     for n in FLASH_SHARED:
-        b.R("33", f"{n}_MCU", n, note="33R series on the RP2040 branch of the shared flash bus (C1)")
+        b.R("100", f"{n}_MCU", n, note="100R series on the RP2040 branch of the shared flash bus (review "
+                                         "2026-12-16: contention limit; 20 MHz timing in docs/power.md)")
     return b.sheet

@@ -4721,6 +4721,133 @@
 		(uuid "5184426d-1341-06cd-f89e-de71583f6ac6")
 	)
 	(symbol
+		(lib_id "Device:R")
+		(at 71.12 520.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "5d2302b5-ea04-e7f5-1921-20a1abbe1ef3")
+		(property "Reference" "R511"
+			(at 73.66 514.35 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "4.7k"
+			(at 73.66 516.15 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 73.66 520.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 73.66 520.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 73.66 520.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25900"
+			(at 73.66 520.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "0402WGF4701TCE"
+			(at 73.66 520.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "924344ca-bde7-78f1-164f-faa874e2010a")
+		)
+		(pin "2"
+			(uuid "b69e0f23-a798-bc69-5d9c-9a7714e6a01d")
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7/9bc90ef1-1263-d21a-0964-4891a4d6d017"
+					(reference "R511")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "SFP_TX_DISABLE"
+		(shape bidirectional)
+		(at 71.12 516.89 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7e683067-fd4e-2a8d-ddc7-e1eb667c8fb5")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 516.89 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "3V3_SFP"
+		(shape bidirectional)
+		(at 71.12 524.51 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f082b777-f4fb-94a5-cf4a-5b4a4259c50d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 524.51 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 157.48 30.48 0)
 		(unit 1)

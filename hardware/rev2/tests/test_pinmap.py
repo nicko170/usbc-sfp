@@ -34,7 +34,7 @@ def test_cst_balls_valid(rows):
     for net, ball in locs:
         r = pins[ball]
         assert r["function"] == "I/O", ball
-        assert vccio[bank_vcc[r["bank"]]] == "3V3", (ball, r["bank"])
+        assert vccio[bank_vcc[r["bank"]]] in ("3V3", "3V3_VCCIO"), (ball, r["bank"])   # 3V3 via bead
         assert re.search(rf'^IO_PORT "{net}" IO_TYPE=LVCMOS33', _cst(), re.M)
     assert len({b for _, b in locs}) == len(locs)
 
