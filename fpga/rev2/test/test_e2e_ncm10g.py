@@ -166,8 +166,11 @@ class TestE2ENCM10G(unittest.TestCase):
         rng = random.Random(13)
         frames = [[rng.randrange(256) for _ in range(n)] for n in [700, 700, 700, 1514, 100, 100]]
         def scenario(dut, host, res):
+            # Linux cdc_ncm order: alternate setting 0, SET_NTB_INPUT_SIZE, alternate setting 1.
+            self.assertTrue((yield from pyhost_control_out(host, setup_packet(0x01, 0x0b, 0, 1, 0))))
             self.assertTrue((yield from pyhost_control_out(host,
                 setup_packet(0x21, NCM_SET_NTB_INPUT_SIZE, 0, 0, 4), list(le32(2048)))))
+            self.assertTrue((yield from pyhost_control_out(host, setup_packet(0x01, 0x0b, 1, 1, 0))))
             for _ in range(20000):
                 if (yield dut.ncm.link_up):
                     break

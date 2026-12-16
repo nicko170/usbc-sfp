@@ -104,41 +104,58 @@ class AsyncDescFIFO(LiteXModule):
 
 class NCMControl(LiteXModule):
     """Function state from the control endpoint: active (configured, data interface alternate
-    setting 1), reset (pulse: alternate setting change, configuration change, link reset),
-    ntb_in_size (SET_NTB_INPUT_SIZE, default ntb_in_default)."""
-    def __init__(self, ep0, data_interface, ntb_in_default, link_reset=0):
+    setting 1), reset (pulse: alternate setting change, configuration change), ntb_in_size
+    (SET_NTB_INPUT_SIZE, default ntb_in_default). Inputs and outputs registered (timings: the
+    control endpoint signals are deep combinatorial paths of the core)."""
+    def __init__(self, ep0, data_interface, ntb_in_default):
         self.active      = Signal()
         self.reset       = Signal()
         self.ntb_in_size = Signal(17, reset=ntb_in_default)
 
         # # #
 
-        alt1     = Signal()
-        conf_d   = Signal()
+        # Registered control endpoint signals.
+        set_if   = Signal()
+        iface    = Signal(8)
+        alt      = Signal(8)
+        conf     = Signal()
+        req_done = Signal()
+        is_set   = Signal()
+        dpp_v    = Signal()
+        dpp_last = Signal()
+        dpp_data = Signal(32)
         self.sync += [
-            conf_d.eq(ep0.configured),
-            If(ep0.set_interface & (ep0.interface == data_interface),
-                alt1.eq(ep0.alt_setting == 1)
-            ),
-            If(~ep0.configured | link_reset, alt1.eq(0)),
+            set_if.eq(ep0.set_interface),
+            iface.eq(ep0.interface),
+            alt.eq(ep0.alt_setting),
+            conf.eq(ep0.configured),
+            req_done.eq(ep0.req_done),
+            is_set.eq((ep0.req_type == 0x21) & (ep0.req_request == NCM_SET_NTB_INPUT_SIZE)),
+            dpp_v.eq(ep0.rx_dpp.valid & ~ep0.rx_dpp_setup),
+            dpp_last.eq(ep0.rx_dpp.last),
+            dpp_data.eq(ep0.rx_dpp.data[:32]),
         ]
-        self.comb += [
-            self.active.eq(ep0.configured & alt1),
-            self.reset.eq((ep0.set_interface & (ep0.interface == data_interface)) |
-                (ep0.configured != conf_d) | link_reset),
+        alt1   = Signal()
+        conf_d = Signal()
+        is_data_if = Signal()
+        self.comb += is_data_if.eq(set_if & (iface == data_interface))
+        self.sync += [
+            conf_d.eq(conf),
+            If(is_data_if, alt1.eq(alt == 1)),
+            If(~conf, alt1.eq(0)),
+            self.active.eq(conf & Mux(is_data_if, alt == 1, alt1)),
+            self.reset.eq(is_data_if | (conf != conf_d)),
         ]
         # SET_NTB_INPUT_SIZE: first data word of the OUT Data stage (dwNtbInMaxSize), applied
         # at the Status stage (a retried DPP overwrites the shadow first).
-        is_set  = Signal()
-        shadow  = Signal(32)
-        first   = Signal(reset=1)
-        self.comb += is_set.eq((ep0.req_type == 0x21) & (ep0.req_request == NCM_SET_NTB_INPUT_SIZE))
+        shadow = Signal(32)
+        first  = Signal(reset=1)
         self.sync += [
-            If(ep0.rx_dpp.valid & ~ep0.rx_dpp_setup,
-                first.eq(ep0.rx_dpp.last),
-                If(first, shadow.eq(ep0.rx_dpp.data[:32])),
+            If(dpp_v,
+                first.eq(dpp_last),
+                If(first, shadow.eq(dpp_data)),
             ),
-            If(ep0.req_done & is_set,
+            If(req_done & is_set,
                 # Spec range: 2048 .. dwNtbInMaxSize (larger values clamped).
                 If(shadow >= ntb_in_default,
                     self.ntb_in_size.eq(ntb_in_default)
@@ -148,7 +165,9 @@ class NCMControl(LiteXModule):
                     self.ntb_in_size.eq(shadow)
                 )
             ),
-            If(self.reset & ~(ep0.req_done & is_set), self.ntb_in_size.eq(ntb_in_default)),
+            # NCM 1.0 7.2: parameters back to defaults on alternate setting 0 (not on 1: a host
+            # may set the input size in alternate setting 0 before selecting 1).
+            If((is_data_if & (alt == 0)) | (conf != conf_d), self.ntb_in_size.eq(ntb_in_default)),
         ]
 
 # OUT: Bulk OUT transfers -> NTB banks -------------------------------------------------------------

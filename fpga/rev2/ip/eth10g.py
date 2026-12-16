@@ -108,7 +108,6 @@ class NTBTXFramer(LiteXModule):
         s4       = Signal()
         flen     = Signal(11)    # Frame length without FCS (padded to 60).
         nwords   = Signal(9)     # Words of the frame (padded) in memory.
-        widx     = Signal(9)
         e        = Signal(3)     # (4*s4 + flen) % 8 (0: last word full).
         dend     = Signal(12)    # 4*s4 + dlen: data bytes end (byte position from the first word).
 
@@ -116,16 +115,17 @@ class NTBTXFramer(LiteXModule):
         # Pass word j: frame bytes [8j - 4*s4, 8j + 8 - 4*s4): data bytes below dend (data), zero
         # bytes up to the padded length.
         wj     = Signal(9)   # Index of the word on rd_dat.
-        mask   = Signal(8)
+        widx   = Signal(9)   # Index of the word address issued (rd_dat next cycle).
+        mask   = Signal(8)   # Mask of the word on rd_dat (registered from widx: timings).
         w0     = Signal()
         wlt    = Signal()
         weq    = Signal()
         self.comb += [
-            w0.eq(wj == 0),
-            wlt.eq(wj < dend[3:]),
-            weq.eq(wj == dend[3:]),
+            w0.eq(widx == 0),
+            wlt.eq(widx < dend[3:]),
+            weq.eq(widx == dend[3:]),
         ]
-        self.comb += [mask[i].eq((~w0 | ~s4 | (i >= 4)) & (wlt | (weq & (dend[:3] > i))))
+        self.sync += [mask[i].eq((~w0 | ~s4 | (i >= 4)) & (wlt | (weq & (dend[:3] > i))))
             for i in range(8)]
         wm = Signal(64)
         self.comb += wm.eq(Cat(*[w[8*i:8*(i + 1)] & Replicate(mask[i], 8) for i in range(8)]))
@@ -254,7 +254,7 @@ class NTBTXFramer(LiteXModule):
             If(Mux(ent[2], (w[32:48] == 0) | (w[48:64] == 0), (w[0:16] == 0) | (w[16:32] == 0)),
                 NextState("NDP-END")
             ).Else(
-                NextState("DG")
+                NextState("DG0")
             )
         )
         fsm.act("NDP-END",
@@ -265,18 +265,27 @@ class NTBTXFramer(LiteXModule):
                 NextState("NDP")
             )
         )
-        # DG: datagram checks, frame geometry.
+        # DG0/DG1/DG: datagram checks, frame geometry (registered steps: 161 MHz).
         padlen = Signal(11)
-        self.comb += padlen.eq(Mux(dlen < ETH_MIN_LEN, ETH_MIN_LEN, dlen))
-        dg_ok = Signal()
-        self.comb += dg_ok.eq((idx >= 12) & (idx[0:2] == 0) & ((idx + dlen) <= blen) &
-            (dlen >= 14) & (dlen <= ETH_MAX_DLEN))
+        dg_ok0 = Signal()
+        dg_end = Signal(17)
+        dg_ok  = Signal()
+        fsm.act("DG0",
+            NextValue(padlen, Mux(dlen < ETH_MIN_LEN, ETH_MIN_LEN, dlen)),
+            NextValue(dg_ok0, (idx >= 12) & (idx[0:2] == 0) & (dlen >= 14) & (dlen <= ETH_MAX_DLEN)),
+            NextValue(dg_end, idx + dlen),
+            NextState("DG1")
+        )
+        fsm.act("DG1",
+            NextValue(dg_ok, dg_ok0 & (dg_end <= blen)),
+            NextState("DG")
+        )
         fsm.act("DG",
             NextValue(s4, idx[2]),
             NextValue(flen, padlen),
             NextValue(dend, Cat(C(0, 2), idx[2]) + dlen),
             NextValue(e, (Cat(C(0, 2), idx[2]) + padlen)[:3]),
-            NextValue(nwords, ((Cat(C(0, 2), idx[2]) + padlen + 7) >> 3)),
+            NextValue(nwords, ((Cat(C(0, 2), idx[2]) + padlen + 7) >> 3) - 1), # Last word index.
             NextValue(radr, idx[3:]),
             If(~dg_ok,
                 self.ev_bad_dg.eq(1),
@@ -298,7 +307,7 @@ class NTBTXFramer(LiteXModule):
             NextValue(radr, radr + 1),
             NextValue(widx, widx + 1),
             NextValue(p1_v, 1),
-            If(widx == nwords - 1,
+            If(widx == nwords,
                 NextState("P1-END")
             )
         )
@@ -309,7 +318,7 @@ class NTBTXFramer(LiteXModule):
         self.sync += If(fsm.ongoing("P1") | fsm.ongoing("P1-END"), wj.eq(widx)).Elif(fsm.ongoing("DG"), wj.eq(0))
         self.comb += [
             crc.valid.eq(p1_v),
-            crc.last.eq(p1_v & (wj == nwords - 1)),
+            crc.last.eq(p1_v & (wj == nwords)),
         ]
         fsm.act("P1-WAIT",
             NextValue(radr, frame_base),
@@ -333,7 +342,7 @@ class NTBTXFramer(LiteXModule):
             fshift.eq(fshift - 1),
         )
         is_last = Signal()
-        self.comb += is_last.eq(wj == nwords - 1)
+        self.comb += is_last.eq(wj == nwords)
         fsm.act("P2", # rd_dat: word wj.
             NextValue(radr, radr + 1),
             NextValue(widx, widx + 1),
