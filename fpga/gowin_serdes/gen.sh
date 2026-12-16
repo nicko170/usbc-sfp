@@ -11,13 +11,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 GOWIN_HOME="${GOWIN_HOME:-/opt/gowin/current}"
 conv="$GOWIN_HOME/IDE/bin/serdes_toml_to_csr.dist/serdes_toml_to_csr_15k.bin"
 [ -x "$conv" ] || { echo "missing $conv (run tools/bootstrap-gowin.sh)" >&2; exit 1; }
-out="$here"; [ "${1:-}" = "--check" ] && out="$(mktemp -d)"
-python3 -I "$here/gen_quad_toml.py" > "$out/rev2_quad.toml"
-# the converter needs absolute paths
-"$conv" "$out/rev2_quad.toml" -o "$out/rev2_quad.csr" --comment > "$out/rev2_quad.gen.log" 2>&1 \
-  || { cat "$out/rev2_quad.gen.log" >&2; exit 1; }
-rm -f "$out/rev2_quad.gen.log"
-echo "wrote $out/rev2_quad.toml $out/rev2_quad.csr ($(wc -l < "$out/rev2_quad.csr") register writes)"
-if [ "${1:-}" = "--check" ]; then
-  diff -u "$here/rev2_quad.csr" "$out/rev2_quad.csr" && echo "CSR up to date"
-fi
+out="$here"; check=0; [ "${1:-}" = "--check" ] && { out="$(mktemp -d)"; check=1; }
+for profile in 10g 1g; do
+  name=rev2_quad; [ "$profile" = 1g ] && name=rev2_quad_1g
+  python3 -I "$here/gen_quad_toml.py" --profile $profile > "$out/$name.toml"
+  # the converter needs absolute paths
+  "$conv" "$out/$name.toml" -o "$out/$name.csr" --comment > "$out/$name.gen.log" 2>&1 \
+    || { cat "$out/$name.gen.log" >&2; exit 1; }
+  rm -f "$out/$name.gen.log"
+  echo "wrote $out/$name.toml $out/$name.csr ($(wc -l < "$out/$name.csr") register writes)"
+  if [ $check = 1 ]; then diff -u "$here/$name.csr" "$out/$name.csr" && echo "$name CSR up to date"; fi
+done

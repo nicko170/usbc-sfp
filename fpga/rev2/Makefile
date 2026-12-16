@@ -8,10 +8,12 @@
 #                   full breakdown (138K: usb3_pipe Gen 2 and LiteEth 10G are Q1/138K-only upstream)
 #   make estimate-yosys  same designs counted with Yosys synth_gowin -family gw5a (slow, ~+25% LUTs)
 #   make bitstream  Gowin synth + P&R + bitstream of the loopback (licensed Gowin EDA in GOWIN_HOME)
-#   make ncm        rev A USB3 Gen1 <-> CDC-NCM <-> 10GBASE-R bridge (ncm_bridge.py, revA config), Gowin
-#                   synth + P&R on GW5AT-LV15MG132 (fails RP0006 today: 15,634 / 15,120 logic)
-#   make breakdown  per-block Gowin synthesis (tools/block_synth.py) + ablations of the bridge
-#   make test       rev A functional tests (sized NCM function on the usb3_pipe host model, MAC glue)
+#   make bitstream-ncm  rev A USB3 Gen1 <-> CDC-NCM <-> 10GBASE-R bridge (ncm_bridge.py), Gowin synth +
+#                   P&R + bitstream on GW5AT-LV15MG132, then the budget check (tools/gowin_budget.py)
+#   make budget     budget check of the last bitstream-ncm build (<= 13,500 logic, <= 35 BSRAM, timing)
+#   make attrib     per-block logic attribution of the last bitstream-ncm netlist (tools/vg_attrib.py)
+#   make sim/test   rev A functional tests (fpga/rev2/test: NCM/10G datapath, e2e host model, CRC, ...)
+#   make upstream   usb3_pipe suites touched by our overlays, with the overlays applied
 #   make clean
 
 ROOT   := $(abspath ../..)
@@ -22,7 +24,7 @@ BUILD  := build
 LOOP   := usb3_gen1_loopback
 NCM    := ncm_bridge_gen1_lw2 ncm_bridge_gen2_lw2 ncm_bridge_gen2_lw4
 
-.PHONY: all verilog stat estimate estimate-yosys bitstream ncm breakdown test clean check-env
+.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream product product-1g check clean check-env
 
 all: verilog
 
@@ -63,19 +65,38 @@ bitstream: | check-env
 		$(PY) $(LOOP).py --output-dir $(BUILD)/$(LOOP) --build > $(BUILD)/$(LOOP)_gowin.log 2>&1 || { tail -40 $(BUILD)/$(LOOP)_gowin.log; exit 1; }
 	@python3 tools/gowin_report.py $(BUILD)/$(LOOP)/gateware
 
-ncm: | check-env
-	-$(PY) ncm_bridge.py --config revA --build > $(BUILD)/ncm_revA.log 2>&1
-	@grep -h "RP0006\|PA2017" $(BUILD)/ncm_revA_full_gw5at15/gateware/gowin.log || python3 tools/gowin_report.py $(BUILD)/ncm_revA_full_gw5at15/gateware
+NCMOUT := $(BUILD)/ncm_revA
 
-breakdown: | check-env
-	$(PY) tools/block_synth.py --jobs 8
-	@for p in usbphy usbphy+core usbphy+core+ncm usbphy+ethphy usbphy+ethphy+mac; do for c in baseline revA; do \
-		$(PY) ncm_bridge.py --config $$c --part $$p --syn-only > /dev/null 2>&1; \
-		python3 tools/syn_summary.py $(BUILD)/ncm_$${c}_$$(echo $$p | tr + -)_gw5at15/gateware; done; done
+bitstream-ncm: | check-env
+	$(GOWIN_ENV) $(PY) ncm_bridge.py --output-dir $(NCMOUT) --build > $(BUILD)/ncm_revA.log 2>&1 || { tail -30 $(BUILD)/ncm_revA.log; tail -30 $(NCMOUT)/gateware/gowin.log; exit 1; }
+	python3 tools/gowin_budget.py $(NCMOUT)/gateware
 
-test: | check-env
-	cd $(ROOT)/third_party/usb3_pipe && $(PY) -m pytest -q -p no:cacheprovider $(CURDIR)/test/test_ncm_function.py
-	cd $(ROOT)/third_party/liteeth && $(PY) -m pytest -q -p no:cacheprovider $(CURDIR)/test/test_mac_glue.py
+budget:
+	python3 tools/gowin_budget.py $(NCMOUT)/gateware
+
+attrib:
+	python3 tools/vg_attrib.py $(NCMOUT)/gateware --depth 2
+
+sim test: | check-env
+	$(PY) -m pytest -q -p no:cacheprovider test
+
+UPSTREAM_TESTS := test/test_coding.py test/test_8b10b_errors.py test/test_phy_pipe_cd.py test/test_core_bulk.py test/test_core_control.py test/test_core_device.py test/test_core_cdc_ncm.py test/test_core_bulk_wide.py
+upstream: | check-env
+	cd $(ROOT)/third_party/usb3_pipe && PYTHONPATH=$(CURDIR)/tools:$(CURDIR) $(PY) -m pytest -q -p no:cacheprovider -p opensfp_overlay $(UPSTREAM_TESTS)
+
+product: | check-env
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 10g --build
+
+product-1g: | check-env
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 1g --build
+
+# make check: functional tests, cocotb sim top, upstream suites with our overlays, product build +
+# budget (Gowin steps skipped with a message when gw_sh is absent).
+check: | check-env
+	$(MAKE) sim
+	$(MAKE) -C sim test
+	$(MAKE) upstream
+	@if [ -x $(GOWIN_HOME)/IDE/bin/gw_sh ]; then $(MAKE) product; else echo "SKIP: Gowin EDA not found ($(GOWIN_HOME)): product build/budget skipped"; fi
 
 clean:
 	rm -rf $(BUILD)
