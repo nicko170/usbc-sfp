@@ -28,6 +28,10 @@ add_executable(test_mgmt test_mgmt.c
                ${SRC}/log.c ${SRC}/mgmt_if.c ${SRC}/frame.c ${SRC}/crc32.c ${SRC}/flash_update.c ${SRC}/image_header.c
                ${SRC}/spi_nor.c ${SRC}/jtag_core.c ${SRC}/djtag.c tap_sim.c)
 
+# HAL against a GPIO-recording mock of the pico-sdk (C3 pin-state tests)
+add_executable(test_hal_pins test_hal_pins.c mock_pico.c ${SRC}/hal_rp2040.c ${SRC}/fpga_ctrl.c ${SRC}/sfp_mgmt.c ${SRC}/sfp_ddm.c)
+target_include_directories(test_hal_pins BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/mock_pico)
+
 add_executable(test_board_pins_placeholder test_board_pins.c)
 target_compile_definitions(test_board_pins_placeholder PRIVATE BOARD_PINS_FORCE_PLACEHOLDER=1)
 add_executable(test_board_pins_generated test_board_pins.c)
@@ -57,7 +61,7 @@ add_executable(test_led_recovery test_led_recovery.c ${SRC}/led_policy.c ${SRC}/
                ${SRC}/fpga_link.c ${SRC}/log.c ${SRC}/frame.c ${SRC}/crc32.c ${SRC}/flash_update.c
                ${SRC}/image_header.c ${SRC}/spi_nor.c ${SRC}/jtag_core.c ${SRC}/djtag.c tap_sim.c)
 
-foreach(t test_led_recovery test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt)
+foreach(t test_led_recovery test_heartbeat test_heartbeat_nocsr test_flash_layout_mb1 test_flash_layout_mb0 test_power_policy test_power_policy_base4000 test_board_pins_placeholder test_board_pins_generated test_sfp_ddm test_jtag test_flash_update test_mgmt test_hal_pins)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 

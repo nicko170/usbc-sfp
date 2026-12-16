@@ -186,6 +186,9 @@ static void test_sfp_i2c_failure(void) {
 /* ------------------------------------------------------------------ fake FPGA board */
 static struct {
     bool rail[2], pg_ok, reconfig_low, ready_low, done, bus_rp;
+    int  rn_low_edges;                      /* RECONFIG_N driven low (any reason) */
+    int  bus_with_core;                     /* bus handed to the RP2040 while CORE (FPGA VCC) was on */
+    int  sfp_off_calls, sfp_off_before_core;
     char log[512];
 } B;
 
@@ -195,15 +198,16 @@ static void b_rail(void *c, unsigned r, bool on) {
     char t[16]; snprintf(t, sizeof t, "R%u%c ", r, on ? '+' : '-'); ev(t);
 }
 static bool b_pg(void *c) { (void)c; return B.pg_ok && B.rail[0] && B.rail[1]; }
-static void b_reconf(void *c, bool low) { (void)c; if (low != B.reconfig_low) ev(low ? "RN- " : "RN+ "); B.reconfig_low = low; if (low) B.done = false; }
-static void b_ready(void *c, bool low) { (void)c; if (low != B.ready_low) ev(low ? "RDY- " : "RDY+ "); B.ready_low = low; }
+static void b_reconf(void *c, bool low) { (void)c; if (low != B.reconfig_low) ev(low ? "RN- " : "RN+ "); if (low && !B.reconfig_low) B.rn_low_edges++; B.reconfig_low = low; if (low) B.done = false; }
+static void b_ready(void *c, bool low) { (void)c; if (low != B.ready_low) ev(low ? "RDY- " : "RDY+ "); B.ready_low = low; if (low) B.done = false; }
 static bool b_done(void *c) { (void)c; return B.done; }
 static bool b_rdy(void *c) { (void)c; return !B.ready_low; }
-static void b_bus(void *c, bool rp) { (void)c; if (rp != B.bus_rp) ev(rp ? "BUS-RP " : "BUS-FPGA "); B.bus_rp = rp; }
+static void b_bus(void *c, bool rp) { (void)c; if (rp != B.bus_rp) ev(rp ? "BUS-RP " : "BUS-FPGA "); if (rp && B.rail[1]) B.bus_with_core++; B.bus_rp = rp; }
+static void b_sfp_off(void *c) { (void)c; ev("SFP- "); B.sfp_off_calls++; if (B.rail[1]) B.sfp_off_before_core++; }
 
 static const fpga_ctrl_ops_t board_ops = {
     .ctx = NULL, .set_rail = b_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
-    .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus,
+    .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus, .pre_core_off = b_sfp_off,
 };
 
 static fpga_ctrl_t F;
@@ -227,7 +231,7 @@ static void test_fpga_power_sequence(void) {
     CHECK(!B.rail[1]);                                  /* AUX settle (5 ms) not over */
     run_fpga(3);
     CHECK(B.rail[1]);
-    CHECK(strcmp(B.log, "RN- R0+ R1+ ") == 0);
+    CHECK(strcmp(B.log, "RDY- R0+ R1+ ") == 0);
     run_fpga(10);
     CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
     B.done = true;
@@ -239,12 +243,12 @@ static void test_fpga_power_sequence(void) {
     B.pg_ok = false;                                    /* brown-out */
     run_fpga(FPGA_PG_DEBOUNCE_MS + 1);
     CHECK_EQ(F.state, FPGA_ST_FAULT);
-    CHECK(strcmp(B.log, "R1- R0- ") == 0);              /* reverse order */
+    CHECK(strcmp(B.log, "SFP- R1- R0- ") == 0);          /* SFP off first, then reverse order */
     CHECK_EQ(F.power_faults, 1);
     run_fpga(100);
     CHECK_EQ(F.state, FPGA_ST_FAULT);                   /* latched */
     B.pg_ok = true;
-    fpga_ctrl_power(&F, true);                          /* RECONFIG_N low: fake clears DONE */
+    fpga_ctrl_power(&F, true);
     B.done = true;
     run_fpga(30);
     CHECK_EQ(F.state, FPGA_ST_RUNNING);
@@ -272,12 +276,25 @@ static void test_fpga_pg_timeout_and_config_timeout(void) {
     CHECK_EQ(F.state, FPGA_ST_UNCONFIGURED);
 }
 
+static uint32_t rn_fall_t, rn_pulse_ms;
+static void rnp_reconf(void *c, bool low) {
+    if (low && !B.reconfig_low) rn_fall_t = T;
+    if (!low && B.reconfig_low) rn_pulse_ms = T - rn_fall_t;
+    b_reconf(c, low);
+}
 static void test_fpga_reconfig_pulse(void) {
-    fpga_setup();
+    static const fpga_ctrl_ops_t ops = {
+        .ctx = NULL, .set_rail = b_rail, .power_good = b_pg, .reconfig_n_low = rnp_reconf,
+        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
+    memset(&B, 0, sizeof B); B.pg_ok = true; T = 0; rn_pulse_ms = 0;
+    static const uint16_t st[2] = { 5, 7 };
+    fpga_ctrl_init(&F, &ops, 2, st, T);
+    B.log[0] = 0;
     fpga_ctrl_power(&F, true);
     B.done = true;
     run_fpga(20);
     CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    CHECK_EQ(B.rn_low_edges, 0);                         /* power-up never touched RECONFIG_N */
     B.log[0] = 0;
     fpga_ctrl_reconfigure(&F);
     CHECK(B.reconfig_low);
@@ -285,6 +302,10 @@ static void test_fpga_reconfig_pulse(void) {
     CHECK(!B.reconfig_low);
     CHECK(strcmp(B.log, "RN- RN+ ") == 0);
     CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
+    /* UG720 Table 4-1 Trecfglw: RECONFIG_N low >= 25 ns (we hold it for whole ms ticks) */
+    CHECK_EQ(FPGA_RECONFIG_PULSE_MIN_NS, 25);
+    CHECK((uint64_t)FPGA_RECONFIG_PULSE_MS * 1000000u >= FPGA_RECONFIG_PULSE_MIN_NS);
+    CHECK(rn_pulse_ms >= 1 && (uint64_t)rn_pulse_ms * 1000000u >= FPGA_RECONFIG_PULSE_MIN_NS);
     B.done = true;
     run_fpga(1);
     CHECK_EQ(F.state, FPGA_ST_RUNNING);
@@ -299,19 +320,35 @@ static void test_fpga_flash_hold_order(void) {
     run_fpga(20);
     B.log[0] = 0;
     CHECK(!fpga_ctrl_hold(&F));
-    CHECK(B.reconfig_low && B.ready_low && !B.bus_rp);  /* FPGA held, bus not yet ours */
+    /* C3: SFP off, READY held, CORE (VCC) off with AUX still on; RECONFIG_N is never driven */
+    CHECK(B.rail[0] && !B.rail[1] && B.ready_low && !B.reconfig_low && !B.bus_rp);
+    CHECK(strcmp(B.log, "RDY- SFP- R1- ") == 0);
+    CHECK(!fpga_ctrl_rails_good(&F));                   /* SFP load switch must stay off in HOLD */
     run_fpga(1);
     CHECK(!fpga_ctrl_hold(&F));
     run_fpga(FPGA_HOLD_SETTLE_MS);
     CHECK(fpga_ctrl_hold(&F));
     CHECK(B.bus_rp && fpga_ctrl_flash_owned(&F));
+    CHECK_EQ(B.bus_with_core, 0);
+    run_fpga(200);                                      /* PG is low with CORE off: not a fault */
+    CHECK_EQ(F.state, FPGA_ST_HOLD);
+    CHECK_EQ(F.power_faults, 0);
+    B.log[0] = 0;
     fpga_ctrl_release(&F, true);
-    /* bus released BEFORE the FPGA may start driving MSPI again */
-    CHECK(strcmp(B.log, "RN- RDY- BUS-RP BUS-FPGA RDY+ RN+ ") == 0);
+    /* bus Hi-Z BEFORE VCC returns; READY still held until PG is debounced after CORE is back */
+    CHECK(strcmp(B.log, "BUS-FPGA R1+ ") == 0);
+    CHECK_EQ(F.state, FPGA_ST_POWERING);
+    run_fpga(1);
+    CHECK(B.ready_low);
+    run_fpga(7 + FPGA_PG_DEBOUNCE_MS + FPGA_READY_RELEASE_DELAY_MS + 2);   /* CORE settle 7 ms */
+    CHECK(!B.ready_low);
+    CHECK(strcmp(B.log, "BUS-FPGA R1+ RDY+ ") == 0);
+    CHECK_EQ(B.rn_low_edges, 0);
     CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
     B.done = true;
     run_fpga(1);
     CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    CHECK(fpga_ctrl_rails_good(&F));                    /* previous power state restored */
 
     /* power-off while holding hands the bus back first */
     fpga_ctrl_hold(&F);
@@ -320,31 +357,58 @@ static void test_fpga_flash_hold_order(void) {
     B.log[0] = 0;
     fpga_ctrl_power(&F, false);
     CHECK(strncmp(B.log, "BUS-FPGA ", 9) == 0);
+    CHECK(!B.rail[0] && !B.rail[1]);
+
+    /* a reconfigure request while holding takes the same restore path (no RECONFIG_N pulse needed) */
+    fpga_ctrl_power(&F, true);
+    run_fpga(30);
+    fpga_ctrl_hold(&F);
+    run_fpga(FPGA_HOLD_SETTLE_MS + 1);
+    CHECK(fpga_ctrl_reconfigure(&F));
+    CHECK(!B.bus_rp && B.rail[1]);
+    CHECK_EQ(F.state, FPGA_ST_POWERING);
 }
 
 /* ---- Task 3: C3 sequencing hardening ---- */
-static void test_reconfig_held_low_until_pg(void) {
+static void test_ready_held_low_until_pg(void) {
     fpga_setup();
     B.pg_ok = false;
     fpga_ctrl_power(&F, true);
-    CHECK(B.reconfig_low);                                /* low before any rail moves */
-    CHECK(strncmp(B.log, "RN- ", 4) == 0);
+    CHECK(B.ready_low);                                   /* READY low before any rail moves */
+    CHECK(strncmp(B.log, "RDY- ", 5) == 0);
     run_fpga(40);                                         /* rails up, PG still low */
-    CHECK(B.rail[0] && B.rail[1] && B.reconfig_low);
+    CHECK(B.rail[0] && B.rail[1] && B.ready_low);
     CHECK_EQ(F.state, FPGA_ST_POWERING);
     B.pg_ok = true;
     uint32_t t_pg = T;
-    run_fpga(FPGA_PG_DEBOUNCE_MS - 1);
-    CHECK(B.reconfig_low);                                /* not yet debounced */
+    run_fpga(FPGA_PG_DEBOUNCE_MS + FPGA_READY_RELEASE_DELAY_MS - 1);
+    CHECK(B.ready_low);                                   /* debounce + 1 ms not yet elapsed */
     run_fpga(2);
-    CHECK(!B.reconfig_low);
+    CHECK(!B.ready_low);
     CHECK_EQ(F.state, FPGA_ST_CONFIGURING);
-    CHECK(T - t_pg >= FPGA_PG_DEBOUNCE_MS);
+    CHECK(T - t_pg >= FPGA_PG_DEBOUNCE_MS + FPGA_READY_RELEASE_DELAY_MS);
     run_fpga(50);
     int n = 0;
-    for (const char *p = B.log; (p = strstr(p, "RN+")) != NULL; p++) n++;
+    for (const char *p = B.log; (p = strstr(p, "RDY+")) != NULL; p++) n++;
     CHECK_EQ(n, 1);                                       /* released exactly once */
-    CHECK(strcmp(B.log, "RN- R0+ R1+ RN+ ") == 0);
+    CHECK(strcmp(B.log, "RDY- R0+ R1+ RDY+ ") == 0);
+}
+
+/* UG720 s4.1 / UG984 Table 3-1: RECONFIG_N must stay high (pulled up, pin Hi-Z) from power-up on. */
+static void test_reconfig_n_never_driven_at_powerup(void) {
+    fpga_setup();
+    fpga_ctrl_power(&F, true);
+    B.done = true;
+    run_fpga(60);
+    CHECK_EQ(F.state, FPGA_ST_RUNNING);
+    CHECK_EQ(B.rn_low_edges, 0);
+    CHECK(strstr(B.log, "RN") == NULL);
+    B.pg_ok = false;                                      /* fault + recovery power-up: same */
+    run_fpga(5);
+    B.pg_ok = true;
+    fpga_ctrl_power(&F, true);
+    run_fpga(60);
+    CHECK_EQ(B.rn_low_edges, 0);
 }
 
 static struct { uint32_t t; unsigned rail; bool on; } rl[8];
@@ -363,7 +427,7 @@ static void test_lane_sel_before_reconfig_release(void) {
     B.log[0] = 0;
     fpga_ctrl_power(&F, true);
     run_fpga(40);
-    CHECK(strcmp(B.log, "RN- R0+ R1+ LS RN+ ") == 0);      /* USB_LANE_SEL driven, THEN RECONFIG_N released */
+    CHECK(strcmp(B.log, "RDY- R0+ R1+ LS RDY+ ") == 0);    /* USB_LANE_SEL driven, THEN READY released */
 }
 
 static void test_rail_order_and_settle(void) {
@@ -408,12 +472,12 @@ static void test_pg_glitch_debounced(void) {
 static bool pg_const_high(void *c) { (void)c; return true; }
 static uint32_t core_on_t, release_t;
 static void pgd_rail(void *c, unsigned r, bool on) { (void)c; B.rail[r] = on; if (r == 1 && on) core_on_t = T; }
-static void pgd_reconf(void *c, bool low) { (void)c; if (B.reconfig_low && !low) release_t = T; B.reconfig_low = low; }
+static void pgd_ready(void *c, bool low) { (void)c; if (B.ready_low && !low) release_t = T; B.ready_low = low; }
 
 static void test_pg_debounce_tied_to_last_rail_enable(void) {
     static const fpga_ctrl_ops_t ops = {
-        .ctx = NULL, .set_rail = pgd_rail, .power_good = pg_const_high, .reconfig_n_low = pgd_reconf,
-        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
+        .ctx = NULL, .set_rail = pgd_rail, .power_good = pg_const_high, .reconfig_n_low = b_reconf,
+        .ready_low = pgd_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
     memset(&B, 0, sizeof B); T = 0; core_on_t = release_t = 0;
     static const uint16_t settle[2] = { 5, 1 };           /* CORE settles in less than the debounce */
     fpga_ctrl_init(&F, &ops, 2, settle, T);
@@ -421,25 +485,25 @@ static void test_pg_debounce_tied_to_last_rail_enable(void) {
     run_fpga(40);
     CHECK(core_on_t > 0);
     CHECK(release_t > 0);
-    CHECK(release_t - core_on_t >= FPGA_PG_DEBOUNCE_MS);  /* old code: released 1 ms after CORE */
+    CHECK(release_t - core_on_t >= FPGA_PG_DEBOUNCE_MS + FPGA_READY_RELEASE_DELAY_MS);  /* old code: released 1 ms after CORE */
 
     /* PG glitching low right after CORE restarts the window */
     memset(&B, 0, sizeof B); T = 0; core_on_t = release_t = 0;
     static bool glitch_pg;
     glitch_pg = true;
     static const fpga_ctrl_ops_t ops2 = {
-        .ctx = NULL, .set_rail = pgd_rail, .power_good = b_pg, .reconfig_n_low = pgd_reconf,
-        .ready_low = b_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
+        .ctx = NULL, .set_rail = pgd_rail, .power_good = b_pg, .reconfig_n_low = b_reconf,
+        .ready_low = pgd_ready, .done = b_done, .ready = b_rdy, .flash_bus = b_bus };
     B.pg_ok = true;
     fpga_ctrl_init(&F, &ops2, 2, settle, T);
     fpga_ctrl_power(&F, true);
     run_fpga(7);                                           /* CORE enabled at 5; PG follows the rails */
     CHECK(B.rail[1]);
-    CHECK(B.reconfig_low);
+    CHECK(B.ready_low);
     B.pg_ok = false; run_fpga(1); B.pg_ok = true;          /* 1 ms dip: window restarts */
     uint32_t dip = T;
     run_fpga(40);
-    CHECK(release_t >= dip + FPGA_PG_DEBOUNCE_MS);
+    CHECK(release_t >= dip + FPGA_PG_DEBOUNCE_MS + FPGA_READY_RELEASE_DELAY_MS);
     (void)glitch_pg;
 }
 
@@ -490,9 +554,13 @@ static void test_rails_good_gate(void) {
     CHECK_EQ(F.state, FPGA_ST_RUNNING);
     CHECK(fpga_ctrl_rails_good(&F));
     fpga_ctrl_hold(&F);
-    CHECK(fpga_ctrl_rails_good(&F));                       /* HOLD */
+    CHECK(!fpga_ctrl_rails_good(&F));                      /* HOLD: CORE is off, SFP stays off */
     fpga_ctrl_release(&F, false);
-    CHECK(fpga_ctrl_rails_good(&F));                       /* UNCONFIGURED */
+    CHECK(!fpga_ctrl_rails_good(&F));                      /* POWERING again */
+    run_fpga(30);
+    B.done = true;
+    run_fpga(1);
+    CHECK(fpga_ctrl_rails_good(&F));                       /* back to RUNNING */
     B.pg_ok = false;
     run_fpga(5);
     CHECK_EQ(F.state, FPGA_ST_FAULT);
@@ -653,7 +721,8 @@ int main(void) {
     RUN(test_fpga_pg_timeout_and_config_timeout);
     RUN(test_fpga_reconfig_pulse);
     RUN(test_fpga_flash_hold_order);
-    RUN(test_reconfig_held_low_until_pg);
+    RUN(test_ready_held_low_until_pg);
+    RUN(test_reconfig_n_never_driven_at_powerup);
     RUN(test_lane_sel_before_reconfig_release);
     RUN(test_rail_order_and_settle);
     RUN(test_pg_glitch_debounced);

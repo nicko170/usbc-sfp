@@ -4,7 +4,7 @@
  *   DirtyJTAG probe for the GW5AT-15 (openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0xf1a5),
  *   CDC console/log, CDC <-> FPGA UART bridge (LiteX UARTBone), management vendor interface
  *   (FPGA config-flash update, FPGA/SFP control + status), pico-sdk reset interface (picotool).
- * Subsystems: sfp_mgmt (SFF-8472), fpga_ctrl (power sequencing, RECONFIG_N/READY/DONE, flash
+ * Subsystems: sfp_mgmt (SFF-8472), fpga_ctrl (power sequencing, READY hold / RECONFIG_N pulse / DONE, flash
  * ownership), fpga_link (UARTBone), flash_update (SPI NOR).
  * MIT License
  */
@@ -302,6 +302,12 @@ static void service(void) {
 /* ---------------------------------------------------------------- flash ownership glue */
 static bool fu_hold(void *ctx) { (void)ctx; return fpga_ctrl_hold(&g.fpga); }
 static void fu_release(void *ctx, bool reconfigure) { (void)ctx; fpga_ctrl_release(&g.fpga, reconfigure); }
+/* C3: the SFP must be off (power switch open, TX_DISABLE Hi-Z) before FPGA VCC drops. */
+static void fu_sfp_off(void *ctx) {
+    (void)ctx;
+    sfp_mgmt_set_rails_good(&g.sfp, false);
+    sfp_mgmt_poll(&g.sfp, hal_millis());
+}
 static void fu_bus_lost(void *ctx) { (void)ctx; flash_update_bus_lost(&g.flash); }
 
 /* ---------------------------------------------------------------- TinyUSB callbacks */
@@ -358,6 +364,7 @@ int main(void) {
     g.dj.bootloader = djtag_bootloader;
 
     fpga_ctrl_ops_t fops_hw = hal_fpga_ops;
+    fops_hw.pre_core_off = fu_sfp_off;
     fops_hw.bus_lost = fu_bus_lost;    /* console `fpga power off|reconfig` must not leave a stale acquire */
     fpga_ctrl_init(&g.fpga, &fops_hw, HAL_FPGA_RAILS, hal_fpga_rail_settle_ms, now);
     sfp_mgmt_init(&g.sfp, &hal_sfp_ops, now);
@@ -410,7 +417,7 @@ int main(void) {
 
     LOGI("OpenSFP-USB rev2 mgmt %d.%d (%s), VBUS %lu mV", MGMT_FW_VERSION_MAJOR, MGMT_FW_VERSION_MINOR,
          MGMT_BUILD_ID, (unsigned long)hal_vbus_mv());
-    /* Orientation must be known before RECONFIG_N is released (C1/C3): sample CC now. */
+    /* Orientation must be known before READY is released (C1/C3): sample CC now. */
     for (unsigned i = 0; i < USBC_STABLE_SAMPLES; i++) {
         usbc_power_sample(&g.power, hal_cc_mV(PIN_USB_CC1_SENSE), hal_cc_mV(PIN_USB_CC2_SENSE));
         sleep_ms(1);

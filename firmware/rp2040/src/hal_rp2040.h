@@ -30,6 +30,9 @@ void     hal_set_lane_sel(bool lane1);   /* USB_LANE_SEL to the FPGA (0 = lane0/
 uint16_t hal_cc_mV(int pin);          /* ADC read of a CC sense pin (12 bit, 3.3 V ref, no divider) */
 void     hal_led(unsigned which, bool on);   /* 0 = status, 1 = link */
 void     hal_fpga_uart_set_baud(uint32_t baud);
+/* JTAG TCK/TMS/TDI output enable (DirtyJTAG). Honoured only while both FPGA rails are on; the request is
+ * remembered and re-applied when the rails return (C3: all FPGA-facing outputs Hi-Z while unpowered). */
+void     hal_jtag_oe(bool en);
 
 extern const sfp_mgmt_ops_t  hal_sfp_ops;
 extern const fpga_ctrl_ops_t hal_fpga_ops;

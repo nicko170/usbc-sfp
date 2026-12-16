@@ -42,13 +42,19 @@ static void od_set(int pin, bool low) {
 
 static bool rd(int pin, bool dflt) { return pin < 0 ? dflt : gpio_get((uint)pin); }
 
+static bool rail_up[HAL_FPGA_RAILS];
+static bool flash_requested, jtag_requested;
+
 uint32_t hal_millis(void) { return to_ms_since_boot(get_absolute_time()); }
 
 static uint32_t ms_cb(void *ctx) { (void)ctx; return hal_millis(); }
 
 void hal_init(void) {
-    /* SFP: fail safe first — laser off, rate low, cage power off */
-    out_init(PIN_SFP_TX_DISABLE, true);
+    rail_up[0] = rail_up[1] = false;
+    flash_requested = jtag_requested = false;
+    /* SFP: fail safe first — laser off, rate low, cage power off. TX_DISABLE stays Hi-Z (laser off via the
+     * board's 4.7k pull-up to 3V3_SFP) until the module is admitted. */
+    in_init(PIN_SFP_TX_DISABLE, false);
     out_init(PIN_SFP_RS0, false);
     out_init(PIN_SFP_RS1, false);
     out_init(PIN_PWR_EN_SFP, false);
@@ -84,7 +90,7 @@ void hal_init(void) {
 
     out_init(PIN_LED_STATUS, false);
     out_init(PIN_LED_LINK, false);
-    out_init(PIN_USB_LANE_SEL, false);
+    in_init(PIN_USB_LANE_SEL, false);   /* Hi-Z until the FPGA rails are up (C3) */
 
     adc_init();
     adc_gpio_init(PIN_USB_CC1_SENSE);
@@ -92,12 +98,54 @@ void hal_init(void) {
     if (PIN_VBUS_SENSE >= 26) adc_gpio_init(PIN_VBUS_SENSE);
 }
 
+/* ---- FPGA-facing outputs (C3): driven only while BOTH FPGA rails are on, so nothing back-powers an
+ * unpowered FPGA; the flash lines only inside the AUX-on / CORE-off window (DS981 Table 3-10 hot-socket
+ * Hi-Z). Rail state is tracked here because every rail change goes through fpga_rail(). */
+static bool fpga_io_live(void)     { return rail_up[0] && rail_up[1]; }
+static bool flash_window_open(void) { return rail_up[0] && !rail_up[1]; }
+
 static bool lane_sel_level;
+static void lane_sel_apply(void) {
+    if (PIN_USB_LANE_SEL < 0) return;
+    if (fpga_io_live()) {
+        gpio_put((uint)PIN_USB_LANE_SEL, lane_sel_level);
+        gpio_set_dir((uint)PIN_USB_LANE_SEL, GPIO_OUT);
+    } else {
+        in_init(PIN_USB_LANE_SEL, false);
+    }
+}
 void hal_set_lane_sel(bool lane1) {
     lane_sel_level = lane1;
-    if (PIN_USB_LANE_SEL >= 0) gpio_put((uint)PIN_USB_LANE_SEL, lane1);
+    lane_sel_apply();
 }
-static void fpga_pre_release(void *ctx) { (void)ctx; hal_set_lane_sel(lane_sel_level); }   /* re-assert */
+static void fpga_pre_release(void *ctx) { (void)ctx; lane_sel_apply(); }   /* re-assert */
+
+#define JTAG_OUT_MASK ((1u << PIN_JTAG_TCK) | (1u << PIN_JTAG_TMS) | (1u << PIN_JTAG_TDI))
+static void jtag_apply(void) {
+    if (jtag_requested && fpga_io_live()) gpio_set_dir_out_masked(JTAG_OUT_MASK);
+    else gpio_set_dir_in_masked(JTAG_OUT_MASK);
+}
+void hal_jtag_oe(bool en) { jtag_requested = en; jtag_apply(); }
+
+static void flash_pins_apply(void) {
+    if (flash_requested && flash_window_open()) {
+        gpio_put(PIN_FLASH_CS_N, 1);
+        gpio_set_dir(PIN_FLASH_CS_N, GPIO_OUT);
+        gpio_set_function(PIN_FLASH_SCK, GPIO_FUNC_SPI);
+        gpio_set_function(PIN_FLASH_MOSI, GPIO_FUNC_SPI);
+        gpio_set_function(PIN_FLASH_MISO, GPIO_FUNC_SPI);
+    } else {
+        in_init(PIN_FLASH_SCK, false);
+        in_init(PIN_FLASH_MOSI, false);
+        in_init(PIN_FLASH_MISO, false);
+        in_init(PIN_FLASH_CS_N, false);
+    }
+}
+
+static void uart_tx_apply(void) {
+    if (fpga_io_live()) gpio_set_function(PIN_FPGA_UART_TX, GPIO_FUNC_UART);
+    else in_init(PIN_FPGA_UART_TX, false);
+}
 
 uint32_t hal_vbus_mv(void) {
     if (PIN_VBUS_SENSE < 26) return 0;
@@ -135,6 +183,7 @@ void hal_scratch_write(unsigned idx, uint32_t v) { watchdog_hw->scratch[idx] = v
 
 void hal_fpga_uart_set_baud(uint32_t baud) { uart_set_baudrate(FPGA_UART, baud); }
 
+
 /* ---- SFP ---- */
 static int sfp_i2c_read(void *ctx, uint8_t addr7, uint8_t off, uint8_t *buf, size_t len) {
     (void)ctx;
@@ -157,7 +206,17 @@ static int sfp_i2c_write(void *ctx, uint8_t addr7, uint8_t off, const uint8_t *b
 static bool sfp_mod_abs(void *ctx)  { (void)ctx; return rd(PIN_SFP_MOD_ABS, true); }
 static bool sfp_tx_fault(void *ctx) { (void)ctx; return rd(PIN_SFP_TX_FAULT, false); }
 static bool sfp_rx_los(void *ctx)   { (void)ctx; return rd(PIN_SFP_RX_LOS, true); }
-static void sfp_tx_dis(void *ctx, bool d) { (void)ctx; if (PIN_SFP_TX_DISABLE >= 0) gpio_put(PIN_SFP_TX_DISABLE, d); }
+/* 4.7k pull-up to 3V3_SFP on the board: disable = Hi-Z (the pull-up asserts TX_DISABLE), enable = drive low. */
+static void sfp_tx_dis(void *ctx, bool d) {
+    (void)ctx;
+    if (PIN_SFP_TX_DISABLE < 0) return;
+    if (d) {
+        in_init(PIN_SFP_TX_DISABLE, false);
+    } else {
+        gpio_put((uint)PIN_SFP_TX_DISABLE, 0);
+        gpio_set_dir((uint)PIN_SFP_TX_DISABLE, GPIO_OUT);
+    }
+}
 static void sfp_rs(void *ctx, bool rs0, bool rs1) {
     (void)ctx;
     if (PIN_SFP_RS0 >= 0) gpio_put(PIN_SFP_RS0, rs0);
@@ -175,9 +234,16 @@ const sfp_mgmt_ops_t hal_sfp_ops = {
 static void fpga_rail(void *ctx, unsigned rail, bool on) {
     (void)ctx;
     int pin = rail == 0 ? PIN_PWR_EN_AUX : PIN_PWR_EN_CORE;
-    if (rail == 0 && !on) in_init(PIN_FPGA_UART_TX, false);   /* don't back-power an unpowered bank */
+    if (rail >= HAL_FPGA_RAILS) return;
+    if (!on) {                 /* outputs go Hi-Z BEFORE a rail drops (no back-powering) ... */
+        rail_up[rail] = false;
+        lane_sel_apply(); jtag_apply(); uart_tx_apply(); flash_pins_apply();
+    }
     if (pin >= 0) gpio_put((uint)pin, on);
-    if (rail == 0 && on) gpio_set_function(PIN_FPGA_UART_TX, GPIO_FUNC_UART);
+    if (on) {                  /* ... and are driven only after the rails are up */
+        rail_up[rail] = true;
+        lane_sel_apply(); jtag_apply(); uart_tx_apply(); flash_pins_apply();
+    }
 }
 bool hal_power_good(void *ctx) { (void)ctx; return rd(PIN_PWR_PG, true); }
 bool hal_fpga_done(void *ctx)  { (void)ctx; return rd(PIN_FPGA_DONE, false); }
@@ -185,20 +251,11 @@ bool hal_fpga_ready(void *ctx) { (void)ctx; return rd(PIN_FPGA_READY, false); }
 static void fpga_reconfig_low(void *ctx, bool low) { (void)ctx; od_set(PIN_FPGA_RECONFIG_N, low); }
 static void fpga_ready_low(void *ctx, bool low)    { (void)ctx; od_set(PIN_FPGA_READY, low); }
 
+/* Only inside the AUX-on / CORE-off window; otherwise the request is remembered but the pins stay Hi-Z. */
 static void fpga_flash_bus(void *ctx, bool own) {
     (void)ctx;
-    if (own) {
-        gpio_put(PIN_FLASH_CS_N, 1);
-        gpio_set_dir(PIN_FLASH_CS_N, GPIO_OUT);
-        gpio_set_function(PIN_FLASH_SCK, GPIO_FUNC_SPI);
-        gpio_set_function(PIN_FLASH_MOSI, GPIO_FUNC_SPI);
-        gpio_set_function(PIN_FLASH_MISO, GPIO_FUNC_SPI);
-    } else {
-        in_init(PIN_FLASH_SCK, false);
-        in_init(PIN_FLASH_MOSI, false);
-        in_init(PIN_FLASH_MISO, false);
-        in_init(PIN_FLASH_CS_N, false);
-    }
+    flash_requested = own;
+    flash_pins_apply();
 }
 
 const uint16_t hal_fpga_rail_settle_ms[HAL_FPGA_RAILS] = { 5, 5 };
