@@ -626,7 +626,7 @@ def render_views(pcb_info: dict | None) -> list:
     if b.get("has_outline"):
         cx = b["outline"][0] + b["outline"][2] / 2
         for f in pcb_info.get("footprints", []):
-            if f["ref"].upper().startswith("J") and re.search(r"sfp|74441", f["fpid"] + " " + f["value"], re.I):
+            if f["ref"].upper().startswith("J") and re.search(r"sfp|74441", f["fpid"].split(":")[-1] + " " + f["value"], re.I):
                 sfp_left = f["x"] < cx
                 break
     near_sfp, near_usb = ("-50,0,145", "-50,0,-35") if sfp_left else ("-50,0,-35", "-50,0,145")

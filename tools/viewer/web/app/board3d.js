@@ -107,7 +107,7 @@ export function create(root, app) {
     inner: new THREE.MeshStandardMaterial({ color: 0xb87545, metalness: 1, roughness: 0.42 }),
     enig: new THREE.MeshStandardMaterial({ color: 0xe8c370, metalness: 1, roughness: 0.2 }),
     silk: new THREE.MeshStandardMaterial({ color: 0xf2f2ec, roughness: 0.72, metalness: 0 }),
-    mask: new THREE.MeshPhysicalMaterial({ color: MASKS.green, roughness: 0.42, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35, transparent: true, opacity: 0.93 }),
+    mask: new THREE.MeshPhysicalMaterial({ color: MASKS.green, roughness: 0.42, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.45, transparent: true, opacity: 0.93 }),
     fr4: new THREE.MeshStandardMaterial({ color: 0x5c5438, roughness: 0.85, metalness: 0, transparent: true, opacity: 1 }),
   };
   M.mask.depthWrite = true;
@@ -202,6 +202,8 @@ export function create(root, app) {
       board = { cx: (all.min.x + all.max.x) / 2, cy: (all.min.z + all.max.z) / 2, w: all.max.x - all.min.x, h: all.max.z - all.min.z, t: thick, ymid: (all.min.y + all.max.y) / 2 };
     }
     world.position.set(-board.cx, -board.ymid, -board.cy);
+    world.updateMatrixWorld(true);
+    { const sph = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere()); board.r = sph.radius; board.center = sph.center; }
 
     for (const [ref, c] of comps) {
       box.setFromObject(c.obj);
@@ -244,6 +246,7 @@ export function create(root, app) {
       maskColor = MASKS[mc] ? mc : /^#/.test(mc) ? mc.slice(0, 7) : 'green';
     }
     setMask(maskColor);
+    resize();
     if (!camera.userData.placed) { preset('iso-front', true); camera.userData.placed = true; }
     if (selected) select(app.selection);
     dirty = true;
@@ -297,6 +300,11 @@ export function create(root, app) {
       comps.set(v.ref, { obj: holder, side: v.side, baseY: holder.position.y, unit: 1 });
     }
     state.components = comps.size;
+    world.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(model);
+    for (const h of world.children) if (h.userData.vrml) bb.expandByObject(h);
+    { const sph = bb.getBoundingSphere(new THREE.Sphere()); board.r = sph.radius; board.center = sph.center; }
+    if (!userMoved && currentPreset) preset(currentPreset, true);
     buildPanel();
     applyVisibility();
     applyExplode();
@@ -405,16 +413,21 @@ export function create(root, app) {
 
   // ---------------------------------------------------------------- camera presets
   function edgeDir(re) {
+    // the board edge nearest to (or overhung by) the connector's footprint
+    const o = app.data?.pcb?.board?.outline;
+    let best = null; // over all matching connectors (a cage overhangs its edge more than its host connector)
     for (const f of app.data?.pcb?.footprints || []) {
       const c = app.comps.get(f.ref);
-      const hay = `${f.fpid} ${f.value} ${c?.description || ''} ${c?.mpn || ''}`;
-      if (re.test(hay) && /^J/i.test(f.ref)) {
-        const dx = f.x - board.cx, dy = f.y - board.cy;
-        // snap to the nearest board edge direction
-        return Math.abs(dx) / board.w > Math.abs(dy) / board.h ? new THREE.Vector3(Math.sign(dx) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(dy) || 1);
-      }
+      const hay = `${f.fpid.split(':').pop()} ${f.value} ${c?.description || ''} ${c?.mpn || ''}`; // not the library name
+      if (!re.test(hay) || !/^J/i.test(f.ref) || !o) continue;
+      const [bx, by, bw, bh] = f.bbox;
+      const gaps = [
+        [bx - o[0], new THREE.Vector3(-1, 0, 0)], [o[0] + o[2] - (bx + bw), new THREE.Vector3(1, 0, 0)],
+        [by - o[1], new THREE.Vector3(0, 0, -1)], [o[1] + o[3] - (by + bh), new THREE.Vector3(0, 0, 1)],
+      ];
+      for (const g of gaps) if (!best || g[0] < best[0]) best = g;
     }
-    return null;
+    return best ? best[1] : null;
   }
   function sfpDir() { return edgeDir(/sfp|74441/i) || new THREE.Vector3(1, 0, 0); }
   function usbDir() { return edgeDir(/usb.?c|type.?c|105450|USB_C/i) || sfpDir().clone().negate(); }
@@ -424,10 +437,11 @@ export function create(root, app) {
     // distance that fits the board's bounding sphere in the narrower field of view (portrait phones too)
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const r = 0.5 * Math.hypot(board.w, board.h, 6);
-    const d = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 0.92;
+    const r = board.r || 0.5 * Math.hypot(board.w, board.h, 6);
+    const d = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 0.95;
     const portrait = camera.aspect < 0.9 && board.w > board.h;
     const target = new THREE.Vector3(0, 0, 0);
+    const ctr = board.center ? new THREE.Vector3(board.center.x, 0, board.center.z) : new THREE.Vector3();
     let pos;
     const elev = (dir, deg, yaw, dist) => {
       const v = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw));
@@ -437,17 +451,19 @@ export function create(root, app) {
     switch (name) {
       case 'top': pos = portrait ? new THREE.Vector3(0.001, d * 0.62, 0) : new THREE.Vector3(0, d, 0.001); break;
       case 'bottom': pos = portrait ? new THREE.Vector3(0.001, -d * 0.62, 0) : new THREE.Vector3(0, -d, -0.001); break;
-      case 'iso-front': pos = elev(sfpDir(), 36, -38, d); break;
-      case 'iso-rear': pos = elev(usbDir(), 36, -38, d); break;
+      case 'iso-front': pos = elev(sfpDir(), portrait ? 42 : 36, portrait ? -14 : -38, d); break;
+      case 'iso-rear': pos = elev(usbDir(), portrait ? 42 : 36, portrait ? -14 : -38, d); break;
       case 'sfp': { const dir = sfpDir(); pos = elev(dir, 14, 0, R * 0.95); target.copy(dir).multiplyScalar(dir.x ? board.w * 0.3 : board.h * 0.3); pos.add(target); break; }
       case 'usb': { const dir = usbDir(); pos = elev(dir, 14, 0, R * 0.95); target.copy(dir).multiplyScalar(dir.x ? board.w * 0.3 : board.h * 0.3); pos.add(target); break; }
       default: return;
     }
+    if (name !== 'sfp' && name !== 'usb') { pos.add(ctr); target.add(ctr); }
     flyTo(pos, target, instant);
     currentPreset = name;
+    userMoved = false;
     for (const b of viewsDock.querySelectorAll('button[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === name));
   }
-  let currentPreset = null;
+  let currentPreset = null, userMoved = false;
 
   function flyTo(pos, target, instant) {
     if (instant || reduceMotion) {
@@ -458,11 +474,16 @@ export function create(root, app) {
 
   function frameBox(b3, zoom = 3.2) {
     const c = b3.getCenter(new THREE.Vector3());
-    const size = Math.max(4, b3.getSize(new THREE.Vector3()).length());
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const minFov = Math.min(vfov, 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect));
+    // distance that shows about zoom/1.6 part-diameters of context in the narrower field of view
+    const radius = Math.max(3, b3.getSize(new THREE.Vector3()).length() / 2);
+    const dist = (radius / Math.sin(minFov / 2)) * (zoom / 1.6);
     const dir = camera.position.clone().sub(controls.target).normalize();
     if (Math.abs(dir.y) < 0.25) dir.y = 0.6;
     dir.normalize();
-    flyTo(c.clone().add(dir.multiplyScalar(size * zoom)), c, false);
+    flyTo(c.clone().add(dir.multiplyScalar(dist)), c, false);
+    userMoved = true;
   }
 
   // ---------------------------------------------------------------- selection
@@ -771,12 +792,14 @@ export function create(root, app) {
     if (sheetH) camera.setViewOffset(r.width, r.height, 0, sheetH / 2, r.width, r.height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    if (!userMoved && currentPreset && model && !tween) preset(currentPreset, true);
     for (const o of overlay.children) if (o.material?.isLineMaterial) o.material.resolution.set(r.width, r.height);
     dirty = true;
   }
   new ResizeObserver(resize).observe(root);
   addEventListener('resize', resize);
   controls.addEventListener('change', () => { dirty = true; });
+  controls.addEventListener('start', () => { userMoved = true; });
 
   let raf = 0;
   function loop(now) {
