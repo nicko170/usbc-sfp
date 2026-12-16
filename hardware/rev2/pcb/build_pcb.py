@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Generate opensfp_rev2.kicad_pcb from the schematic netlist and the layout data (MIT).
+
+Stages (each re-run from scratch, nothing is edited by hand):
+  1. outline + stackup                     pcb/outline.py
+  2. footprints from the netlist           pcb/netimport.py   (keeps schematic parity)
+  3. placement                             pcb/placement.yaml, pcb/place.py
+  4. BGA fan-out                           pcb/fanout.py
+  5. high-speed routes                     pcb/routes.yaml, pcb/route_hs.py
+  6. planes / zones                        pcb/zones.py
+  7. low-speed routes (Freerouting SES)    pcb/freeroute.sh -> pcb/freerouted.ses (imported if present)
+
+  build_pcb.py [--upto STAGE] [--out PATH]
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import pcbnew
+
+HW = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(HW / "pcb"), str(HW / "scripts")]
+
+import netimport  # noqa: E402
+import outline  # noqa: E402
+import place  # noqa: E402
+
+PCB = HW / "opensfp_rev2.kicad_pcb"
+STAGES = ["outline", "footprints", "place", "fanout", "hs", "zones", "lowspeed"]
+
+
+def build(upto="lowspeed", out=PCB):
+    n = STAGES.index(upto)
+    board = pcbnew.NewBoard(str(out))
+    outline.setup(board)
+    fps = {}
+    if n >= 1:
+        fps, _ = netimport.populate(board, netimport.export_netlist())
+    if n >= 2:
+        place.apply(board, fps)
+        import silk
+        silk.apply(board, fps, silk.board_labels)
+    if n >= 3:
+        import fanout
+        fanout.apply(board, fps)
+    if n >= 4:
+        import route_hs
+        route_hs.apply(board, fps)
+    if n >= 5:
+        import zones
+        zones.apply(board, fps)
+    if n >= 6:
+        import lowspeed
+        lowspeed.apply(board, fps)
+    if n >= 5:
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    pcbnew.SaveBoard(str(out), board)
+    outline.patch_stackup(out)
+    return out
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--upto", default="lowspeed", choices=STAGES)
+    ap.add_argument("--out", default=str(PCB))
+    a = ap.parse_args()
+    print(build(a.upto, Path(a.out)))

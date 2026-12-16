@@ -53,3 +53,8 @@
 
 (rule "JLC silk to pad"
 	(constraint silk_clearance (min 0.15mm)))
+
+# The SFP+ host connector sits inside the cage by design (shared origin, TE 2007194 / Molex 74441 layout).
+(rule "SFP connector inside cage"
+	(condition "A.Reference == 'J501' && B.Reference == 'J502'")
+	(constraint courtyard_clearance (min -50mm)))

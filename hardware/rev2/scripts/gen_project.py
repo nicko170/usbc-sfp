@@ -77,7 +77,7 @@ def build():
         "solder_mask_to_copper_clearance": 0.0, "use_height_for_length_calcs": True,
     }
     ds["rule_severities"] = {"lib_footprint_mismatch": "ignore", "lib_footprint_issues": "ignore",
-                             "silk_overlap": "ignore", "silk_over_copper": "warning",
+                             "silk_overlap": "error", "silk_over_copper": "error",
                              "text_height": "warning", "text_thickness": "warning"}
     pro["schematic"] = {"meta": {"version": 1}, "legacy_lib_dir": "", "legacy_lib_list": []}
     pro["erc"] = {"meta": {"version": 0}, "pin_map": [], "rule_severities": {}}

@@ -352,7 +352,7 @@ def _fp_ti_sot23_6(name, row, src):
     fp.line(-0.8, -1.05, -0.4, -1.45, "F.Fab", 0.1)
     fp.line(-0.2, -1.56, 0.2, -1.56, "F.SilkS", 0.12)
     fp.line(-0.2, 1.56, 0.2, 1.56, "F.SilkS", 0.12)
-    fp.poly([(-row / 2 - 0.3, -1.6), (-row / 2 + 0.3, -1.6), (-row / 2, -1.35)], "F.SilkS")  # pin-1
+    fp.poly([(-row / 2 - 0.3, -1.85), (-row / 2 + 0.3, -1.85), (-row / 2, -1.6)], "F.SilkS")  # pin-1 (0.35 clear of pad 1)
     fp.rect(-row / 2 - 0.8, -1.75, row / 2 + 0.8, 1.75, "F.CrtYd", 0.05)
     fp.text("${REFERENCE}", 0, 0, "F.Fab", 0.5, rot=90)
     return fp
@@ -518,6 +518,14 @@ def main():
             models[fpn] = (f"{MODEL_VAR}/{dst}", off, rot)
     models[P.FP_DQA] = ("${KICAD9_3DMODEL_DIR}/Package_SON.3dshapes/USON-10_2.5x1.0mm_P0.5mm.step",
                         (0, 0, 0), (0, 0, 0))
+    # edge parts: generated models drawn in footprint coordinates (gen_models.py) -- the EasyEDA
+    # USB-C/SFP STEPs looked reversed in the 3D viewer and no correct cage model exists (2026-12-16)
+    import gen_models
+    gen_models.OUT = shapes
+    gen_models.main()
+    models[P.FP_USBC] = (f"{MODEL_VAR}/Molex_105450-0101_gen.wrl", (0, 0, 0), (0, 0, 0))
+    models[P.FP_SFP] = (f"{MODEL_VAR}/Molex_74441-0010_gen.wrl", (0, 0, 0), (0, 0, 0))
+    models[P.FP_CAGE] = (f"{MODEL_VAR}/TE_2007194_cage_gen.wrl", (0, 0, 0), (0, 0, 0))
     # USB-C: KiCad's stock footprint is correct (checked against Molex SD-105450-001) but KiCad
     # ships no 3D model for it, so copy it verbatim and attach the EasyEDA model.
     usbc = open(os.path.join(KICAD_FP, "Connector_USB.pretty", P.FP_USBC + ".kicad_mod")).read()
