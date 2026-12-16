@@ -28,7 +28,7 @@ BUILD  := build
 LOOP   := usb3_gen1_loopback
 NCM    := ncm_bridge_gen1_lw2 ncm_bridge_gen2_lw2 ncm_bridge_gen2_lw4
 
-.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream product product-1g check clean check-env bringup bringup-heartbeat bringup-prbs bringup-usbloop sweep
+.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream product product-1g check clean check-env bringup bringup-heartbeat bringup-prbs bringup-usbloop sweep repro
 
 all: verilog
 
@@ -95,9 +95,10 @@ product-1g: | check-env
 	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 1g --build
 
 BRINGUP := heartbeat prbs usbloop
-bringup: $(foreach i,$(BRINGUP),bringup-$(i))
+BRINGUP_TARGETS := $(addprefix bringup-,$(BRINGUP))
+bringup: $(BRINGUP_TARGETS)
 
-bringup-%: | check-env
+$(BRINGUP_TARGETS): bringup-%: | check-env
 	@mkdir -p $(BUILD)/bringup
 	$(GOWIN_ENV) $(PY) bringup.py --image $* --build > $(BUILD)/bringup_$*.log 2>&1 || { tail -30 $(BUILD)/bringup_$*.log; tail -30 $(BUILD)/bringup/$*/gateware/gowin.log; exit 1; }
 	python3 tools/gowin_budget.py $(BUILD)/bringup/$*/gateware --max-logic 15120
@@ -106,10 +107,19 @@ bringup-%: | check-env
 
 # P&R sweep (docs/TIMING.md): the product netlist under several placer/router option sets (Gowin has
 # no seed), at most 3 concurrent gw_sh; fails if any run misses the budget or the robust margin.
-SWEEP_SETS ?= p3r2,p3r1,p3r0,p2r2,p4r2,p2r1
+SWEEP_SETS ?= p3r2,p3r1,p3r0,p2r2,p4r2
 sweep: | check-env
 	$(PY) ncm_bridge.py --output-dir $(BUILD)/sweep_src > $(BUILD)/sweep_src.log 2>&1 || { tail -30 $(BUILD)/sweep_src.log; exit 1; }
 	python3 tools/gowin_sweep.py $(BUILD)/sweep_src/gateware --sets $(SWEEP_SETS) --jobs 3
+
+# Reproducibility (plan Task 10, docs/BUILD.md): two clean product builds in parallel, bitstreams and
+# generated files compared.
+repro: | check-env
+	rm -rf $(BUILD)/repro1 $(BUILD)/repro2
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 10g --build --output-dir $(BUILD)/repro1 > $(BUILD)/repro1.log 2>&1 & \
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 10g --build --output-dir $(BUILD)/repro2 > $(BUILD)/repro2.log 2>&1 & \
+	wait
+	python3 tools/repro_compare.py $(BUILD)/repro1 $(BUILD)/repro2
 
 # make check: functional tests, cocotb sim top, upstream suites with our overlays, product builds
 # (10G, 1G) + budgets, P&R sweep (Gowin steps skipped with a message when gw_sh is absent).

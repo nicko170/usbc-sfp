@@ -33,7 +33,7 @@ class TestBringupDocs(unittest.TestCase):
             target, out = OUTPUTS[n]
             self.assertIn(f"`make -C fpga/rev2 {target}`", img)
             self.assertIn(out, img)
-        self.assertIn("bringup-%:", mk)
+        self.assertIn("$(BRINGUP_TARGETS): bringup-%:", mk)
         self.assertIn("cp $(BUILD)/bringup/$*/gateware/impl/pnr/project.fs $(BUILD)/bringup/$*.fs", mk)
 
 class TestBringupElaborate(unittest.TestCase):
