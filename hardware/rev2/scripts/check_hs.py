@@ -80,6 +80,8 @@ class Board:
         self.tracks = {}
         self.vias = {}
         for t in self.b.GetTracks():
+            if not t.IsLocked():     # the channel is the locked copper of route_hs/fanout; the low-speed router
+                continue             # only adds unlocked stubs (lane-3 test pads, refclk-1 DNP) to HS nets
             d = self.vias if t.GetClass() == "PCB_VIA" else self.tracks
             d.setdefault(t.GetNetname(), []).append(t)
         self.fills = {}

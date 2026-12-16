@@ -48,20 +48,24 @@ LCOST = [1.25, 1.0, 1.6, 1.0]  # keep F.Cu for the GND pour, L4 for its GND fill
 VIA_COST = 24.0               # cells (1.2 mm of track)
 EDGE = 0.3
 PROX, PROX_COST = 0.6, 2.0    # pin surroundings other nets pay extra for (leave escape room)
+REPAIR_ITERS, REPAIR_MAX_NETS = 40, 8
+BLAME = 0.25                  # a connection blocks a lost one if its copper is this close to the ideal path
 ESC_LEN = 1.0                 # reserved radial escape from each BGA fan-out via
 SPOKE_ROOM = 0.6              # inner-layer free ring around GND THT pads (thermal spokes)
 PLANE_ID = -2                 # prox marker: inside the L4 CORE plane (In3 tracks pay PROX_COST)
+DEBUG = False
 SOFT = 30.0                   # probe cost per cell of another router net (rip-up search)
 MAX_RIP = 6                   # a net ripped this often is no longer ripped
 HOLE_TRK, PTH_TRK, HOLE_HOLE = 0.2, 0.28, 0.25
+BGA_CLR, BGA_HOLE = 0.075, 0.1   # DRU rules inside BGA_FANOUT (copper, via hole to copper)
 CAGE_FCU = (0.0, 0.0, 43.1, 17.15)
 BGA = (47.55, 5.75, 54.45, 12.65)
 OUT = HW / "pcb" / "gridrouted.json"
 BLOCK = -1
 # KiCad netclass clearances (scripts/gen_project.py) where they differ from the DSN's uniform 0.15
 KICAD_CLR = {"pwr": 0.1, "sig": 0.1}
-SIGFIRST = {"sig": 0, "hs": 0, "usb2": 0, "pwr": 0, "pwr_hi": 0, "pwr_core": 0}   # (signals-first tried: worse)
-RANK = {"pwr_core": 0, "pwr_hi": 1, "pwr": 2, "usb2": 3, "hs": 3, "sig": 4}
+SIGFIRST = {"pwr_l4": 0, "sig": 0, "hs": 0, "hs_usb": 0, "usb2": 0, "pwr": 0, "pwr_hi": 0, "pwr_core": 0}   # (signals-first tried: worse)
+RANK = {"hs_usb": 3, "pwr_core": 0, "pwr_hi": 1, "pwr": 2, "usb2": 3, "hs": 3, "sig": 4}
 
 
 def _mkclass(c):
@@ -75,11 +79,29 @@ CLASSES = {c[0]: _mkclass(c) for c in dsn_export.ROUTE_CLASSES}
 # fall-back for the high-current class where 0.35 mm does not fit (USB-C VBUS pads at 0.5 mm pitch): a 0.3 mm
 # neck, still outer layers only
 CLASSES["pwr_neck"] = dict(CLASSES["pwr_hi"], name="pwr_neck", w=0.3)
-FALLBACK = {"pwr": ["sig"], "hs": ["sig"], "usb2": ["sig"], "pwr_hi": ["pwr_neck"], "pwr_core": ["pwr_hi"]}
+# BGA escape: 0.09 mm track, 0.075 mm clearance on L3 (DRU BGA_FANOUT rules), only from an island inside the
+# ball field out to open space (1.2-2 mm outside the field); the normal class takes over from there
+CLASSES["bga"] = dict(name="bga", w=0.09, clr=0.075, vr=0.125, vh=0.075, vd=0.25, drill=0.15, allow=[0, 1, 0, 0],
+                      margin=0.0)     # 0.09 mm: also legal once outside the area; passes between 0.5 mm-pitch VIPs
+CLASSES["hs_usb"] = dict(CLASSES["hs"], name="hs_usb", w=0.14, clr=0.15)
+# last resort for the high-current classes: a 1.7 mm trace on L4 (0.5 oz; IPC-2221B 10 C: 1.06 A) outside the
+# CORE / AQ polygons
+CLASSES["pwr_l4"] = dict(CLASSES["pwr_hi"], name="pwr_l4", w=1.7, allow=[0, 0, 1, 0])
+FALLBACK = {"pwr": ["sig"], "hs": ["sig"], "hs_usb": ["sig"], "usb2": ["sig"], "pwr_hi": ["pwr_neck", "pwr_l4"], "pwr_core": ["pwr_hi", "pwr_l4"]}
+
+
+def in_bga(x, y):
+    """inside the BGA_FANOUT rule area (pcb/zones.bga_area: ball field + 0.3 mm)"""
+    x0, y0, x1, y1 = BGA
+    return x0 - 0.05 <= x <= x1 + 0.05 and y0 - 0.05 <= y <= y1 + 0.05
 
 
 def cls_of(net):
-    return CLASSES[dsn_export.route_class(net)[0]] if net else CLASSES["sig"]
+    if not net:
+        return CLASSES["sig"]
+    if net.rsplit("/", 1)[-1].startswith("USB_SS_"):      # KiCad USB_SS netclass clearance is 0.15 mm
+        return CLASSES["hs_usb"]
+    return CLASSES[dsn_export.route_class(net)[0]]
 
 
 def mm(v):
@@ -218,12 +240,13 @@ class Router:
         item.TransformShapeToPolygon(sps, LID[layer], pcbnew.FromMM(g), pcbnew.FromMM(0.002), pcbnew.ERROR_OUTSIDE)
         return sps_polys(sps)
 
-    def _add_copper(self, item, nid, clr_item, layers, polys_at=None):
-        """pre-existing copper of one item (on `layers`) into every class raster"""
+    def _add_copper(self, item, nid, clr_item, layers, polys_at=None, bga=False):
+        """pre-existing copper of one item (on `layers`) into every class raster; inside the BGA_FANOUT area
+        the DRU's 0.075 mm copper / 0.1 mm hole clearances replace the netclass ones"""
         for kname, k in CLASSES.items():
-            c = max(clr_item, k["clr"])
-            gt = c + k["w"] / 2 + MARGIN
-            gv = max(c + k["vr"], k["vh"] + HOLE_TRK) + MARGIN
+            c = BGA_CLR if bga else max(clr_item, k["clr"])
+            gt = c + k["w"] / 2 + k.get("margin", MARGIN)
+            gv = max(c + k["vr"], k["vh"] + (BGA_HOLE if bga else HOLE_TRK)) + k.get("margin", MARGIN)
             for L in layers:
                 if L in RL:
                     for poly in (polys_at(L, gt) if polys_at else self._grow(item, L, gt)):
@@ -237,13 +260,13 @@ class Router:
                                 mark(self.fixed[kname][RL.index(L2)], poly_mask(poly), nid)
                     break
 
-    def _add_hole(self, x, y, hr, nid, plated):
+    def _add_hole(self, x, y, hr, nid, plated, bga=False):
         for kname, k in CLASSES.items():
-            rt = hr + (PTH_TRK if plated else HOLE_TRK) + k["w"] / 2 + MARGIN
+            rt = hr + (BGA_HOLE if bga else (PTH_TRK if plated else HOLE_TRK)) + k["w"] / 2 + k.get("margin", MARGIN)
             for li in range(NL):
                 mark(self.fixed[kname][li], poly_mask(circle_pts(x, y, rt)), nid)
-            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vh"] + HOLE_HOLE + MARGIN)), BLOCK)
-            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vr"] + HOLE_TRK + MARGIN)), nid)
+            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vh"] + HOLE_HOLE + k.get("margin", MARGIN))), BLOCK)
+            mark(self.vfixed[kname], poly_mask(circle_pts(x, y, hr + k["vr"] + HOLE_TRK + k.get("margin", MARGIN))), nid)
 
     def _build(self):
         b = self.b
@@ -256,7 +279,7 @@ class Router:
                     continue
                 nid = self._item_id(p.GetNetCode())
                 layers = [L for L in ALL if p.IsOnLayer(LID[L]) and p.FlashLayer(LID[L])]
-                self._add_copper(p, nid, cls_of(p.GetNetname())["clr"], layers)
+                self._add_copper(p, nid, cls_of(p.GetNetname())["clr"], layers, bga=in_bga(*bxy(p.GetPosition())))
                 for L in layers:
                     if L in RL:
                         for poly in self._grow(p, L, PROX):
@@ -276,17 +299,19 @@ class Router:
             if t.GetClass() == "PCB_VIA":
                 x, y = bxy(t.GetPosition())
                 r = mm(t.GetWidth(pcbnew.F_Cu)) / 2
-                self._add_copper(t, nid, clr, ALL, polys_at=lambda L, g, x=x, y=y, r=r: [circle_pts(x, y, r + g)])
-                self._add_hole(x, y, mm(t.GetDrillValue()) / 2, nid, False)
+                self._add_copper(t, nid, clr, ALL, polys_at=lambda L, g, x=x, y=y, r=r: [circle_pts(x, y, r + g)],
+                                 bga=in_bga(x, y))
+                self._add_hole(x, y, mm(t.GetDrillValue()) / 2, nid, False, bga=in_bga(x, y))
             else:
                 L = pcbnew.BOARD.GetStandardLayerName(t.GetLayer())
                 a, c, r = bxy(t.GetStart()), bxy(t.GetEnd()), mm(t.GetWidth()) / 2
+                bga = in_bga(*a) and in_bga(*c)
                 for kname, k in CLASSES.items():
-                    g = max(clr, k["clr"])
+                    g = BGA_CLR if bga else max(clr, k["clr"])
                     if L in RL:
-                        mark(self.fixed[kname][RL.index(L)], poly_mask(capsule_pts(a, c, r + g + k["w"] / 2 + MARGIN)),
+                        mark(self.fixed[kname][RL.index(L)], poly_mask(capsule_pts(a, c, r + g + k["w"] / 2 + k.get("margin", MARGIN))),
                              nid)
-                    gv = max(g + k["vr"], k["vh"] + HOLE_TRK) + MARGIN
+                    gv = max(g + k["vr"], k["vh"] + (BGA_HOLE if bga else HOLE_TRK)) + k.get("margin", MARGIN)
                     mark(self.vfixed[kname], poly_mask(capsule_pts(a, c, r + gv)), nid)
         areas = [z for z in b.Zones() if z.GetIsRuleArea() and not z.GetZoneName().startswith("ACVOID_")]
         for fp in b.GetFootprints():
@@ -330,6 +355,7 @@ class Router:
             poly = [bxy(ol.CVertex(i)) for i in range(ol.TotalVertices())]
             if z.GetNetname() == "0V9_CORE":    # big plane: tracks may cut through it, at a price
                 paint_val(self.prox[RL.index("In3.Cu")], poly_mask(poly), PLANE_ID)
+                mark(self.fixed["pwr_l4"][RL.index("In3.Cu")], poly_mask(poly), BLOCK)   # not 1.7 mm wide ones
                 continue
             for kname, k in CLASSES.items():
                 x0, y0, mk = poly_mask(poly)
@@ -381,6 +407,8 @@ class Router:
             uy = (1 if y > y1 else -1) if dy > 0 else 0
             n = math.hypot(ux, uy)
             end = (x + ux * ESC_LEN / n, y + uy * ESC_LEN / n)
+            for li in range(NL):            # other nets keep off the escape vias like off pins
+                mark(self.prox[li], poly_mask(circle_pts(x, y, mm(t.GetWidth(pcbnew.F_Cu)) / 2 + PROX)), t.GetNetCode())
             for kn, k in CLASSES.items():
                 m = poly_mask(capsule_pts((x, y), end, k["w"] / 2 + k["clr"] + MARGIN))
                 for li in range(NL):
@@ -538,20 +566,20 @@ class Router:
         nid = self.netid[net]
         for kn, kk in CLASSES.items():
             g = max(k["clr"], kk["clr"])
-            gv = max(g + kk["vr"], kk["vh"] + HOLE_TRK) + MARGIN
+            gv = max(g + kk["vr"], kk["vh"] + HOLE_TRK) + kk.get("margin", MARGIN)
             for (L, a, c) in segs:
-                mark(self.fixed[kn][RL.index(L)], poly_mask(capsule_pts(a, c, k["w"] / 2 + g + kk["w"] / 2 + MARGIN)),
+                mark(self.fixed[kn][RL.index(L)], poly_mask(capsule_pts(a, c, k["w"] / 2 + g + kk["w"] / 2 + kk.get("margin", MARGIN))),
                      nid)
                 mark(self.vfixed[kn], poly_mask(capsule_pts(a, c, k["w"] / 2 + gv)), nid)
             for (x, y) in vias:
-                m = poly_mask(circle_pts(x, y, max(k["vr"] + g, k["vh"] + HOLE_TRK) + kk["w"] / 2 + MARGIN))
+                m = poly_mask(circle_pts(x, y, max(k["vr"] + g, k["vh"] + HOLE_TRK) + kk["w"] / 2 + kk.get("margin", MARGIN)))
                 for li in range(NL):
                     mark(self.fixed[kn][li], m, nid)
                 mark(self.vfixed[kn], poly_mask(circle_pts(x, y, max(k["vr"] + g + kk["vr"], k["vh"] + HOLE_TRK + kk["vr"],
-                                                                     kk["vh"] + HOLE_TRK + k["vr"]) + MARGIN)), nid)
-                mark(self.vfixed[kn], poly_mask(circle_pts(x, y, k["vh"] + kk["vh"] + HOLE_HOLE + MARGIN)), BLOCK)
+                                                                     kk["vh"] + HOLE_TRK + k["vr"]) + kk.get("margin", MARGIN))), nid)
+                mark(self.vfixed[kn], poly_mask(circle_pts(x, y, k["vh"] + kk["vh"] + HOLE_HOLE + kk.get("margin", MARGIN))), BLOCK)
         rec = self.routes.setdefault(net, {"segs": [], "vias": [], "w": k["w"], "vd": k["vd"], "drill": k["drill"]})
-        rec.setdefault("parts", []).append({"w": k["w"], "vd": k["vd"], "drill": k["drill"], "segs": segs,
+        rec.setdefault("parts", []).append({"cls": k["name"], "w": k["w"], "vd": k["vd"], "drill": k["drill"], "segs": segs,
                                             "vias": vias})
 
 
@@ -619,7 +647,7 @@ def plan(r, board, nets):
     return conns, comps
 
 
-def run(board, only=None):
+def run(board, only=None, rounds=1):
     r = Router(board)
     nets = sorted({p.GetNetname() for p in board.GetPads() if p.GetNetname() and
                    not p.GetNetname().startswith("unconnected-")})
@@ -628,68 +656,225 @@ def run(board, only=None):
     t = time.time()
     conns, comps = plan(r, board, nets)
     print(f"gridroute: {len(conns)} connections planned in {time.time() - t:.0f} s", flush=True)
-    # per net: union-find over islands; group copper = islands + routed copper (flat index lists)
-    parent = {}
-    copper = {}
+    snap = {kn: (r.fixed[kn].copy(), r.vfixed[kn].copy()) for kn in CLASSES}
 
-    def find(key):
-        while parent[key] != key:
-            parent[key] = parent[parent[key]]
-            key = parent[key]
-        return key
-    for net, cs in comps.items():
-        for i, (m, _) in enumerate(cs):
-            parent[(net, i)] = (net, i)
-            copper[(net, i)] = [np.flatnonzero(m)]
+    def route_once(seq, reset=True):
+        if reset:
+            for kn in CLASSES:
+                r.fixed[kn][...] = snap[kn][0]
+                r.vfixed[kn][...] = snap[kn][1]
+            r.routes, r.fails = {}, []
+        # per net: union-find over islands; group copper = islands + routed copper (flat index lists)
+        parent = {}
+        copper = {}
 
-    def mask(key):
-        a = np.zeros((NL, NY, NX), np.uint8)
-        for idx in copper[key]:
-            a.reshape(-1)[idx] = 1
-        return a
-    failed = {}
-    t = time.time()
-    for ci, (key, net, i, j) in enumerate(conns):
-        k = cls_of(net)
-        ga = find((net, i))
-        if j is not None:
-            gb = find((net, j))
-            if ga == gb:
+        def find(key):
+            while parent[key] != key:
+                parent[key] = parent[parent[key]]
+                key = parent[key]
+            return key
+        for net, cs in comps.items():
+            for i, (m, _) in enumerate(cs):
+                parent[(net, i)] = (net, i)
+                copper[(net, i)] = [np.flatnonzero(m)]
+
+        def mask(key):
+            a = np.zeros((NL, NY, NX), np.uint8)
+            for idx in copper[key]:
+                a.reshape(-1)[idx] = 1
+            return a
+        failed, lost = {}, []
+        if reset:
+            occupied.clear()
+        bx0, by0, bx1, by1 = (int(round(v / G)) for v in BGA)
+        outside = np.zeros((NL, NY, NX), np.uint8)       # ring just outside the ball field (BGA escape target)
+        e0, e1 = int(1.2 / G), int(2.0 / G)
+        outside[:, by0 - e1:by1 + e1 + 1, bx0 - e1:bx1 + e1 + 1] = 1
+        outside[:, by0 - e0:by1 + e0 + 1, bx0 - e0:bx1 + e0 + 1] = 0
+        t = time.time()
+        for ci, (key, net, i, j) in enumerate(seq):
+            k = cls_of(net)
+            ga = find((net, i))
+            if j is not None:
+                gb = find((net, j))
+                if ga == gb:
+                    continue
+            src = mask(ga)
+            path, used = None, k
+            for kk in [k] + [CLASSES[f] for f in FALLBACK.get(k["name"], [])]:
+                path = r.find(net, kk, src, dst=mask(gb) if j is not None else None,
+                              plane=r.plane.get(net) if j is None else None)
+                if path:
+                    used = kk
+                    break
+            if not path and j is not None and not src[:, by0:by1 + 1, bx0:bx1 + 1].any():
+                if mask(gb)[:, by0:by1 + 1, bx0:bx1 + 1].any():             # the trapped end is the other one
+                    ga, gb = gb, ga
+                    src = mask(ga)
+            if not path and src[:, by0:by1 + 1, bx0:bx1 + 1].any():       # island in the ball field: escape first
+                kb = CLASSES["bga"]
+                far = outside & (r.fixed["sig"] == 0).astype(np.uint8)
+                p0 = r.search(net, kb, src, dst=far, window=2.5)
+                if DEBUG:
+                    print("bga escape", net, bool(p0), flush=True)
+                if p0:
+                    segs, vias = r.to_geometry(net, kb, p0)
+                    r.commit(net, kb, segs, vias)
+                    new = np.zeros((NL, NY, NX), bool)
+                    for (L, a, c) in segs:
+                        paint(new[RL.index(L)], poly_mask(capsule_pts(a, c, kb["w"] / 2)))
+                    copper[ga].append(np.flatnonzero(new))
+                    src = mask(ga)
+                    for kk in [k] + [CLASSES[f] for f in FALLBACK.get(k["name"], [])]:
+                        path = r.find(net, kk, src, dst=mask(gb) if j is not None else None,
+                                      plane=r.plane.get(net) if j is None else None)
+                        if path:
+                            used = kk
+                            break
+            if not path:
+                failed[net] = failed.get(net, 0) + 1
+                lost.append((net, i, j))
+                ys, xs = np.nonzero(src.any(axis=0))
+                r.fails.append((net, round(float(xs.mean()) * G, 2), round(float(ys.mean()) * G, 2)))
                 continue
-        src = mask(ga)
-        path, used = None, k
-        for kk in [k] + [CLASSES[f] for f in FALLBACK.get(k["name"], [])]:
-            path = r.find(net, kk, src, dst=mask(gb) if j is not None else None,
-                          plane=r.plane.get(net) if j is None else None)
-            if path:
-                used = kk
-                break
-        if not path:
-            failed[net] = failed.get(net, 0) + 1
-            ys, xs = np.nonzero(src.any(axis=0))
-            r.fails.append((net, round(float(xs.mean()) * G, 2), round(float(ys.mean()) * G, 2)))
+            segs, vias = r.to_geometry(net, used, path)
+            r.commit(net, used, segs, vias)
+            new = np.zeros((NL, NY, NX), bool)
+            for (L, a, c) in segs:
+                paint(new[RL.index(L)], poly_mask(capsule_pts(a, c, used["w"] / 2)))
+            for (x, y) in vias:
+                m = poly_mask(circle_pts(x, y, used["vd"] / 2))
+                for li in range(NL):
+                    paint(new[li], m)
+            copper[ga].append(np.flatnonzero(new))
+            near = np.zeros((NL, NY, NX), bool)            # what this connection occupies (for blame)
+            for (L, a, c) in segs:
+                paint(near[RL.index(L)], poly_mask(capsule_pts(a, c, used["w"] / 2 + BLAME)))
+            for (x, y) in vias:
+                m = poly_mask(circle_pts(x, y, used["vd"] / 2 + BLAME))
+                for li in range(NL):
+                    paint(near[li], m)
+            occupied[(net, i, j)] = np.flatnonzero(near)
+            if j is not None:
+                copper[ga] += copper.pop(gb)
+                parent[gb] = ga
+        print(f"gridroute: {len(seq)} connections in {time.time() - t:.0f} s; unrouted {sum(failed.values())}: "
+              f"{failed}", flush=True)
+        return failed, lost
+
+
+
+    occupied = {}
+
+    def probe(net, i, j):
+        """the path this connection would take on the board without any router copper"""
+        k = cls_of(net)
+        src = comps[net][i][0]
+        dst = comps[net][j][0] if j is not None else None
+        for kk in [k] + [CLASSES[f] for f in FALLBACK.get(k["name"], [])] + [CLASSES["bga"]]:
+            p = r.search(net, kk, src, dst=dst, plane=r.plane.get(net) if j is None else None, window=None)
+            if p:
+                return np.array([c for c in p if c >= 0], np.int64)
+        return None
+
+    seq, best = list(conns), None
+    for rnd in range(rounds):
+        failed, lost = route_once(seq)
+        n = sum(failed.values())
+        if best is None or n < best[0]:
+            best = (n, r.routes, list(r.fails), dict(failed))
+        if not n or rnd == rounds - 1:
+            break
+        # blame: move each lost connection in front of the earliest connection lying on its ideal path
+        occ = dict(occupied)
+        for kn in CLASSES:
+            r.fixed[kn][...] = snap[kn][0]
+            r.vfixed[kn][...] = snap[kn][1]
+        pos = {(c[1], c[2], c[3]): n_ for n_, c in enumerate(seq)}
+        moves = []
+        for cid in lost:
+            p = probe(*cid)
+            blockers = [b for b, cells in occ.items() if p is not None and np.intersect1d(p, cells).size]
+            moves.append((cid, min((pos[b] for b in blockers), default=0)))
+        for cid, at in moves:
+            c = next(c for c in seq if (c[1], c[2], c[3]) == cid)
+            seq.remove(c)
+            at = min(at, len(seq))
+            seq.insert(at, c)
+            pos = {(c[1], c[2], c[3]): n_ for n_, c in enumerate(seq)}
+    n, routes, fails, failed = best
+    print(f"gridroute: best round: unrouted {n}", flush=True)
+
+    def rebuild(routes):
+        """rasters = pre-routed copper + the given router copper"""
+        for kn in CLASSES:
+            r.fixed[kn][...] = snap[kn][0]
+            r.vfixed[kn][...] = snap[kn][1]
+        r.routes = {}
+        for net, rec in routes.items():
+            for part in rec["parts"]:
+                r.commit(net, CLASSES[part["cls"]], part["segs"], part["vias"])
+
+    def near_cells(rec):
+        near = np.zeros((NL, NY, NX), bool)
+        for part in rec["parts"]:
+            for (L, a, c) in part["segs"]:
+                paint(near[RL.index(L)], poly_mask(capsule_pts(a, c, part["w"] / 2 + BLAME)))
+            for (x, y) in part["vias"]:
+                m = poly_mask(circle_pts(x, y, part["vd"] / 2 + BLAME))
+                for li in range(NL):
+                    paint(near[li], m)
+        return np.flatnonzero(near)
+
+    # repair: rip up the failed net and the nets on its ideal path, route them again (failed net first);
+    # keep the result if the total did not get worse
+    tried = set()
+    for it in range(REPAIR_ITERS):
+        if not n:
+            break
+        target = next((f for f in fails if f[0] not in tried), None)
+        if target is None:
+            break
+        fnet = target[0]
+        tried.add(fnet)
+        rebuild({})
+        probes = [probe(net, i, j) for (key, net, i, j) in conns if net == fnet]
+        probes = [q for q in probes if q is not None]
+        cells = np.unique(np.concatenate(probes)) if probes else np.zeros(0, np.int64)
+        blockers = [o for o, rec in routes.items() if o != fnet and np.intersect1d(cells, near_cells(rec)).size]
+        if len(blockers) > REPAIR_MAX_NETS:
             continue
-        segs, vias = r.to_geometry(net, used, path)
-        r.commit(net, used, segs, vias)
-        new = np.zeros((NL, NY, NX), bool)
-        for (L, a, c) in segs:
-            paint(new[RL.index(L)], poly_mask(capsule_pts(a, c, used["w"] / 2)))
-        for (x, y) in vias:
-            m = poly_mask(circle_pts(x, y, used["vd"] / 2))
-            for li in range(NL):
-                paint(new[li], m)
-        copper[ga].append(np.flatnonzero(new))
-        if j is not None:
-            copper[ga] += copper.pop(gb)
-            parent[gb] = ga
-    print(f"gridroute: {len(conns)} connections in {time.time() - t:.0f} s; unrouted {sum(failed.values())}: "
-          f"{failed}", flush=True)
+        keep = {o: rec for o, rec in routes.items() if o != fnet and o not in blockers}
+        rebuild(keep)
+        r.fails = [f for f in fails if f[0] not in blockers and f[0] != fnet]
+        sub = [c for c in conns if c[1] == fnet] + [c for c in conns if c[1] in blockers]
+        f2, _ = route_once(sub, reset=False)
+        others = {k_: v for k_, v in failed.items() if k_ not in blockers and k_ != fnet}
+        n2 = sum(others.values()) + sum(f2.values())
+        print(f"gridroute: repair {fnet} (ripped {len(blockers)}): unrouted {n} -> {n2}", flush=True)
+        if n2 <= n:
+            n, routes, fails, failed = n2, dict(r.routes), list(r.fails), {**others, **f2}
+            tried = {t for t in tried if t in failed}
+    r.routes, r.fails = routes, fails
+    print(f"gridroute: final: unrouted {n}: {failed}", flush=True)
     return r, failed
 
 
-def main(src, out=OUT):
+def signature(board):
+    """fingerprint of the pre-routed copper the routes were made for (pads, tracks, vias)"""
+    import hashlib
+    items = sorted(f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}:{p.GetNetname()}:{p.GetPosition().x}:"
+                   f"{p.GetPosition().y}" for p in board.GetPads())
+    items += sorted(f"{t.GetNetname()}:{t.GetLayer()}:{t.GetStart().x}:{t.GetStart().y}:{t.GetEnd().x}:{t.GetEnd().y}:"
+                    f"{t.GetWidth(pcbnew.F_Cu) if t.GetClass() == 'PCB_VIA' else t.GetWidth()}"
+                    for t in board.GetTracks())
+    return hashlib.sha256("\n".join(items).encode()).hexdigest()[:16]
+
+
+def main(src, out=OUT, rounds=8):
     board = pcbnew.LoadBoard(str(src))
-    r, failed = run(board)
+    sig = signature(board)
+    r, failed = run(board, rounds=rounds)
     tracks, vias = [], []
     for n, rec in sorted(r.routes.items()):
         for part in rec["parts"]:
@@ -697,7 +882,7 @@ def main(src, out=OUT):
                        for (L, a, c) in part["segs"]]
             vias += [[n, round(x, 4), round(y, 4), part["vd"], part["drill"]] for (x, y) in part["vias"]]
     print(f"gridroute: {len(tracks)} segments, {len(vias)} vias")
-    Path(out).write_text(json.dumps({"tracks": tracks, "vias": vias, "unrouted": failed, "fails": r.fails},
+    Path(out).write_text(json.dumps({"board": sig, "tracks": tracks, "vias": vias, "unrouted": failed, "fails": r.fails},
                                     indent=0) + "\n")
     return failed
 
@@ -708,6 +893,8 @@ def apply(board, path=OUT):
     if not Path(path).exists():
         return
     d = json.loads(Path(path).read_text())
+    if d.get("board") != signature(board):
+        raise RuntimeError(f"{path} was routed for a different pre-routed board: run `make -C hardware/rev2 route`")
     for (n, L, x0, y0, x1, y1, w) in d["tracks"]:
         track(board, n, L, [(x0, y0), (x1, y1)], w)
     for (n, x, y, dd, dr) in d["vias"]:

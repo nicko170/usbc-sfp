@@ -6,7 +6,7 @@ HW_VENV    ?= $(dir $(GIT_COMMON)).venv-hw
 PY         ?= $(if $(wildcard $(HW_VENV)/bin/python),$(HW_VENV)/bin/python,python3)
 PROJ       := opensfp_rev2
 
-.PHONY: all project sch pcb check fab stock cost render test lib-check pinmap
+.PHONY: all project sch pcb route check fab stock cost render test lib-check pinmap
 all: test
 
 project:
@@ -17,6 +17,13 @@ sch: project
 
 pcb:
 	$(PY) pcb/build_pcb.py
+
+# low-speed routing (Task 15): board up to the planes -> grid router -> pcb/gridrouted.json (then `make pcb`)
+route:
+	mkdir -p pcb/freerouting
+	cp opensfp_rev2.kicad_pro pcb/freerouting/pre.kicad_pro; cp opensfp_rev2.kicad_dru pcb/freerouting/pre.kicad_dru
+	$(PY) pcb/build_pcb.py --upto zones --out pcb/freerouting/pre.kicad_pcb
+	$(PY) pcb/gridroute.py pcb/freerouting/pre.kicad_pcb pcb/gridrouted.json
 
 pinmap: sch
 	$(PY) scripts/export_pinmap.py

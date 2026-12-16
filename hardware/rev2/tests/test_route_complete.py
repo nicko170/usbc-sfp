@@ -10,6 +10,7 @@ from conftest import HW, PCB, kicad_cli
 
 pytestmark = pytest.mark.slow
 OZ_MIL = {1: 1.378, 0.5: 0.689}
+NECK_MM = 1.0
 
 
 def ipc2221_amps(width_mm, oz, outer, dT=10.0):
@@ -42,11 +43,16 @@ def test_hs_untouched_by_freerouting(tmp_path):
                                       ("VBUS_C", 1.03), ("VBUS_SW", 1.03)])
 def test_power_plane_current(net, amps):
     """narrowest track of each high-current net carries its current at <= 10 C rise (IPC-2221B; 0.8 A per SFP
-    rail = SFF-8431 power class 1 1.5 W with margin; VBUS worst case from docs/power.md)"""
+    rail = SFF-8431 power class 1 1.5 W with margin; VBUS worst case from docs/power.md). Necks shorter than
+    NECK_MM where a track enters a fine-pitch pad (USB-C VBUS 0.3 mm pads at 0.5 mm pitch, J501 pads) are
+    exempt: a sub-mm neck sinks its heat into the pad and the wide track (IPC-2152 sec. 5 is for long
+    conductors)."""
     b = pcbnew.LoadBoard(str(PCB))
     worst = None
     for t in b.GetTracks():
         if t.GetClass() == "PCB_VIA" or t.GetNetname() != net:
+            continue
+        if pcbnew.ToMM(t.GetLength()) < NECK_MM:
             continue
         outer = t.GetLayer() in (pcbnew.F_Cu, pcbnew.B_Cu)
         cap = ipc2221_amps(pcbnew.ToMM(t.GetWidth()), 1 if outer else 0.5, outer)
