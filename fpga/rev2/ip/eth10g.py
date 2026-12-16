@@ -69,7 +69,8 @@ class NTBTXFramer(LiteXModule):
     frames, above the USB Gen 1 rate. Malformed NTBs/datagrams are dropped and counted, the bank
     is always released.
     """
-    def __init__(self, bank_words=1024, nbanks=2):
+    def __init__(self, bank_words=1024, nbanks=2, mode="blocks"):
+        assert mode in ["blocks", "stream32"]
         aw = log2_int(bank_words) + max(1, log2_int(nbanks, need_pow2=False))
         bw = log2_int(bank_words)
         self.bank_valid = Signal()
@@ -327,9 +328,11 @@ class NTBTXFramer(LiteXModule):
                 self.ev_drop.eq(1),
                 NextState("ENT")
             ).Else(
-                NextState("P1")
+                NextState("P1" if mode == "blocks" else "S0")
             )
         )
+        if mode == "stream32":
+            self.add_stream32(fsm, w, radr, idx, dlen)
         # P1: pass 1, words to the FCS.
         fsm.act("P1",
             p1.eq(1),
@@ -402,6 +405,67 @@ class NTBTXFramer(LiteXModule):
             NextState("IDLE")
         )
 
+
+    def add_stream32(self, fsm, w, radr, idx, dlen):
+        """stream32 mode (1000BASE-X variant, MAC adds padding/FCS): datagrams as a 32-bit frame
+        stream on source (data, last, be: valid bytes mask, as LiteEth's eth_phy_description), byte 0 first, one memory read per 64-bit word (3 cycles/word: ~2.7 Gb/s
+        at 125 MHz, above 1 Gb/s)."""
+        from litex.soc.interconnect import stream
+        from liteeth.common import eth_phy_description
+        self.source = source = stream.Endpoint(eth_phy_description(32))
+        rem   = Signal(16)  # Datagram bytes left to output.
+        carry = Signal(32)  # Upper half of the previous word (datagram at byte 4).
+        cur   = Signal(64)  # Output word (8 datagram bytes).
+        first = Signal()
+        s4    = Signal()
+        half  = Signal()
+        n     = Signal(4)
+        self.comb += n.eq(Mux(rem >= 4, 4, rem))
+        fsm.act("S0",
+            NextValue(radr, idx[3:]),
+            NextValue(rem, dlen),
+            NextValue(s4, idx[2]),
+            NextValue(first, 1),
+            NextState("S1")
+        )
+        fsm.act("S1", NextState("S2"))            # Read in flight.
+        fsm.act("S2", NextState("S3"))
+        fsm.act("S3", # w: memory word.
+            NextValue(radr, radr + 1),
+            NextValue(carry, w[32:64]),
+            NextValue(first, 0),
+            If(s4,
+                NextValue(cur, Cat(carry, w[0:32])),
+                If(first, NextState("S1")).Else(NextState("OUT"))
+            ).Else(
+                NextValue(cur, w),
+                NextState("OUT")
+            )
+        )
+        last_word = Signal()
+        self.comb += last_word.eq(rem <= 4)
+        fsm.act("OUT", # Low then high half of cur.
+            source.valid.eq(1),
+            source.data.eq(Mux(half, cur[32:64], cur[0:32])),
+            source.last.eq(last_word),
+            source.be.eq(Mux(last_word, (1 << n) - 1, 0b1111)),
+            If(source.ready,
+                NextValue(rem, rem - n),
+                NextValue(half, ~half),
+                If(last_word,
+                    NextValue(half, 0),
+                    self.ev_frame.eq(1),
+                    NextState("ENT")
+                ).Elif(half,
+                    # 8 bytes out: next word (datagram at byte 4: the carry has 4 of them).
+                    If(s4 & (rem - n <= 4),
+                        NextValue(cur, Cat(carry, C(0, 32))),
+                    ).Else(
+                        NextState("S1")
+                    )
+                )
+            )
+        )
 
 # RX: blocks -> frame ring -------------------------------------------------------------------------
 

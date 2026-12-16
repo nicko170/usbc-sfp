@@ -65,9 +65,12 @@ class NCMBridgeConfig:
     pipe_rx_depth  : int = None   # USB3PHY pipe_rx_depth (None: upstream 256 word pairs).
     crc32_cascade  : bool = False # USB3DeviceCore crc32_cascade (cascade: less logic, too deep at 125 MHz).
     lane_select    : bool = True  # USB-C orientation: GTR12 lane 0/1 select (ip/lane_select.py).
+    eth_1g         : bool = False # 1000BASE-X variant (separate bitstream, ip/datapath1g.py).
 
 REVA    = NCMBridgeConfig()
 CONFIGS = {"revA": REVA}
+
+REV2_QUAD_CSR_1G = os.path.join(os.path.dirname(REV2_QUAD_CSR), "rev2_quad_1g.csr")
 
 def gw5at15_liteeth():
     """LiteEth's GW5 PMA refuses non GW5AST-138B devices and has CSRs for Q1 lanes 0/1 only: bypassed
@@ -75,6 +78,10 @@ def gw5at15_liteeth():
     import liteeth.phy.serial.baser.pma.gw5 as pma
     pma.gw5_check_lane = lambda platform, lane, name: None
     pma._serdes_csr.setdefault(2, "")
+    import liteeth.phy.serial.basex.pma.gw5 as xpma
+    import liteeth.phy.serial.basex.wrappers.gw5 as xwrap
+    xpma.gw5_check_lane = xwrap.gw5_check_lane = lambda platform, lane, name: None
+    xpma._serdes_csr.setdefault(2, "")
 
 def ncm_descriptors(cfg):
     d = USB3Descriptors(vid=USB_VID, pid=USB_PID, manufacturer="OpenSFP",
@@ -174,28 +181,44 @@ class NCMBridge(SoCMini):
         ], crc32_cascade=cfg.crc32_cascade)
         eps = core.endpoints
 
-        # 10GBASE-R PMA (LiteEth GTR12 PMA, lane merged into the USB quad instance) ----------------
-        from liteeth.phy.serial.baser.pma.gw5 import PMA_GW5_10G_BASER
-        tcl_start = len(platform.toolchain.additional_tcl_commands)
-        self.eth_pma = pma = PMA_GW5_10G_BASER(platform, lane=eth_lane)
-        merge_liteeth_lane_into_quad(platform, serdes_owner(self).gtr12, pma, eth_lane, tcl_start)
-        self.cd_eth_tx = pma.cd_eth_tx
-        self.cd_eth_rx = pma.cd_eth_rx
-        tx_clk_freq = 10.3125e9/64
-        platform.add_period_constraint(pma.cd_eth_tx.clk, 1e9/tx_clk_freq)
-        platform.add_period_constraint(pma.cd_eth_rx.clk, 1e9/tx_clk_freq)
-        platform.add_false_path_constraints(self.crg.cd_sys.clk, pma.cd_eth_tx.clk,
-            pma.cd_eth_rx.clk, self.usb3_serdes_raw.gtr12.cd_tx.clk,
-            self.usb3_serdes_raw.gtr12.cd_rx.clk)
-
-        # CDC-NCM <-> 10GBASE-R datapath -----------------------------------------------------------
-        self.ncm = ncm = NCM10GDatapath(core.ep0, eps[0], eps[1], eps[2], pma,
-            bank_words=cfg.bank_words, ring_words=cfg.ring_words, ntb_in_default=cfg.ntb_in_max,
-            max_datagrams=cfg.max_datagrams)
+        if cfg.eth_1g:
+            # 1000BASE-X PHY (LiteEth GW5_1000BASEX, lane merged into the USB quad instance) -------
+            from liteeth.phy.serial.basex.wrappers.gw5 import GW5_1000BASEX
+            from ip.datapath1g import NCM1GDatapath
+            tcl_start = len(platform.toolchain.additional_tcl_commands)
+            self.eth_phy = ephy = GW5_1000BASEX(platform, with_csr=False, lane=eth_lane,
+                pcs_kwargs=dict(sys_clk_freq=sys_clk_freq))
+            merge_liteeth_lane_into_quad(platform, serdes_owner(self).gtr12, ephy.serdes, eth_lane,
+                tcl_start)
+            eth_clk_freq = 125e6
+            cd_tx, cd_rx = ephy.cd_eth_tx, ephy.cd_eth_rx
+            self.ncm = ncm = NCM1GDatapath(core.ep0, eps[0], eps[1], eps[2], ephy, sys_clk_freq,
+                bank_words=cfg.bank_words, ring_words=cfg.ring_words,
+                ntb_in_default=cfg.ntb_in_max, max_datagrams=cfg.max_datagrams)
+            block_lock = ephy.link_up
+        else:
+            # 10GBASE-R PMA (LiteEth GTR12 PMA, lane merged into the USB quad instance) ------------
+            from liteeth.phy.serial.baser.pma.gw5 import PMA_GW5_10G_BASER
+            tcl_start = len(platform.toolchain.additional_tcl_commands)
+            self.eth_pma = pma = PMA_GW5_10G_BASER(platform, lane=eth_lane)
+            merge_liteeth_lane_into_quad(platform, serdes_owner(self).gtr12, pma, eth_lane, tcl_start)
+            eth_clk_freq = 10.3125e9/64
+            cd_tx, cd_rx = pma.cd_eth_tx, pma.cd_eth_rx
+            # CDC-NCM <-> 10GBASE-R datapath -------------------------------------------------------
+            self.ncm = ncm = NCM10GDatapath(core.ep0, eps[0], eps[1], eps[2], pma,
+                bank_words=cfg.bank_words, ring_words=cfg.ring_words,
+                ntb_in_default=cfg.ntb_in_max, max_datagrams=cfg.max_datagrams)
+            block_lock = ncm.pcs_rx.rx_block_lock
+        self.cd_eth_tx = cd_tx
+        self.cd_eth_rx = cd_rx
+        platform.add_period_constraint(cd_tx.clk, 1e9/eth_clk_freq)
+        platform.add_period_constraint(cd_rx.clk, 1e9/eth_clk_freq)
+        platform.add_false_path_constraints(self.crg.cd_sys.clk, cd_tx.clk, cd_rx.clk,
+            self.usb3_serdes_raw.gtr12.cd_tx.clk, self.usb3_serdes_raw.gtr12.cd_rx.clk)
 
         # Registers (C4), runtime serial, connect policy, LEDs -----------------------------------
         self.usb = usb = USBCSR(sys_clk_freq, core.ready, core.configured, ncm.active, lane_sel, ncm.ev)
-        self.eth = ETHCSR(ncm.pcs_rx.rx_block_lock, ncm.link_up, ncm.ev, speed=0)
+        self.eth = ETHCSR(block_lock, ncm.link_up, ncm.ev, speed=int(cfg.eth_1g))
         add_runtime_serial(self, core.ep0, descriptors, usb._serial0.storage, usb._serial1.storage)
         phy_rst = Signal()
         self.sync += phy_rst.eq(Reduce("OR", phy_reset + [~usb.enabled])) # Registered (fanout).
@@ -252,8 +275,9 @@ def main():
         k, v = kv.split("=")
         platform.toolchain.options[k] = v
     print("config:", asdict(cfg), "gowin:", args.gowin_opt)
-    top = NCMBridge(platform, cfg=cfg, eth_lane=2, csr_config=open(REV2_QUAD_CSR).read())
-    gen = os.path.join(HERE, "generated")
+    top = NCMBridge(platform, cfg=cfg, eth_lane=2,
+        csr_config=open(REV2_QUAD_CSR_1G if cfg.eth_1g else REV2_QUAD_CSR).read())
+    gen = os.path.join(HERE, "generated") if not cfg.eth_1g else os.path.join(out, "generated")
     os.makedirs(gen, exist_ok=True)
     builder = Builder(top, output_dir=out, compile_software=False, compile_gateware=False,
         csr_csv=os.path.join(gen, "csr.csv"), csr_json=os.path.join(out, "csr.json"))
