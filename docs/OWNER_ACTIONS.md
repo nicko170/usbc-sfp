@@ -2,7 +2,10 @@
 
 These steps are public or spend money. They are prepared and **waiting for the owner**. No agent has forked a repository, opened a pull request, placed an order or entered payment details.
 
-## 1. pid.codes registration (public)
+## 1. pid.codes registration (public) — SUBMITTED 2026-12-16
+
+PR: https://github.com/pidcodes/pidcodes.github.com/pull/1467 — `1209:F1BE` (NCM, "fibre"), `1209:10AD` (mgmt/loader, "load"). Pending maintainer review.
+
 
 What will be published: two pull requests (or one with two entries) against `github.com/pidcodes/pidcodes.github.com`, made from the owner's GitHub account, each adding a `1209/<PID>/index.md` page with the project name, owner, licence and links from `docs/pidcodes/*.index.md`. These become public and permanent.
 
