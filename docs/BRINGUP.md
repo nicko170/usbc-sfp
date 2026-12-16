@@ -1,0 +1,43 @@
+# Rev A bring-up procedure
+
+Rev A is the test platform. Work top to bottom; stop at the first failed pass criterion and capture evidence before changing anything.
+
+**Needs:** bench supply (current-limited 5 V), DMM, scope, hot-air or iron for 0 ohm isolation links, a Tag-Connect or USB-C cable, a host PC with Linux and `opensfp-ctl`, `openFPGALoader`, `iperf3`, `ethtool`, and a link partner with a Mellanox ConnectX NIC (plus a DAC or SR optic).
+
+**Evidence:** after each numbered step run
+`tools/bringup/capture.sh --out bringup-logs --iface <opensfp-if> [--peer-iface <mlx-if> [--peer-ssh <host>]]`
+and keep the directory with the board serial.
+
+Test points, isolation links and the lane-3 loopback pads are named by the schematic (`hardware/rev2/`, Plan 02). This document does not repeat them; BLOCKED-ON Plan 02 for the final TP/link names, which get listed in a table here once the schematic is frozen.
+
+## Steps
+
+1. **Visual and X-ray report check.** Compare the assembler's X-ray report (BGA voids, bridging) and photos with the CPL and the BOM. Pass: no bridging, no missing parts, pin-1 orientation matches the silkscreen on U-FPGA, RP2040, connectors.
+
+2. **Rails, one at a time.** Feed 5 V from the bench supply into VBUS, current limit **0.3 A**, then repeat at **0.6 A**, with only one isolation link closed at a time (RP2040 3V3 always-on first, then AUX 3V3/1V8, then 0V9 core and transceiver). Pass: each rail within **+/-3 %** of nominal (3.3 V, 1.8 V, 0.9 V), no supply current above the limit, nothing warm to the touch. Record the measured value per rail. Sequence expected per C3: PWR_EN_AUX, then PWR_EN_CORE, then PWR_PG, then RECONFIG_N released.
+
+3. **RP2040 enumerates.** Plug into the host with no FPGA bitstream. Pass: `lsusb -d 1209:0002` shows "OpenSFP-USB Mgmt" and `opensfp-ctl status` prints `proto 2` (the CLI refuses a mismatched firmware with a clear message) and `fpga unconfigured` or `off`. If the board is blank: hold BOOTSEL and copy `opensfp_mgmt.uf2` to the RPI-RP2 drive.
+
+4. **JTAG IDCODE.** `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002 --detect`. Pass: IDCODE `0x0001681b` (GW5AT-15).
+
+5. **PRBS lane-3 loopback.** SRAM-load the PRBS test bitstream (Plan 01) with a loopback link fitted on the lane-3 pads: `openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x0002 prbs.fs`. Pass: **0 errors over 10^12 bits** (about 100 s at 10.3125 Gbps, so run at least 200 s). Record the error counter at start and end.
+
+6. **Flash program.** `opensfp-ctl flash write opensfp_rev2.fs --golden`, then power-cycle. Pass: `opensfp-ctl status` shows `fpga running`, `ctrl_id 0x0F5F0002`, and `update image: valid`. Then unplug during a second `flash write`: the board must still boot the golden image and report `update image: invalid (interrupted)`.
+
+7. **SFP+ link to the Mellanox NIC.** Fit a DAC or SR optic between the board and the NIC. On the Mellanox host: `mlx4_en` (ConnectX-3) or `mlx5_core` (ConnectX-4 and later); note which. Pass: `ethtool <mlx-if>` shows `10000baseSR/Full` or `10000baseCR/Full` advertised and `Link detected: yes`; `ethtool -m <mlx-if>` DDM agrees with `opensfp-ctl sfp ddm` within **+/-1 dB** and **+/-3 C**. If the module draws more than the budget, `opensfp-ctl sfp info` must say why it was refused.
+
+8. **USB Gen 1 enumeration, both orientations.** Pass: `lsusb -t` shows the NCM device at `5000M`, driver `cdc_ncm`, a new `enx...` interface appears; repeat with the cable flipped. `usb_status` (see `opensfp-ctl reg read usb_status`) shows the lane in use toggling between 0 and 1.
+
+9. **Traffic.** Address both ends (for example 10.77.0.1/24 and 10.77.0.2/24), start `iperf3 -s` on the Mellanox host, then run `tools/bringup/iperf_matrix.sh --out bringup-logs/iperf --iface <opensfp-if> --server 10.77.0.2`. Pass: **at least 3.0 Gbps in at least one direction** (spec target about 3.2 Gbps real on USB Gen 1x1; no higher claim is made for rev A). Record both directions and both MTUs.
+
+10. **Windows 11 and macOS.** Plug in and record whether the device enumerates and passes traffic with the inbox drivers. Recorded only; not blocking rev A.
+
+11. **1000BASE-X.** Fit a 1G SX optic. Pass: link up at 1 Gbps (`eth_status` speed field, `ethtool` on the partner), ping works.
+
+12. **Power.** Measure VBUS current at idle and at full iperf load with a USB power meter. Pass: stays within the 4.5 W budget (900 mA at 5 V). Record both numbers; if the module is refused for power, `opensfp-ctl sfp info` shows the reason.
+
+## Failure notes
+
+- Step 2 fails: do not close the next isolation link. Measure the rail at the regulator and compare feedback divider values with the schematic.
+- Step 4 reads all ones or zeros: check VCCIO on the JTAG bank, TCK pull-down, and the Tag-Connect orientation.
+- Step 8 enumerates only in one orientation: suspect the lane mux or the SS AC caps on the other lane.

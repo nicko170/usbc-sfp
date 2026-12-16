@@ -21,7 +21,7 @@ t-hw:     ; @$(SUB) hw hardware/rev2 check
 t-fpga:   ; @$(SUB) fpga fpga/rev2 test
 t-rp2040: ; @$(SUB) rp2040 firmware/rp2040 test
 t-ctl:
-	@if cargo test --manifest-path software/opensfp-ctl/Cargo.toml; then echo "[ctl] PASS"; else echo "[ctl] FAIL"; exit 1; fi
+	@if cargo test --manifest-path software/opensfp-ctl/Cargo.toml; then bash tools/bringup/test_scripts.sh && echo "[ctl] PASS"; else echo "[ctl] FAIL"; exit 1; fi
 t-sim:    ; @$(SUB) sim sim test
 t-rev1:
 	@if bash tools/check_no_rev1.sh; then echo "[rev1] PASS"; else echo "[rev1] FAIL"; exit 1; fi
