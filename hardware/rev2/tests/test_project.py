@@ -2,6 +2,7 @@
 https://jlcpcb.com/capabilities/pcb-capabilities (accessed 2026-12-16)."""
 import json
 import re
+from pathlib import Path
 
 import sexp
 from conftest import HW
@@ -19,7 +20,9 @@ def test_lib_tables_resolve():
     assert sym["usbc_sfp"] == "${KIPRJMOD}/lib/usbc_sfp.kicad_sym"
     assert fp["usbc_sfp"] == "${KIPRJMOD}/lib/usbc_sfp.pretty"
     for uri in list(sym.values()) + list(fp.values()):
-        assert (HW / uri.replace("${KIPRJMOD}/", "")).exists(), uri
+        path = uri.replace("${KIPRJMOD}/", str(HW) + "/").replace(
+            "${KICAD9_SYMBOL_DIR}", "/usr/share/kicad/symbols")
+        assert Path(path).exists(), uri
 
 
 def _mm(v):
