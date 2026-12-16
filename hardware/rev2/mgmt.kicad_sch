@@ -3625,16 +3625,26 @@
 			)
 		)
 	)
-	(label "LED_STATUS"
+	(global_label "LED_STATUS"
+		(shape bidirectional)
 		(at 121.92 104.14 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "2d9ab493-0623-b467-bdf2-e2de457127ef")
+		(uuid "b4771f15-5e2d-2a0c-eaaa-7b9968d512df")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 121.92 104.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "USB_CC1_SENSE"
 		(shape bidirectional)

@@ -261,6 +261,48 @@
 			)
 		)
 	)
+	(sheet
+		(at 152.4 76.2)
+		(size 50.8 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "830ff091-c410-0d4b-d397-3dc95a6b9bdd")
+		(property "Sheetname" "bringup"
+			(at 152.4 75.5 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "bringup.kicad_sch"
+			(at 152.4 107.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "opensfp_rev2"
+				(path "/9f32fdc7-992b-a85a-1d91-abdfa80e9cc7"
+					(page "8")
+				)
+			)
+		)
+	)
 	(sheet_instances
 		(path "/"
 			(page "1")

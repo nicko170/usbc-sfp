@@ -25,6 +25,7 @@ test:
 	$(PY) -m pytest -q tests
 
 check:
+	kicad-cli sch erc --severity-all --exit-code-violations -o generated/erc.rpt opensfp_rev2.kicad_sch
 	$(PY) -m pytest -q tests/test_project.py
 
 fab:

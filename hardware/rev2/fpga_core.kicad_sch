@@ -3499,16 +3499,26 @@
 			)
 		)
 	)
-	(label "LED_ACT_FPGA"
+	(global_label "LED_ACT_FPGA"
+		(shape bidirectional)
 		(at 177.8 45.72 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "3bf53ec6-4b95-3519-5edf-57389498f122")
+		(uuid "c3dc8e4a-3804-c32b-d936-318b5b4ea45d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 177.8 45.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(no_connect
 		(at 177.8 48.26)
@@ -3568,16 +3578,26 @@
 		(at 177.8 60.96)
 		(uuid "29feb9a9-f492-9df0-8c4e-71f87ed0fdde")
 	)
-	(label "LED_LINK_FPGA"
+	(global_label "LED_LINK_FPGA"
+		(shape bidirectional)
 		(at 177.8 63.5 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "1edd9bc2-20a6-90be-57c0-a4a567ff6a5b")
+		(uuid "e02b8d04-0ed8-7b50-f904-5f5ba2f32e7b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 177.8 63.5 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(no_connect
 		(at 177.8 66.04)
@@ -3916,16 +3936,26 @@
 			)
 		)
 	)
-	(label "FPGA_RECONFIG_N"
+	(global_label "FPGA_RECONFIG_N"
+		(shape bidirectional)
 		(at 137.16 93.98 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "e6bd33e3-79dc-720c-ea07-69fe4691c6ca")
+		(uuid "6bd37975-4e21-3251-6b11-0a0bffb51ed8")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 137.16 93.98 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(label "FPGA_MODE1"
 		(at 137.16 96.52 0)
@@ -5171,16 +5201,26 @@
 			)
 		)
 	)
-	(label "FPGA_RECONFIG_N"
+	(global_label "FPGA_RECONFIG_N"
+		(shape bidirectional)
 		(at 71.12 293.37 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left)
 		)
-		(uuid "58d9e7be-a5cc-da09-57bf-b2f886212fa4")
+		(uuid "020daaa7-1d96-40b7-f9a6-e518503f668a")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 293.37 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(global_label "3V3"
 		(shape bidirectional)
@@ -5309,16 +5349,26 @@
 			)
 		)
 	)
-	(label "FPGA_RECONFIG_N"
+	(global_label "FPGA_RECONFIG_N"
+		(shape bidirectional)
 		(at 71.12 318.77 270)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
-		(uuid "9280ebff-aec3-8d4a-b922-595539ba8b87")
+		(uuid "672b8789-f823-0be2-747a-460613b2beae")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 71.12 318.77 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Device:R")

@@ -1,0 +1,2 @@
+# kicad-cli ERC violations allowed in the generated schematic: "<type>|<substring of description>|<reason>"
+# (empty: the generated schematic must be ERC-clean at --severity-all)
