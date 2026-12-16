@@ -34,4 +34,4 @@ pub const CSR_TABLE: &[(&str, u32, u32)] = &[
     ("usb_counters_tx_frames", 0x00001814, 1),
     ("usb_counters_errors", 0x00001818, 1),
 ];
-pub const CSR_MAP_SHA256: &str = "beec1ee7445e8d1d4b71293d014d4b5fc0a6dbac3b295eb83c4460b29a3a78ca";
+pub const CSR_MAP_SHA256: &str = "f853082214cbb39dc7a3509f8ef133f1b8536074302c609b2f17999d701f985d";
