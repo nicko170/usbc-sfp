@@ -1,0 +1,9 @@
+[package]
+name = "opensfp-ctl"
+version = "1.0.0"
+edition = "2021"
+description = "Open-source host control, SFF-8472 SFP+ DDM/DOM telemetry, and Clause-45 MDIO CLI for OpenSFP-USB"
+license = "MIT"
+
+[dependencies]
+# Zero external dependencies — builds hermetically and fast on any platform!
