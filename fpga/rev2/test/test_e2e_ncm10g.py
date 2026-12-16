@@ -123,7 +123,13 @@ class TestE2ENCM10G(unittest.TestCase):
                 if (yield dut.ncm.link_up):
                     break
                 yield
-            res["notif"], _ = yield from pyhost_bulk_in(host, ept=3, count=2, seq=0)
+            # Notifications (configuration: disconnected; alternate setting 1 with the link up:
+            # connected), until the connected pair.
+            nseq = 0
+            for _ in range(3):
+                res["notif"], nseq = yield from pyhost_bulk_in(host, ept=3, count=2, seq=nseq)
+                if res["notif"][0][2] == 1:
+                    break
             # Bad NTB, Linux style NTB (NDP16 first, padded to dwNtbOutMaxSize, no ZLP), NTB with
             # chained NDP16s at the end.
             bad = ntb16(frames[1:2]); bad[0] ^= 0xff

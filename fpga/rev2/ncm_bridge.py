@@ -37,7 +37,7 @@ from usb3_core.cdc_ncm     import cdc_ncm_interfaces, add_cdc_ncm_requests
 from ncm_bridge_estimate import gw5at15_platform, REV2_QUAD_CSR, merge_liteeth_lane_into_quad, _CRG
 
 from ip.datapath10g import NCM10GDatapath
-from ip import usb3_coding
+from ip import usb3_overlay
 
 # Configuration ------------------------------------------------------------------------------------
 
@@ -80,7 +80,7 @@ class NCMBridge(LiteXModule):
     def __init__(self, platform, cfg=REVA, sys_clk_freq=62.5e6, eth_lane=2, csr_config=None):
         usb3_clk_freq = 125e6
         self.platform = platform
-        usb3_coding.install() # Forked 8b/10b checker (ip/usb3_coding.py).
+        usb3_overlay.install() # usb3_pipe overlays (ip/usb3_overlay.py).
         self.crg = _CRG(platform, sys_clk_freq)
 
         # USB3 PHY ---------------------------------------------------------------------------------
