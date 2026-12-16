@@ -14,6 +14,10 @@
 #   make attrib     per-block logic attribution of the last bitstream-ncm netlist (tools/vg_attrib.py)
 #   make sim/test   rev A functional tests (fpga/rev2/test: NCM/10G datapath, e2e host model, CRC, ...)
 #   make upstream   usb3_pipe suites touched by our overlays, with the overlays applied
+#   make bringup    bring-up bitstreams (docs/BRINGUP_IMAGES.md): build/bringup/{heartbeat,prbs,usbloop}.fs
+#                   (make bringup-heartbeat / bringup-prbs / bringup-usbloop for one)
+#   make sweep      P&R sweep of the product netlist (docs/TIMING.md, tools/gowin_sweep.py): every
+#                   option set must keep the robust margin (>= 0.3 ns or >= 3 % fmax on every clock)
 #   make clean
 
 ROOT   := $(abspath ../..)
@@ -24,7 +28,7 @@ BUILD  := build
 LOOP   := usb3_gen1_loopback
 NCM    := ncm_bridge_gen1_lw2 ncm_bridge_gen2_lw2 ncm_bridge_gen2_lw4
 
-.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream product product-1g check clean check-env
+.PHONY: all verilog stat estimate estimate-yosys bitstream bitstream-ncm budget attrib sim test upstream product product-1g check clean check-env bringup bringup-heartbeat bringup-prbs bringup-usbloop sweep repro
 
 all: verilog
 
@@ -80,7 +84,7 @@ attrib:
 sim test: | check-env
 	$(PY) -m pytest -q -p no:cacheprovider test
 
-UPSTREAM_TESTS := test/test_coding.py test/test_8b10b_errors.py test/test_phy_pipe_cd.py test/test_core_bulk.py test/test_core_control.py test/test_core_device.py test/test_core_cdc_ncm.py test/test_core_bulk_wide.py
+UPSTREAM_TESTS := test/test_coding.py test/test_8b10b_errors.py test/test_phy_pipe_cd.py test/test_core_bulk.py test/test_core_control.py test/test_core_device.py test/test_core_cdc_ncm.py test/test_core_bulk_wide.py test/test_core_recovery.py test/test_core_link_wide.py test/test_link_commands_path.py test/test_core_lpm.py
 upstream: | check-env
 	cd $(ROOT)/third_party/usb3_pipe && PYTHONPATH=$(CURDIR)/tools:$(CURDIR) $(PY) -m pytest -q -p no:cacheprovider -p opensfp_overlay $(UPSTREAM_TESTS)
 
@@ -90,13 +94,40 @@ product: | check-env
 product-1g: | check-env
 	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 1g --build
 
-# make check: functional tests, cocotb sim top, upstream suites with our overlays, product build +
-# budget (Gowin steps skipped with a message when gw_sh is absent).
+BRINGUP := heartbeat prbs usbloop
+BRINGUP_TARGETS := $(addprefix bringup-,$(BRINGUP))
+bringup: $(BRINGUP_TARGETS)
+
+$(BRINGUP_TARGETS): bringup-%: | check-env
+	@mkdir -p $(BUILD)/bringup
+	$(GOWIN_ENV) $(PY) bringup.py --image $* --build > $(BUILD)/bringup_$*.log 2>&1 || { tail -30 $(BUILD)/bringup_$*.log; tail -30 $(BUILD)/bringup/$*/gateware/gowin.log; exit 1; }
+	python3 tools/gowin_budget.py $(BUILD)/bringup/$*/gateware --max-logic 15120
+	cp $(BUILD)/bringup/$*/gateware/impl/pnr/project.fs $(BUILD)/bringup/$*.fs
+	@echo "bring-up image: $(BUILD)/bringup/$*.fs (CSR map $(BUILD)/bringup/$*/csr.csv)"
+
+# P&R sweep (docs/TIMING.md): the product netlist under several placer/router option sets (Gowin has
+# no seed), at most 3 concurrent gw_sh; fails if any run misses the budget or the robust margin.
+SWEEP_SETS ?= p3r2,p3r1,p3r0,p2r2,p4r2
+sweep: | check-env
+	$(PY) ncm_bridge.py --output-dir $(BUILD)/sweep_src > $(BUILD)/sweep_src.log 2>&1 || { tail -30 $(BUILD)/sweep_src.log; exit 1; }
+	python3 tools/gowin_sweep.py $(BUILD)/sweep_src/gateware --sets $(SWEEP_SETS) --jobs 3
+
+# Reproducibility (plan Task 10, docs/BUILD.md): two clean product builds in parallel, bitstreams and
+# generated files compared.
+repro: | check-env
+	rm -rf $(BUILD)/repro1 $(BUILD)/repro2
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 10g --build --output-dir $(BUILD)/repro1 > $(BUILD)/repro1.log 2>&1 & \
+	$(GOWIN_ENV) $(PY) opensfp_rev2.py --eth 10g --build --output-dir $(BUILD)/repro2 > $(BUILD)/repro2.log 2>&1 & \
+	wait
+	python3 tools/repro_compare.py $(BUILD)/repro1 $(BUILD)/repro2
+
+# make check: functional tests, cocotb sim top, upstream suites with our overlays, product builds
+# (10G, 1G) + budgets, P&R sweep (Gowin steps skipped with a message when gw_sh is absent).
 check: | check-env
 	$(MAKE) sim
 	$(MAKE) -C sim test
 	$(MAKE) upstream
-	@if [ -x $(GOWIN_HOME)/IDE/bin/gw_sh ]; then $(MAKE) product; else echo "SKIP: Gowin EDA not found ($(GOWIN_HOME)): product build/budget skipped"; fi
+	@if [ -x $(GOWIN_HOME)/IDE/bin/gw_sh ]; then $(MAKE) product && $(MAKE) product-1g && $(MAKE) sweep; else echo "SKIP: Gowin EDA not found ($(GOWIN_HOME)): product builds, budgets and P&R sweep skipped"; fi
 
 clean:
 	rm -rf $(BUILD)

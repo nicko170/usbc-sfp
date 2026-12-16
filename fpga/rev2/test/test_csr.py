@@ -18,7 +18,7 @@ from litex.soc.integration.soc_core import SoCMini
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-from ip.csr_regs import CtrlCSR, USBCSR, ETHCSR, LEDs, CTRL_ID
+from ip.csr_regs import CtrlCSR, USBCSR, ETHCSR, LEDs, CTRL_ID, RegisteredCSRBridge
 
 SYS_CLK = 125e6
 BAUD    = 3_000_000
@@ -29,7 +29,7 @@ class SimPlatform(GenericPlatform):
     def __init__(self):
         GenericPlatform.__init__(self, "sim", [("serial", 0, Subsignal("tx", Pins(1)), Subsignal("rx", Pins(1)))])
 
-class CSRSoC(SoCMini):
+class CSRSoC(RegisteredCSRBridge, SoCMini): # As the product (ncm_bridge.NCMBridge).
     def __init__(self):
         platform = SimPlatform()
         SoCMini.__init__(self, platform, SYS_CLK, ident="", with_ctrl=False, csr_data_width=32)

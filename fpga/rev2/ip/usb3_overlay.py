@@ -8,8 +8,12 @@
 #   76-bit 32-deep FIFO is 48 SSRAM = 288 logic, 24 at depth 16): the TX packets are buffered in
 #   pipe_cd behind it (tx_packets, store-and-forward), its depth only affects the sys -> pipe_cd
 #   flow, which runs at the same word rate on both sides.
+# - Source patches for timings (ip/usb3_srcpatch.py).
 
 def install():
+    # Source-level timing patches (ip/usb3_srcpatch.py).
+    from ip import usb3_srcpatch
+    usb3_srcpatch.install()
     from ip import usb3_coding
     usb3_coding.install()
     # DPPReader prefetch FIFOs in block RAMs (ip/usb3_dpp.py).

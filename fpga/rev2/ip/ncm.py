@@ -17,7 +17,7 @@
 #
 # Control: GET_NTB_PARAMETERS etc. from the control endpoint table (upstream usb3_core.cdc_ncm
 # helpers), SET_NTB_INPUT_SIZE honoured (OUT Data stage captured from the control endpoint DPPs,
-# applied at its Status stage), alternate setting changes of the data interface reset the
+# applied at its Status stage) and read back by GET_NTB_INPUT_SIZE (add_ntb_input_size_readback), alternate setting changes of the data interface reset the
 # function (NCM 1.0 7.2: NTB sequence, input size, queued data), notifications on configuration,
 # alternate setting 1 and link changes.
 
@@ -548,3 +548,13 @@ class NCMInBuilder(LiteXModule):
             NextState("SETTLE0")
         )
         self.comb += self.ev_frame.eq(fsm.ongoing("COPY") & adv & (rcnt == 1))
+
+NCM_GET_NTB_INPUT_SIZE = 0x85
+
+def add_ntb_input_size_readback(top, ep0, descriptors, ntb_in_size):
+    """GET_NTB_INPUT_SIZE (NCM 1.0 6.2.8) answers the current dwNtbInMaxSize (NCMControl
+    ntb_in_size: default, host SET value, default again after alternate setting 0) instead of the
+    constant table response."""
+    from ip.csr_regs import patch_ep0_rom
+    patch_ep0_rom(top, ep0, descriptors, (0xa1, NCM_GET_NTB_INPUT_SIZE, None),
+        [Cat(ntb_in_size, C(0, 32 - len(ntb_in_size)))])

@@ -15,6 +15,8 @@ from migen.genlib.cdc import MultiReg, PulseSynchronizer
 
 from litex.gen import *
 
+from litex.soc.interconnect import stream
+
 from liteeth.phy.serial.baser.pcs.tx import PCSTXInterface
 from liteeth.phy.serial.baser.pcs.rx import PCSRXInterface
 
@@ -24,13 +26,17 @@ from ip.eth10g import NTBTXFramer, RXFramer
 from ip.ncm    import NCMControl, NCMOutWriter, NCMInBuilder, AsyncDescFIFO, gray, ungray
 
 class Events(LiteXModule):
-    """Pulses from another clock domain -> sys pulses (toggle synchronizers)."""
+    """Pulses from another clock domain -> sys pulses (toggle synchronizers), registered in the
+    source domain first (timings: event decodes are deep)."""
     def __init__(self, cd, events):
         self.out = {}
         for name, sig in events.items():
             ps = PulseSynchronizer(cd, "sys")
             self.add_module(f"ps_{name}", ps)
-            self.comb += ps.i.eq(sig)
+            r = Signal(name=f"ev_{name}_r")
+            sync = getattr(self.sync, cd)
+            sync += r.eq(sig)
+            self.comb += ps.i.eq(r)
             self.out[name] = ps.o
 
 class NCM10GDatapath(LiteXModule):

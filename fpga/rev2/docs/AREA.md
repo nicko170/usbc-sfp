@@ -14,7 +14,11 @@ netlist: cells named after the Migen signals they drive, anonymous cells follow 
 | USB core `link_words=1` @125 MHz (no PIPE CDC/word pairs; 32-bit CRCs/endpoints), CDC depth 16 | 11,556 syn / 11,540 P&R | 22 / 23 | −3.4k |
 | + UARTBone + C4 CSRs + counters + lane select + LEDs + runtime serial | 13,030 syn / 12,978 P&R | 23 | |
 | + timing work (pipelining, registered control/event paths, crc32 non-cascade), DPP prefetch / descriptor FIFOs in BSRAM | 13,202 P&R | 31 | sys 120.25 MHz (b4) |
-| + TX framer compares split, events registered; P&R place_option 3 / route_option 2 (**gate**) | **13,414 P&R** | **31** | **all clocks met** (b5a) |
+| + TX framer compares split, events registered; P&R place_option 3 / route_option 2 (gate) | 13,414 P&R | 31 | all clocks met (b5a) |
+| + GET_NTB_INPUT_SIZE readback, TX framer two-stage block output + registered FSM flags, RX CRC input mux registered, registered CSR bridge, link HP sequence match registered (t4, **current**) | **13,366 P&R** | **31** | all clocks met on p2r2 and p3r2, thin margins (docs/TIMING.md) |
+| (tried, reverted) 32-bit skid buffer before Bulk IN / link reset registered | +700 each | | sys 112-113 MHz |
+
+Current timing and the P&R sweep: docs/TIMING.md. 1000BASE-X image: docs/1000BASEX.md (11,495 logic).
 
 ## Gate result (b5a, `ncm_bridge.py` defaults, Gowin 1.9.12.04)
 

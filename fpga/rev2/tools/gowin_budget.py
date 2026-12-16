@@ -106,6 +106,15 @@ def parse_gowin_reports(gateware_dir):
         _parse_pnr(pnr[0], r)
     if tim:
         r.clocks = _parse_timing(tim[0])
+    # P&R over-constrained (gowin_sweep.overconstrain_sdc): judge fmax against the nominal clocks.
+    nom = os.path.join(gateware_dir, "timing_nominal.json")
+    if os.path.exists(nom):
+        import json
+        for name, mhz in json.load(open(nom)).items():
+            for i, c in enumerate(r.clocks):
+                if c.name == name:
+                    r.clocks[i] = replace(c, constraint_mhz=mhz,
+                        setup_slack_ns=round(1e3/mhz - 1e3/c.fmax_mhz, 3))
     return r
 
 def check_budget(r, max_logic=13500, max_bsram=35):
@@ -123,11 +132,29 @@ def check_budget(r, max_logic=13500, max_bsram=35):
             v.append(f"clock {c.name}: hold slack {c.hold_slack_ns:.3f} ns")
     return v
 
+MIN_SLACK_NS  = 0.3   # Robust-timing margin (docs/TIMING.md): setup slack >= 0.3 ns ...
+MIN_HEADROOM  = 0.03  # ... or fmax >= 1.03 x constraint, on every clock of every sweep run.
+
+def check_margin(r, min_slack_ns=MIN_SLACK_NS, min_headroom=MIN_HEADROOM, clocks=None):
+    """Robust-timing margin: each (listed) clock needs setup slack >= min_slack_ns or fmax headroom
+    >= min_headroom. Returns the violations (empty list: pass)."""
+    v = []
+    for c in r.clocks:
+        if clocks is not None and c.name not in clocks:
+            continue
+        headroom = c.fmax_mhz/c.constraint_mhz - 1
+        if c.setup_slack_ns < min_slack_ns and headroom < min_headroom:
+            v.append(f"clock {c.name}: margin {c.setup_slack_ns:+.3f} ns / {100*headroom:+.2f} % "
+                     f"(need >= {min_slack_ns} ns or >= {100*min_headroom:.0f} %)")
+    return v
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("gateware_dir")
     p.add_argument("--max-logic", type=int, default=13500)
     p.add_argument("--max-bsram", type=int, default=35)
+    p.add_argument("--margin", action="store_true",
+        help="Also require the robust-timing margin (check_margin) on every clock.")
     a = p.parse_args()
     r = parse_gowin_reports(a.gateware_dir)
     print(f"{r.source}: logic {r.logic} ({r.lut} LUT, {r.alu} ALU, {r.ssram} SSRAM) registers "
@@ -136,6 +163,8 @@ def main():
         hold = "-" if c.hold_slack_ns == float("inf") else f"{c.hold_slack_ns:.3f}"
         print(f"  {c.name:12s} {c.constraint_mhz:8.3f} MHz fmax {c.fmax_mhz:8.3f} setup {c.setup_slack_ns:7.3f} hold {hold}")
     v = check_budget(r, a.max_logic, a.max_bsram)
+    if a.margin:
+        v += check_margin(r)
     for x in v:
         print("VIOLATION:", x)
     sys.exit(1 if v else 0)
