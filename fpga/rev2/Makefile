@@ -85,7 +85,7 @@ attrib:
 sim test: | check-env
 	$(PY) -m pytest -q -p no:cacheprovider test
 
-UPSTREAM_TESTS := test/test_coding.py test/test_8b10b_errors.py test/test_phy_pipe_cd.py test/test_core_bulk.py test/test_core_control.py test/test_core_device.py test/test_core_cdc_ncm.py test/test_core_bulk_wide.py test/test_core_recovery.py test/test_core_link_wide.py test/test_link_commands_path.py test/test_core_lpm.py
+UPSTREAM_TESTS := test/test_coding.py test/test_8b10b_errors.py test/test_phy_pipe_cd.py test/test_core_bulk.py test/test_core_control.py test/test_core_device.py test/test_core_cdc_ncm.py test/test_core_bulk_wide.py test/test_core_recovery.py test/test_core_link_wide.py test/test_link_commands_path.py test/test_core_lpm.py test/test_datapath.py test/test_datapath_random.py test/test_rx_datapath.py
 upstream: | check-env
 	cd $(ROOT)/third_party/usb3_pipe && PYTHONPATH=$(CURDIR)/tools:$(CURDIR) $(PY) -m pytest -q -p no:cacheprovider -p opensfp_overlay $(UPSTREAM_TESTS)
 

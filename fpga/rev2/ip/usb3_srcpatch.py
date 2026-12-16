@@ -228,6 +228,13 @@ PATCHES = {
             elif pipe_cd is None:
                 self.comb += getattr(self, name).eq(getattr(ltssm, name))"""),
     ],
+    "usb3_pipe.datapath": [
+        # RX word aligner input registered (timings: the CDC FIFO read data to the comma/alignment
+        # decode and the 64-way rotation fan-out): one more cycle of RX latency.
+        ("""        word_aligner = stream.BufferizeEndpoints({"source": stream.DIR_SOURCE})(word_aligner)""",
+         """        word_aligner = stream.BufferizeEndpoints({"sink": stream.DIR_SINK,
+            "source": stream.DIR_SOURCE})(word_aligner) # OpenSFP: input registered."""),
+    ],
     "usb3_core.slots": [
         # IN packet writer full flag registered: the written slots (ptr after this cycle's commit)
         # against the freed pointer of this cycle (rd_ptr only grows: a slot freed in this cycle is
@@ -285,6 +292,35 @@ PATCHES = {
             change1.eq(change),
             changed.eq(change | change1),
         ]"""),
+        # Bulk OUT reader: words/tail bytes of the slot read registered when the read starts (the
+        # slot's length does not change while it is read). Timings: lengths[rd_slot] -> word count
+        # compare -> rd_ptr/rd_active.
+        ("""            rd_last.eq((rd_issue & (rd_count + 1 >= rd_words)) | zlp_issue),
+            rd_be.eq(Mux(zlp_issue, 0, Mux(rd_count + 1 >= rd_words,
+                bytes_to_be_n(rd_len[:log2_int(wb)], wb), 2**wb - 1))),""",
+         """            rd_last.eq((rd_issue & (rd_count + 1 >= rd_words_r)) | zlp_issue),
+            rd_be.eq(Mux(zlp_issue, 0, Mux(rd_count + 1 >= rd_words_r,
+                bytes_to_be_n(rd_tail_r, wb), 2**wb - 1))),"""),
+        ("""                    If(valids[rd_slot] & (rd_len != 0),
+                        rd_active.eq(1),
+                        rd_count.eq(0),""",
+         """                    If(valids[rd_slot] & (rd_len != 0),
+                        rd_active.eq(1),
+                        rd_count.eq(0),
+                        rd_words_r.eq(rd_words),                # OpenSFP: registered.
+                        rd_tail_r.eq(rd_len[:log2_int(wb)]),"""),
+        ("""            ).Elif(rd_issue,
+                rd_count.eq(rd_count + 1),
+                If(rd_count + 1 >= rd_words,""",
+         """            ).Elif(rd_issue,
+                rd_count.eq(rd_count + 1),
+                If(rd_count + 1 >= rd_words_r,"""),
+        ("""        zlp_valid = Signal()
+""",
+         """        zlp_valid = Signal()
+        rd_words_r = Signal(bits_for(words), reset_less=True) # OpenSFP.
+        rd_tail_r  = Signal(log2_int(wb), reset_less=True)
+"""),
         # Bulk OUT ERDY condition registered (timings: decided/free pointer differences to the
         # Protocol Layer TX arbitration): slots freed by the reader only make it late by a cycle;
         # not in the cycle after a DPH decision (decided may have grown: NumP not overstated).
