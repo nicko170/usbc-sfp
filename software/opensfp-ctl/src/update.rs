@@ -1,6 +1,13 @@
-//! Crash-safe flash update (C5). Order is fixed: ACQUIRE, erase image region, write + CRC-verify
-//! the image, IMAGE_COMMIT (the header is written last, by the firmware, only after it re-checks the
-//! image CRC), RELEASE(reconfigure). An interrupted update therefore never validates.
+//! Flash update (C5). Order is fixed: ACQUIRE, erase image region, write + CRC-verify the image,
+//! IMAGE_COMMIT (the header is written last, by the firmware, only after it re-checks the image CRC),
+//! RELEASE(reconfigure).
+//!
+//! An interrupted update never validates because the *firmware* erases the header sector on the first
+//! erase/write that touches an image slot, so no valid header vouches for a half-written image.
+//! That does not make an interrupted update harmless: with the single-image layout the image being
+//! overwritten is the only (golden) one, so a failure leaves the FPGA without a bitstream and needs
+//! JTAG/BOOTSEL recovery (MGMT_PROTOCOL.md section 7). The layout is read from INFO.reserved bit 1,
+//! never from a build-time setting.
 
 use crate::client::{Client, CtlError};
 use crate::mock::{Layout, SECTOR};
@@ -33,24 +40,42 @@ impl From<CtlError> for UpdateError {
     fn from(e: CtlError) -> Self { UpdateError::Ctl(e) }
 }
 
+pub const SINGLE_IMAGE_WARNING: &str = "warning: single-image flash layout: this overwrites the only (golden) bitstream. \
+If the update fails or USB is unplugged the FPGA will not boot; recover over JTAG \
+(openFPGALoader -c dirtyJtag --vid 0x1209 --pid 0x10ad <file.fs>) or BOOTSEL, see MGMT_PROTOCOL.md section 7";
+
+/// Flash layout advertised by the firmware (INFO.reserved bit 1).
+pub fn layout_from_info(info: &MgmtInfo) -> Layout {
+    if info.multiboot() { Layout::MULTIBOOT } else { Layout::SINGLE }
+}
+
+/// `notice` receives warnings that must reach the user before flash is touched (and the recovery
+/// hint when a single-image update fails).
 pub fn update(
     link: &mut dyn Link,
     image: &[u8],
     golden: bool,
-    layout: &Layout,
     version: u32,
     progress: &mut dyn FnMut(u32, u32),
+    notice: &mut dyn FnMut(&str),
 ) -> Result<(), UpdateError> {
     if image.is_empty() {
         return Err(UpdateError::Empty);
     }
+    let mut c = Client::connect(link)?;
+    let layout = layout_from_info(&c.info);
     if image.len() as u64 > layout.slot_size as u64 {
         return Err(UpdateError::TooLarge { len: image.len(), max: layout.slot_size });
     }
     let base = if golden { layout.golden_addr } else { layout.update_addr };
-    let mut c = Client::connect(link)?;
+    // In the single-image layout the update slot IS the golden image: GOLDEN must be explicit.
+    let single = layout.update_addr == layout.golden_addr;
+    let send_golden = golden || (single && layout.protect_golden);
+    if single {
+        notice(SINGLE_IMAGE_WARNING);
+    }
     // Flags are only sent when non-zero (the committed firmware takes an empty payload).
-    let acq: &[u8] = if golden { &[FLASH_F_GOLDEN] } else { &[] };
+    let acq: &[u8] = if send_golden { &[FLASH_F_GOLDEN] } else { &[] };
     c.call(Cmd::FlashAcquire, acq)?;
     let r = (|| -> Result<(), UpdateError> {
         let len = image.len() as u32;
@@ -86,6 +111,10 @@ pub fn update(
         }
         Err(e) => {
             let _ = c.call(Cmd::FlashRelease, &[0]); // best effort; firmware also auto-releases on idle
+            if single {
+                notice("update failed with the only bitstream partly overwritten: the FPGA may not boot; \
+recover over JTAG/BOOTSEL (MGMT_PROTOCOL.md section 7)");
+            }
             Err(e)
         }
     }

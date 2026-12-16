@@ -37,7 +37,7 @@ STATUS = ["OK", "BAD_CMD", "BAD_LEN", "BAD_ARG", "NOT_OWNER", "IO", "TIMEOUT", "
           "UNSUPPORTED", "NO_DEVICE", "PROTECTED"]
 FPGA_STATES = ["off", "powering", "configuring", "running", "unconfigured", "config-failed",
                "hold", "power-fault"]
-SFP_STATES = ["absent", "debounce", "powering", "identify", "ready", "error"]
+SFP_STATES = ["absent", "debounce", "powering", "identify", "ready", "error", "denied"]
 INFO_FMT = struct.Struct("<IHHHBB24s")
 FLASH_INFO_FMT = struct.Struct("<3sBI")
 POWER_STATUS_FMT = struct.Struct("<HHBBBBHHHH")

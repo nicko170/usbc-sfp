@@ -100,6 +100,9 @@ impl<'a> Client<'a> {
     pub fn sfp_status(&mut self) -> Result<SfpStatus, CtlError> {
         Ok(SfpStatus::parse(&self.call(Cmd::SfpStatus, &[])?)?)
     }
+    pub fn power_status(&mut self) -> Result<PowerStatus, CtlError> {
+        Ok(PowerStatus::parse(&self.call(Cmd::PowerStatus, &[])?)?)
+    }
     pub fn sfp_read(&mut self, addr7: u8, off: u8, len: u8) -> Result<Vec<u8>, CtlError> {
         self.call(Cmd::SfpRead, &[addr7, off, len])
     }
