@@ -77,13 +77,13 @@ class Page:
         s = self.placed.get((ref, u))
         if s is None:
             raise DrawError(f"{ref} unit {u} not placed (pin {num})")
-        return to_sch(s["x"], s["y"], s["rot"], px, py)
+        return to_sch(s["x"], s["y"], s["rot"], px, py, s["mirror"])
 
     def out(self, ref, num):
         """Outward unit vector of a pin (away from the body)."""
         nm, t, px, py, a, u = self.pins_of(ref)[str(num)]
         s = self.placed[(ref, self._unit_of(ref, str(num)))]
-        dx, dy = dir_vec(a + s["rot"])
+        dx, dy = dir_vec((180 - a if s["mirror"] else a) + s["rot"])
         return -dx, -dy
 
     def net(self, ref, num):
@@ -96,10 +96,11 @@ class Page:
         """Schematic box of a placed unit's graphics."""
         unit = unit or min(u for (r, u) in self.placed if r == ref)
         s = self.placed[(ref, unit)]
-        return geom.place_box(self.lib.body_box(self.parts[ref].lib_id, unit), s["x"], s["y"], s["rot"])
+        return geom.place_box(self.lib.body_box(self.parts[ref].lib_id, unit), s["x"], s["y"], s["rot"],
+                              s["mirror"])
 
     # ---- placement --------------------------------------------------------------------------------
-    def place(self, ref, x, y, rot=0, unit=None, fields="auto"):
+    def place(self, ref, x, y, rot=0, unit=None, fields="auto", mirror=False):
         p = self.parts[ref]
         us = self.lib.placed_units(p)
         unit = unit or us[0]
@@ -107,14 +108,16 @@ class Page:
             raise DrawError(f"{ref}: unit {unit} not on this sheet")
         if not (on_grid(x) and on_grid(y)):
             raise DrawError(f"{ref} at ({x}, {y}) is off the 50 mil grid")
-        self.placed[(ref, unit)] = dict(x=round(x, 4), y=round(y, 4), rot=rot % 360, fields=fields)
+        if mirror and rot % 360:
+            raise DrawError(f"{ref}: mirror only supported unrotated")
+        self.placed[(ref, unit)] = dict(x=round(x, 4), y=round(y, 4), rot=rot % 360, fields=fields, mirror=mirror)
         return self
 
-    def place_pin(self, ref, num, at, rot=0, unit=None, fields="auto"):
+    def place_pin(self, ref, num, at, rot=0, unit=None, fields="auto", mirror=False):
         """Place a symbol so that pin `num` lands on point `at`."""
         nm, t, px, py, a, u = self.pins_of(ref)[str(num)]
-        dx, dy = to_sch(0, 0, rot, px, py)
-        return self.place(ref, round(at[0] - dx, 4), round(at[1] - dy, 4), rot, unit or (u or None), fields)
+        dx, dy = to_sch(0, 0, rot, px, py, mirror)
+        return self.place(ref, round(at[0] - dx, 4), round(at[1] - dy, 4), rot, unit or (u or None), fields, mirror)
 
     # ---- drawing ----------------------------------------------------------------------------------
     def _pt(self, p):
@@ -236,7 +239,7 @@ class Page:
             for num, (nm, t, px, py, a, pu) in self.pins_of(ref).items():
                 if pu not in (0, u):
                     continue
-                pt = to_sch(s["x"], s["y"], s["rot"], px, py)
+                pt = to_sch(s["x"], s["y"], s["rot"], px, py, s["mirror"])
                 stacked = _k(pt) in seen
                 seen.add(_k(pt))
                 out.append((ref, num, u, pt, stacked))

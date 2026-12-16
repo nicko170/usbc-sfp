@@ -30,7 +30,10 @@ def rot_pt(px, py, rot):
     return px * c - py * s, px * s + py * c
 
 
-def to_sch(ox, oy, rot, px, py):
+def to_sch(ox, oy, rot, px, py, mirror=False):
+    """mirror=True: KiCad (mirror y), i.e. left-right flip of the library drawing (rot 0 only)."""
+    if mirror:
+        px = -px
     rx, ry = rot_pt(px, py, rot)
     return round(ox + rx, 4), round(oy - ry, 4)
 
@@ -99,10 +102,10 @@ def lib_graphics_box(sym_node, unit, kids, kid):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def place_box(box, ox, oy, rot):
+def place_box(box, ox, oy, rot, mirror=False):
     """Library (y-up) box -> schematic (y-down) box for a placed symbol."""
     x0, y0, x1, y1 = box
-    pts = [to_sch(ox, oy, rot, x, y) for x in (x0, x1) for y in (y0, y1)]
+    pts = [to_sch(ox, oy, rot, x, y, mirror) for x in (x0, x1) for y in (y0, y1)]
     return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
 
 

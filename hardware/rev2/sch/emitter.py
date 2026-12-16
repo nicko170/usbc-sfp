@@ -189,13 +189,13 @@ def _two_pin(part):
     return len({p[0] for p in symbol_pins(part.lib_id)}) == 2
 
 
-def field_positions(part, unit, x, y, rot, mode):
+def field_positions(part, unit, x, y, rot, mode, mirror=False):
     """[(x, y, hj)] for Reference and Value of a placed unit."""
-    bx0, by0, bx1, by1 = geom.place_box(body_box(part.lib_id, unit), x, y, rot)
+    bx0, by0, bx1, by1 = geom.place_box(body_box(part.lib_id, unit), x, y, rot, mirror)
     cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
     if mode == "auto":
         if _two_pin(part):
-            pp = [geom.to_sch(x, y, rot, px, py) for _n, _nm, _t, px, py, _a, u, _h in symbol_pins(part.lib_id)]
+            pp = [geom.to_sch(x, y, rot, px, py, mirror) for _n, _nm, _t, px, py, _a, u, _h in symbol_pins(part.lib_id)]
             mode = "right" if abs(pp[0][0] - pp[-1][0]) < 1e-6 else "split"
         else:
             mode = "nw"
@@ -213,10 +213,10 @@ def field_positions(part, unit, x, y, rot, mode):
         return [(cx, by0 - g - 0.4 - p, "center"), (cx, by0 - g - 0.4, "center")]
     if mode == "below":
         return [(cx, by1 + g + 0.4, "center"), (cx, by1 + g + 0.4 + p, "center")]
-    ex0, ey0, ex1, ey1 = geom.place_box(pin_extent(part.lib_id, unit), x, y, rot)
+    ex0, ey0, ex1, ey1 = geom.place_box(pin_extent(part.lib_id, unit), x, y, rot, mirror)
     # pin numbers are drawn above horizontal pins: keep clear of a top-row pin's number
     for _n, _nm, _t, px, py, a, u, _h in symbol_pins(part.lib_id):
-        sx, sy = geom.to_sch(x, y, rot, px, py)
+        sx, sy = geom.to_sch(x, y, rot, px, py, mirror)
         if u in (0, unit) and abs(sy - ey0) < 1e-6 and (a + rot) % 180 == 0:
             ey0 -= 1.27
             break
@@ -233,12 +233,14 @@ def field_positions(part, unit, x, y, rot, mode):
     raise ValueError(f"field mode {mode}")
 
 
-def _symbol_instance(part, unit, x, y, inst_path, rot=0, fields="auto", uuid=None, show_value=True):
+def _symbol_instance(part, unit, x, y, inst_path, rot=0, fields="auto", uuid=None, show_value=True,
+                     mirror=False):
     lib = lib_symbol(part.lib_id)
     props = {str(pr[1]): str(pr[2]) for pr in sexp.kids(lib, "property")}
     props.update({"Reference": part.ref, "Value": part.value})
     props.update(part.fields)
-    node = ["symbol", ["lib_id", Q(part.lib_id)], ["at", _r(x), _r(y), rot], ["unit", unit],
+    node = ["symbol", ["lib_id", Q(part.lib_id)], ["at", _r(x), _r(y), rot],
+            *([["mirror", "y"]] if mirror else []), ["unit", unit],
             ["exclude_from_sim", "no"], ["in_bom", "no" if part.ref.startswith("#") else "yes"],
             ["on_board", "no" if part.ref.startswith("#") else "yes"],
             ["dnp", "yes" if part.dnp else "no"], ["fields_autoplaced", "no"],
@@ -253,14 +255,14 @@ def _symbol_instance(part, unit, x, y, inst_path, rot=0, fields="auto", uuid=Non
             vx, vy = geom.to_sch(x, y, rot, float(at[1]), float(at[2]))
             vis["Value"] = (vx, vy, "center")
     else:
-        (rx, ry, rj), (vx, vy, vj) = field_positions(part, unit, x, y, rot, fields)
+        (rx, ry, rj), (vx, vy, vj) = field_positions(part, unit, x, y, rot, fields, mirror)
         vis = {"Reference": (rx, ry, rj), "Value": (vx, vy, vj)}
     for k, v in props.items():
         if k.startswith("ki_"):
             continue
         if k in vis:
             fx, fy, hj = vis[k]
-            j = [_FLIP[hj] if flip else hj] if hj != "center" else None
+            j = [_FLIP[hj] if flip != mirror else hj] if hj != "center" else None
             node.append(["property", Q(k), Q(v), ["at", _r(fx), _r(fy), fang], _effects(False, j)])
         else:
             node.append(["property", Q(k), Q(v), ["at", _r(x), _r(y), 0], _effects(True)])
@@ -359,7 +361,8 @@ def build_sheet(sheet: Sheet, global_nets, inst_path, file_uuid, rails=frozenset
            title_block(f"OpenSFP-USB rev2 -- {pg.title}", f"Sheet: {sheet.name}"),
            ["lib_symbols", *[lib_symbol(l) for l in used]]]
     for (ref, u), s in pg.placed.items():
-        out.append(_symbol_instance(pg.parts[ref], u, s["x"], s["y"], inst_path, s["rot"], s["fields"]))
+        out.append(_symbol_instance(pg.parts[ref], u, s["x"], s["y"], inst_path, s["rot"], s["fields"],
+                                    mirror=s["mirror"]))
     base = page_no * 1000
     for i, (net, x, y) in enumerate(pg.powers):
         part = Part_(f"#PWR{base + i:05d}", power_lib(net), net)

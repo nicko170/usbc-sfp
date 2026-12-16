@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "/root/dev/tid/usbc-sfp-wt/sch/hardware/rev2/opensfp_rev2.kicad_sch")
-    (date "2026-12-16T12:30:44+0100")
+    (date "2026-12-16T12:36:57+0100")
     (tool "Eeschema 9.0.8+1")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block
@@ -101,7 +101,7 @@
         (comment (number "9") (value ""))))
     (sheet (number "7") (name "/mgmt/") (tstamps "/88712b15-1e76-e8fa-5641-d6428d03e958/")
       (title_block
-        (title "OpenSFP-USB rev2 -- mgmt")
+        (title "OpenSFP-USB rev2 -- RP2040 management MCU")
         (company "nicko170 / OpenSFP-USB")
         (rev "A")
         (date "2026-12-16")

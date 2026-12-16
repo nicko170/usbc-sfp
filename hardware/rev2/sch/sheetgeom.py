@@ -83,6 +83,7 @@ def items(path):
         at = sexp.kid(s, "at")
         x, y, rot = _f(at, 1), _f(at, 2), int(_f(at, 3)) % 360
         unit = int(sexp.kid(s, "unit")[1])
+        mir = bool(sexp.kid(s, "mirror"))
         props = {str(p[1]): p for p in sexp.kids(s, "property")}
         ref = str(props["Reference"][2])
         lsym = libs[lib_id]
@@ -91,7 +92,7 @@ def items(path):
         for a, b in _lib_pins(lsym, unit):
             for px, py in (a, b):
                 ext = [min(ext[0], px), min(ext[1], py), max(ext[2], px), max(ext[3], py)]
-        bodies.append((geom.place_box(ext, x, y, rot), ref))
+        bodies.append((geom.place_box(ext, x, y, rot, mir), ref))
         grid.append(((x, y), ref))
         for name, p in props.items():
             if _hidden(p):
@@ -101,7 +102,7 @@ def items(path):
             if not ref.startswith("#") and FIELD_OK[rot] != fang:
                 bad.append(f"{ref} {name}: field angle {fang} on a symbol rotated {rot} (not horizontal/upright)")
             hj, vj = _just(sexp.kid(p, "effects"))
-            if (rot + fang) % 360 == 180 and hj != "center":
+            if (((rot + fang) % 360 == 180) != mir) and hj != "center":
                 hj = {"left": "right", "right": "left"}[hj]
             texts.append((geom.text_box(str(p[2]), _f(pa, 1), _f(pa, 2), _size(p), hj, vj), f"{ref}.{name}"))
     for w in sexp.kids(tree, "wire"):
