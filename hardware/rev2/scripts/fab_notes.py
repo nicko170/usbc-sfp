@@ -47,7 +47,7 @@ def main():
              "- Impedance control (coated microstrip, L1 over L2 GND and L6 over L5 GND):"]
     for k in ("USB_SS", "SFP_HS", "REFCLK"):
         lines.append(f"  - {k}: {g[k]['width_mm']} / {g[k]['gap_mm']} mm -> {g[k]['z_target']:.0f} ohm differential")
-    lines += ["- Drill: Excellon, PTH and NPTH in separate files, mm, absolute origin; drill map included.",
+    lines += ["- Drill: Excellon, PTH and NPTH in separate files, mm, origin = board bottom-left (aux origin, same as Gerbers and CPL); drill map included.",
               "- Assembly: single-sided (top) Economic PCBA; X-ray for U1 (BGA) and the leadless parts; "
               "J502 (SFP+ cage) and the J401 shell tabs are through-hole (hand-soldered).",
               "- Minimum track / space: 0.09 / 0.09 mm and via hole to copper 0.2 mm (all layers) everywhere, the BGA "

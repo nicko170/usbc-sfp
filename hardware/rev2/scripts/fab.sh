@@ -15,8 +15,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$FAB" "$TMP/gerber"
 LAYERS="F.Cu,In1.Cu,In2.Cu,In3.Cu,In4.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.SilkS,B.SilkS,Edge.Cuts"
-kicad-cli pcb export gerbers --layers "$LAYERS" --no-x2 --subtract-soldermask -o "$TMP/gerber/" "$PCB" >/dev/null
-kicad-cli pcb export drill --format excellon --drill-origin absolute --excellon-zeros-format decimal \
+kicad-cli pcb export gerbers --layers "$LAYERS" --no-x2 --subtract-soldermask --use-drill-file-origin -o "$TMP/gerber/" "$PCB" >/dev/null
+kicad-cli pcb export drill --format excellon --drill-origin plot --excellon-zeros-format decimal \
     --excellon-oval-format alternate --excellon-separate-th --generate-map --map-format gerberx2 \
     -u mm -o "$TMP/gerber/" "$PCB" >/dev/null
 rm -f "$FAB/opensfp_rev2_gerbers.zip"

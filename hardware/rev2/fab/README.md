@@ -6,7 +6,7 @@
   - USB_SS: 0.14 / 0.15 mm -> 90 ohm differential
   - SFP_HS: 0.125 / 0.2 mm -> 100 ohm differential
   - REFCLK: 0.125 / 0.2 mm -> 100 ohm differential
-- Drill: Excellon, PTH and NPTH in separate files, mm, absolute origin; drill map included.
+- Drill: Excellon, PTH and NPTH in separate files, mm, origin = board bottom-left (aux origin, same as Gerbers and CPL); drill map included.
 - Assembly: single-sided (top) Economic PCBA; X-ray for U1 (BGA) and the leadless parts; J502 (SFP+ cage) and the J401 shell tabs are through-hole (hand-soldered).
 - Minimum track / space: 0.09 / 0.09 mm and via hole to copper 0.2 mm (all layers) everywhere, the BGA ball field included: no BGA fan-out exception is used.
 - Order remarks (paste into the JLC remark field):
