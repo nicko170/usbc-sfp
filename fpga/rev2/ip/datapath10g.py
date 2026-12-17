@@ -136,7 +136,7 @@ class NCM10GDatapath(LiteXModule):
             rxf.desc_room.eq(desc.room2),
         ]
         self.inb = inb = ResetInserter()(NCMInBuilder(desc, bulk_in.sink, ring_words,
-            max_datagrams=max_datagrams, ntb_in_size=control.ntb_in_size))
+            max_datagrams=max_datagrams, ntb_in_size=control.ntb_in_size, ring_reset_style="hold"))
         # Abort the NTB in progress (and its queued Bulk IN packets) on a function reset or when
         # the IN path gets disabled (link down, inactive): the frames are then discarded.
         in_en_d = Signal()
@@ -145,7 +145,7 @@ class NCM10GDatapath(LiteXModule):
         self.comb += abort.eq(control.reset | (in_en_d & ~inb.enable))
         # Ring reset: the ring writer (RX framer, descriptor FIFO write side) is reset with the
         # eth_rx domain (CDR lock loss): the reader side pointers (release, descriptor FIFO read)
-        # restart from 0 with it, the builder held in reset meanwhile.
+        # restart from 0 with it, the builder held in reset meanwhile (ring_reset_style "hold").
         ring_reset = Signal()
         self.specials += MultiReg(ResetSignal("eth_rx"), ring_reset, "sys", reset=1)
         self.comb += [

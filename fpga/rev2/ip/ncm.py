@@ -294,7 +294,14 @@ class NCMInBuilder(LiteXModule):
     """RX ring frames (descriptors from AsyncDescFIFO) -> NTB16 transfers on a 64-bit Bulk IN sink.
     ring_*: ring synchronous read port (read enable = re). rel_adr: ring address released (end of
     the last consumed frame)."""
-    def __init__(self, fifo, source, ring_words=2048, max_datagrams=15, ntb_in_size=None):
+    def __init__(self, fifo, source, ring_words=2048, max_datagrams=15, ntb_in_size=None,
+        ring_reset_style="priority"):
+        # ring_reset_style: how ring_reset wins over the FSM's releases. "priority": explicit
+        # (rel_load/rel_val, ring_reset first); "hold": the caller also holds the builder in reset
+        # with ring_reset (FSM in IDLE: no release meanwhile). Equivalent; each image uses the one
+        # its Gowin P&R sweep closes with (P&R outcome swings on tiny netlist changes:
+        # docs/TIMING.md).
+        assert ring_reset_style in ["priority", "hold"]
         aw = log2_int(ring_words)
         odw = len(source.data)
         assert odw in [32, 64]
@@ -394,11 +401,20 @@ class NCMInBuilder(LiteXModule):
         emitted = Signal(5)   # Datagrams entries emitted (NDP pass).
         # Ring release pointer: the RX ring's consumer pointer, kept across a builder reset (IN NTB
         # abort: function reset, IN path disabled) since the ring writer keeps its write pointer
-        # then; to 0 only with the writer's (ring_reset, hold the builder in reset with it).
+        # then; to 0 only with the writer's (ring_reset, over the FSM releases: ring_reset_style).
         # Reset with the abort it made the writer's room wrong (below one frame, every frame
         # dropped for good, with the write pointer in the last frame of the ring).
-        rel    = Signal(aw, reset_less=True)
-        self.sync += If(self.ring_reset, rel.eq(0))
+        rel = Signal(aw, reset_less=True)
+        if ring_reset_style == "priority":
+            rel_load = Signal()   # Release (FSM): rel <- rel_val, ring_reset first.
+            rel_val  = Signal(aw)
+            self.sync += If(self.ring_reset, rel.eq(0)).Elif(rel_load, rel.eq(rel_val))
+            def release(v):
+                return [rel_load.eq(1), rel_val.eq(v)]
+        else:
+            self.sync += If(self.ring_reset, rel.eq(0))
+            def release(v):
+                return [NextValue(rel, v)]
         self.comb += self.rel_adr.eq(rel)
         self.sync += If(self.reset_seq, seq.eq(0))
         ndp_ent = Signal(32)
@@ -420,7 +436,7 @@ class NCMInBuilder(LiteXModule):
         # DISCARD: function inactive/flushed: release every queued frame.
         fsm.act("DISCARD",
             If(ready(0),
-                NextValue(rel, ent.start + ent.words),
+                *release(ent.start + ent.words),
                 fifo.commit.eq(1),
                 fifo.commit_n.eq(1),
                 NextState("SETTLE0")
@@ -561,7 +577,7 @@ class NCMInBuilder(LiteXModule):
             )
         )
         fsm.act("RELEASE2",
-            NextValue(rel, ent.start + ent.words),
+            *release(ent.start + ent.words),
             fifo.commit.eq(1),
             fifo.commit_n.eq(ncons),
             If(n != 0,

@@ -103,7 +103,7 @@ class NCM1GDatapath(LiteXModule):
         ]
         self.comb += [
             abort.eq(control.reset | (in_en_d & ~inb.enable)),
-            inb.reset.eq(abort | ring_reset), inb.reset_seq.eq(control.reset),
+            inb.reset.eq(abort), inb.reset_seq.eq(control.reset),
             rrp.adr.eq(inb.ring_adr), rrp.re.eq(inb.ring_re), inb.ring_dat.eq(rrp.dat_r),
             bulk_in.flush.eq(abort),
             inb.enable.eq(control.active & self.link_up),
