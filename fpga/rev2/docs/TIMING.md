@@ -113,6 +113,26 @@ without it p3r0 eth3_rx was 162.2 MHz, +0.7 %); USB loopback (7,678 logic / 14 B
 The eth_tx/eth_rx margins of the product are 4.0-6.8 %; sys sits at the 130 MHz P&R target
 (+4.0-4.7 %) on every run.
 
+### Round 3: fixes from the cdc_ncm kernel harness (rev2/ncm-kernel)
+
+Changes: Bulk OUT state reset on a link reset (srcpatch), RX ring release/descriptor read pointers
+kept across builder aborts and reset with the eth_rx domain, per-board iMACAddress (ROM patch,
+bit-level patching of the ep0 ROM: −140 logic), bus-powered bmAttributes; see `sim/README.md`.
+Gowin swung on the ring reset formulation (1G: link CRC-32 synthesis +206 logic and sys 121.4 MHz
+on p3r0 with the builder held in reset; 10G: sys 123.6 MHz on p3r0 with the explicit-priority
+form): `NCMInBuilder(ring_reset_style=...)` picks the closing form per image ("hold" 10G,
+"priority" 1G), equivalent in behaviour. `make check` green, sweep 25/25:
+
+| Image | Logic | sys (125) | eth_tx | eth_rx |
+|---|---|---|---|---|
+| 10G product | 13,142-13,148 | 128.8-130.1 (+0.237..+0.315) | 170.5-172.8 (161.13) | 166.2-172.6 (161.13) |
+| 1G | 10,985-10,993 | 130.1-137.6 (+0.314..+0.731) | 145.6-175.6 (125) | 143.2-159.1 (125) |
+| USB loopback | 7,680-7,683 | 129.4-134.2 | | |
+| heartbeat / PRBS | 686 / 5,019-5,020 | 175.7-214.5 / 151.8-174.4 | | |
+
+The 10G p3r0 run is the thinnest: sys 128.8 MHz (+3.04 %) and eth_rx 166.2 MHz (+3.1 %), just above
+the 3 % criterion.
+
 ## Remaining risk
 
 - The margin comes from the 1.04 P&R target. Gowin stops at whatever target it is given, so sys
