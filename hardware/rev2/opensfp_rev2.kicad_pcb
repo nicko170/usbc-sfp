@@ -2948,7 +2948,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/HCI_CO53D6_5.0x3.2mm.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 1)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -4453,7 +4453,7 @@
 			(uuid "15142b8f-9101-4c1e-8448-eb6b2b26b70b")
 		)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_74441-0010_gen.wrl"
+		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_74441-0010_gen.step"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -8192,7 +8192,7 @@
 			(uuid "12d43ebc-76f1-420f-8863-64c2023cb3f9")
 		)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/TE_2007194_cage_gen.wrl"
+		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/TE_2007194-1_gen.step"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -13151,7 +13151,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/HCI_CO53D6_5.0x3.2mm.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 1)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -21624,7 +21624,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Gowin_MBGA-132_8x8mm.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 0.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -25083,7 +25083,7 @@
 			)
 		)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_105450-0101_gen.wrl"
+		(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_105450-0101_gen.step"
 			(offset
 				(xyz 0 0 0)
 			)

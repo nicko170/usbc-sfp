@@ -282,7 +282,9 @@ export function create(root, app) {
       const holder = new THREE.Group();                 // footprint position / rotation / side
       holder.name = v.ref;
       holder.userData.vrml = true;
-      holder.position.set(v.x, v.side === 'B' ? all.min.y : all.max.y, v.y);
+      // `all` is a world-space box and `world` is already shifted by -board.ymid: convert to world-local,
+      // otherwise every VRML model sinks into the board by ymid
+      holder.position.set(v.x, (v.side === 'B' ? all.min.y : all.max.y) - world.position.y, v.y);
       holder.rotation.y = D(v.rot);
       const flip = new THREE.Group();
       if (v.side === 'B') flip.rotation.z = Math.PI;

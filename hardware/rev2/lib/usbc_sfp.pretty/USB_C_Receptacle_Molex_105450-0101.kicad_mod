@@ -433,7 +433,7 @@
 			)
 		)
 	)
-	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_105450-0101_gen.wrl"
+	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_105450-0101_gen.step"
 		(offset (xyz 0 0 0))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))

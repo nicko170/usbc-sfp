@@ -37,7 +37,7 @@
 	(fp_rect (start -10.55 -5.75) (end -1.85 5.75) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "58daf3e1-98eb-5d76-81f4-35b7ee18cee9"))
 	(fp_text user "${REFERENCE}" (at -6.2 0 90) (layer "F.Fab") (uuid "7cf4af5d-f4c1-567c-8af6-5ac40c96def5")
 		(effects (font (size 0.8 0.8) (thickness 0.120))))
-	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_74441-0010_gen.wrl"
+	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Molex_74441-0010_gen.step"
 		(offset (xyz 0 0 0))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))
