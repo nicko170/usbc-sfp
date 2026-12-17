@@ -143,8 +143,17 @@ class NCM10GDatapath(LiteXModule):
         abort   = Signal()
         self.sync += in_en_d.eq(inb.enable)
         self.comb += abort.eq(control.reset | (in_en_d & ~inb.enable))
+        # Ring reset: the ring writer (RX framer, descriptor FIFO write side) is reset with the
+        # eth_rx domain (CDR lock loss): the reader side pointers (release, descriptor FIFO read)
+        # restart from 0 with it, the builder held in reset meanwhile.
+        ring_reset = Signal()
+        self.specials += MultiReg(ResetSignal("eth_rx"), ring_reset, "sys", reset=1)
         self.comb += [
-            inb.reset.eq(abort),
+            inb.ring_reset.eq(ring_reset),
+            desc.rd_reset.eq(ring_reset),
+        ]
+        self.comb += [
+            inb.reset.eq(abort | ring_reset),
             inb.reset_seq.eq(control.reset),
             rrp.adr.eq(inb.ring_adr), rrp.re.eq(inb.ring_re), inb.ring_dat.eq(rrp.dat_r),
             bulk_in.flush.eq(abort),

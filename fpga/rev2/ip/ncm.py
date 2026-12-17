@@ -52,7 +52,9 @@ def be_count(be):
 class AsyncDescFIFO(LiteXModule):
     """Async FIFO (write: wcd, read: sys), gray pointers, distributed RAM. Write side: we/din,
     room2 (at least 2 free entries). Read side: level (entries available), rd_index -> rd_data
-    (synchronous read at base + rd_index: one cycle), commit/commit_n (release entries)."""
+    (synchronous read at base + rd_index: one cycle), commit/commit_n (release entries), rd_reset
+    (read pointer to 0: to be held while the write side is in reset, the pointers restart
+    together)."""
     def __init__(self, width, depth=16, wcd="eth_rx"):
         ab = log2_int(depth)
         self.we      = Signal()
@@ -63,6 +65,7 @@ class AsyncDescFIFO(LiteXModule):
         self.rd_data = Signal(width)
         self.commit  = Signal()
         self.commit_n = Signal(ab + 1)
+        self.rd_reset = Signal() # Read pointer to 0 (with a write side reset: ring reset).
 
         # # #
 
@@ -81,8 +84,8 @@ class AsyncDescFIFO(LiteXModule):
         wsync = getattr(self.sync, wcd)
         wsync += If(self.we, wptr.eq(wptr + 1))
         wsync += wptr_g.eq(gray(wptr + self.we))
-        self.sync += If(self.commit, rptr.eq(rptr + self.commit_n))
-        self.sync += rptr_g.eq(gray(rptr + Mux(self.commit, self.commit_n, 0)))
+        self.sync += If(self.rd_reset, rptr.eq(0)).Elif(self.commit, rptr.eq(rptr + self.commit_n))
+        self.sync += rptr_g.eq(Mux(self.rd_reset, 0, gray(rptr + Mux(self.commit, self.commit_n, 0))))
         self.specials += [
             MultiReg(wptr_g, wptr_s, "sys"),
             MultiReg(rptr_g, rptr_s, wcd),
@@ -311,6 +314,7 @@ class NCMInBuilder(LiteXModule):
         self.enable   = Signal()
         self.ntb_in_size = Signal(17) if ntb_in_size is None else ntb_in_size
         self.reset_seq = Signal()
+        self.ring_reset = Signal() # Ring writer in reset: release pointer to 0 (with the writer's).
         self.ev_ntb    = Signal()
         self.ev_frame  = Signal()
 
@@ -388,7 +392,13 @@ class NCMInBuilder(LiteXModule):
         half   = Signal()
         hword  = Signal(32)
         emitted = Signal(5)   # Datagrams entries emitted (NDP pass).
-        rel    = Signal(aw)
+        # Ring release pointer: the RX ring's consumer pointer, kept across a builder reset (IN NTB
+        # abort: function reset, IN path disabled) since the ring writer keeps its write pointer
+        # then; to 0 only with the writer's (ring_reset, hold the builder in reset with it).
+        # Reset with the abort it made the writer's room wrong (below one frame, every frame
+        # dropped for good, with the write pointer in the last frame of the ring).
+        rel    = Signal(aw, reset_less=True)
+        self.sync += If(self.ring_reset, rel.eq(0))
         self.comb += self.rel_adr.eq(rel)
         self.sync += If(self.reset_seq, seq.eq(0))
         ndp_ent = Signal(32)

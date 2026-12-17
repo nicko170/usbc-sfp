@@ -94,9 +94,16 @@ class NCM1GDatapath(LiteXModule):
         in_en_d = Signal()
         abort   = Signal()
         self.sync += in_en_d.eq(inb.enable)
+        # Ring reset with the eth_rx domain (as NCM10GDatapath).
+        ring_reset = Signal()
+        self.specials += MultiReg(ResetSignal("eth_rx"), ring_reset, "sys", reset=1)
+        self.comb += [
+            inb.ring_reset.eq(ring_reset),
+            desc.rd_reset.eq(ring_reset),
+        ]
         self.comb += [
             abort.eq(control.reset | (in_en_d & ~inb.enable)),
-            inb.reset.eq(abort), inb.reset_seq.eq(control.reset),
+            inb.reset.eq(abort | ring_reset), inb.reset_seq.eq(control.reset),
             rrp.adr.eq(inb.ring_adr), rrp.re.eq(inb.ring_re), inb.ring_dat.eq(rrp.dat_r),
             bulk_in.flush.eq(abort),
             inb.enable.eq(control.active & self.link_up),

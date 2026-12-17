@@ -257,6 +257,76 @@ class TestDatapathPolicy(unittest.TestCase):
         got, _ = self.run_policy(sc)
         self.assertEqual(got, [pad60(f) for f in new])
 
+    # Regressions (cdc_ncm kernel harness, sim/ncm_dut: RX dead after a replug/re-enumeration): the
+    # function reset (IN builder abort) put the ring release pointer back to 0 while the RX
+    # framer's write pointer stayed; with the write pointer in the last max-size frame of the
+    # ring, the computed room stayed below one frame and every received frame was dropped for
+    # good. Also an eth_rx-only reset (CDR lock loss on the board) left the descriptor FIFO read
+    # pointer behind its reset write pointer (garbage level). Ring: 512 words, 7 x 400 B frames
+    # consumed first (write pointer ~360, in the last 195 words).
+    def ring_end_case(self, event):
+        rng = random.Random(17)
+        warm = [[rng.randrange(256) for _ in range(400)] for _ in range(7)]
+        new  = [[rng.randrange(256) for _ in range(150)] for _ in range(2)]
+        def sc(dut, send, read, res):
+            yield from send(ntb16(warm[:4]))
+            yield from send(ntb16(warm[4:]))
+            for _ in range(2000):
+                yield
+            yield from read(4000)           # Consumed: the ring is empty, its pointers ~360.
+            res["warm"] = len(res["ntbs"])
+            yield from event(dut)
+            for _ in range(5000):
+                if (yield dut.dp.link_up) and (yield dut.dp.active):
+                    break
+                yield
+            for _ in range(100):            # Host: next transfer after the Status stage.
+                yield
+            yield from send(ntb16(new))
+            for _ in range(2000):
+                yield
+            yield from read(4000)
+        got, _ = self.run_policy(sc)
+        self.assertEqual(got[:len(warm)], [pad60(f) for f in warm])
+        self.assertEqual(got[len(warm):], [pad60(f) for f in new])
+
+    def test_reenumerate_with_ring_pointers_at_end(self):
+        def event(dut):
+            yield dut.ep0.configured.eq(0)
+            for _ in range(500):
+                yield
+            yield dut.ep0.configured.eq(1)
+            yield dut.ep0.set_interface.eq(1)
+            yield
+            yield dut.ep0.set_interface.eq(0)
+        self.ring_end_case(event)
+
+    def test_alt_setting_reselected_with_ring_pointers_at_end(self):
+        def event(dut):
+            # SET_INTERFACE(1, 1) again (a function reset without an alternate setting change).
+            yield dut.ep0.set_interface.eq(1)
+            yield
+            yield dut.ep0.set_interface.eq(0)
+        self.ring_end_case(event)
+
+    def test_line_errors_with_ring_pointers_at_end(self):
+        def event(dut):
+            yield dut.pma.link.eq(0)      # Block lock lost, CDR still locked (no eth_rx reset).
+            for _ in range(3000):
+                yield
+            yield dut.pma.link.eq(1)
+        self.ring_end_case(event)
+
+    def test_cdr_loss_resets_ring_with_pointers_at_end(self):
+        def event(dut):
+            yield dut.pma.link.eq(0)      # No light: CDR lock lost, eth_rx domain in reset.
+            yield dut.pma.cd_eth_rx.rst.eq(1)
+            for _ in range(3000):
+                yield
+            yield dut.pma.cd_eth_rx.rst.eq(0)
+            yield dut.pma.link.eq(1)
+        self.ring_end_case(event)
+
     def test_usb_reenumerate_flushes(self):
         rng = random.Random(16)
         old = [[rng.randrange(256) for _ in range(200)] for _ in range(3)]
