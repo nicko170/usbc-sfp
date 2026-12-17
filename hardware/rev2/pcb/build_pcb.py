@@ -77,6 +77,17 @@ def build(upto="lowspeed", out=PCB, finish=True, silk=True):
         outline.patch_stackup(out)
         if n >= 6 and finish:
             fin.patch_teardrops(out)
+        if silk and n >= 6:
+            # second silk pass on the saved board (`silk.py --replace`): the first one moved the footprints' own
+            # silk that touches pads to the Fab layers, so the placer now sees that room as free (the Tag-Connect
+            # and 0R-link labels need it). Copper and fills are not touched.
+            board = pcbnew.LoadBoard(str(out))
+            silkscreen.strip(board)
+            silkscreen.apply(board)
+            pcbnew.SaveBoard(str(out), board)
+            outline.patch_stackup(out)
+            if finish:
+                fin.patch_teardrops(out)
     return out
 
 

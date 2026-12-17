@@ -99,7 +99,7 @@ def render(board, layer, out, win, title=""):
     ax.set_xlim(x0, x1)
     ax.set_ylim(y1, y0)
     ax.set_aspect("equal")
-    ax.set_title(f"{layer} around U1  {title}", color="black", fontsize=10)
+    ax.set_title(f"{layer}  x {x0:g}..{x1:g}  y {y0:g}..{y1:g} mm  {title}", color="black", fontsize=10)
     ax.tick_params(labelsize=6)
     fig.tight_layout()
     fig.savefig(out)

@@ -28,7 +28,9 @@ AUDIT_RULE = '''
 # plane zone name -> net (pcb/zones.py). L4_GND is the fill between the rail polygons, not a plane.
 PLANES = {"L2_GND": "GND", "L5_GND": "GND", "L4_0V9_CORE": "0V9_CORE", "L4_0V9_AQ": "0V9_AQ", "L4_3V3": "3V3",
           "L4_1V8": "1V8", "L4_3V3_AON": "3V3_AON", "L4_VBUS_C": "VBUS_C"}
-# FPGA balls fed straight from a plane: every one must stand in the plane's copper, except
+# planes that reach under the FPGA: every ball of their nets must stand in the plane's copper (a ball of another
+# plane net, e.g. the single 1V8 ball F12, is fed by a track: the DRC of the refilled board covers it), except
+BALL_PLANES = ("L2_GND", "L5_GND", "L4_0V9_CORE", "L4_0V9_AQ")
 LINKED = {"B2"}       # 0V9_CORE ball boxed in by the AQ strip, the 0V9_TQ escape and SerDes vias: L6 link to a plane via
 # vias standing in each plane's copper on the board as ordered (regression floor; the audited board at 0.2 mm
 # kept 9 of 22 on the core plane's main island)
@@ -115,7 +117,7 @@ def test_every_plane_ball_stands_in_its_plane(refilled):
     bad, seen = [], {}
     for pad in board.FindFootprintByReference("U1").Pads():
         net = pad.GetNetname()
-        planes = [name for name, n in PLANES.items() if n == net]
+        planes = [name for name in BALL_PLANES if PLANES[name] == net]
         if not planes:
             continue
         seen[net] = seen.get(net, 0) + 1
