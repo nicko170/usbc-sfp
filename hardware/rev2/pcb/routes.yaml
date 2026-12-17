@@ -8,14 +8,14 @@
 
 # Balls handled here (via-in-pad / dogbone / escape owned by this file): fanout.py skips them.
 u1_balls: [A1, A2, A4, A5, A7, A8, A10, A11, A13, A14, B3, C3, B6, C6, B8, C8, B12, C12,
-           C13, D13, C11, C7, C2, C4, E1, B4, E2]     # second row: `escapes:` below
+           C13, D13, C11, C7, C2, C4, E1, B4, E2,     # second / third row: `escapes:` below
+           D12, K12, M9, M4, M5, M7, L12, J12, H12, H14, G2, G3, J2]
 
 # Power/GND balls that sit on a high-speed escape lane: F.Cu dogbone to an interior via instead of VIP.
 dogbones:
   - {ball: D3, to: [52.75, 10.45]}     # GND     -> E4   frees row D for TX_A
   - {ball: F3, to: [52.75, 9.45]}      # VCCIO   -> G4   frees row F for TX_B
   - {ball: F12, to: [49.25, 9.45]}     # 1V8     -> G11  frees row F (west) for lane-3 TX
-  - {ball: C10, to: [50.25, 10.95]}    # REFCLK1_P (DNP clock) -> D9, frees C10 for REFCLK1_N
 
 pairs:
   # ---------------- USB 3 SS lane A (CC1 orientation): TX on A2/A3, RX on B10/B11 ----------------
@@ -200,29 +200,56 @@ power:
   - {net: VBUS_C, layer: F.Cu, width: 0.2, pts: [[72.455, 12.5], [73.1, 12.5], [73.35, 12.25], [73.755, 12.25]]}
 
 # ---------------- FPGA balls with a hand-made way out of the ball field ----------------
-# The automatic fan-out (pcb/fanout.py) takes the nearest free exit, which for these balls was the far side of
-# the field (LED_ACT crossed the interior to the east pocket) or a via stacked in front of another exit (the
-# south-east rail balls boxed each other in). Ball positions: x = 54.75 - 0.5 col, y = 12.45 - 0.5 row.
-# Doors of the interior: M8 (north, TD on L6), F12 (west, lane-3 vias behind it), H3 / F3 / D3 (east: TX_B and
-# TX_A leave on L6 along rows F and D, so no via may sit on those rows east of the field; the GND return
-# vias of the TD and TX_B layer changes are kept off the exit lanes for the same reason). L3 and L4 pass where
-# L6 carries a pair. Inside the field every step follows the ball grid (pcb/fanout.py rules); the tracks end
-# 0.6 - 1 mm outside ring 0 (so the automatic fan-out cannot drop another ball's exit via in front of them),
-# stepped onto the router's 0.1 mm raster (the ball grid sits 0.05 mm off it), and the
-# router carries on from there.
+# Ball positions: x = 54.75 - 0.5 col, y = 12.45 - 0.5 row (A = 0). Rules (pre-order audit S1, 2026-12-17):
+#   * JLC "via hole to track 0.2 mm" / "inner layer via hole to copper 0.2 mm" hold everywhere, no BGA exception:
+#     a 0.1 mm track keeps its centre >= 0.325 mm from every other net's hole centre. On the 0.5 mm grid that
+#     means: through via-free ball sites (0.5 mm from the neighbours), diagonally through the centre of a 2 x 2
+#     square (0.354 mm), or two tracks side by side, 0.15 mm either side of a via-free column (0.35 mm);
+#   * L4 (In3.Cu) carries nothing across the interior of the ball field: the 0V9_CORE plane owns it (pcb/zones.py),
+#     reaching the third-row VCC balls from the empty centre and the centre through the doors below. L4 tracks
+#     only cross outer sites the plane does not need (south-east corner D1/D2/C3, F1, the north-east corner).
+# Doors of the interior (via-free sites through all three ball rings):
+#   north M8 / N8 / P8   L6 TD pair | L3 VEFUSE + UART_TX side by side | L4 core plane web
+#   west  F12 - F14 (+ E13/E14, G13/G14, D14, C14)   L6 lane-3 TX | L3 1V8, LED_LINK | L4 core plane (main feed)
+#   east  F3 - F1        L6 TX_B | L3 1V8_SDS + TCK | L4 core web to E3 (F3), VDDAM (F1)
+#   east  H3 / H2        L3 VCCX | L6 TMS | L4 core web to H1
+#   east  D3 - D1        L6 TX_A | L3 VCCX C4 -> E1 | L4 0V9_TQ
+# Rails with a ball of their own in the wall leave through it (VCCIO: M4, M9), so their interior links need no
+# door. Tracks end 0.6 - 1 mm outside ring 0 on the router's 0.1 mm raster (the ball grid sits 0.05 mm off it);
+# the router carries on from there.
 escapes:
-  # west: C13 / D13 straight out under the via-free ring-0 positions on L4 (the L3 escape of H14 passes in front;
-  # left to itself D13 crossed the whole interior to the east exits)
-  - {net: USB_LANE_SEL, layer: In3.Cu, width: 0.1, pts: [[48.25, 10.95], [47.45, 10.95], [47.4, 10.9], [46.3, 10.9]], via_start: s}
-  - {net: LED_ACT_FPGA, layer: In3.Cu, width: 0.1, pts: [[48.25, 11.45], [47.45, 11.45], [47.4, 11.4], [46.3, 11.4]], via_start: s}
-  # SerDes 1V8 (C11, C7): joined along row E on L4, out through the east door F3 above TX_B
-  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[49.25, 11.45], [49.25, 10.45], [50.75, 10.45]], via_start: s}
-  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[51.25, 11.45], [50.75, 10.95], [50.75, 10.45]], via_start: s}
-  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[50.75, 10.45], [52.25, 10.45], [52.75, 9.95], [54.55, 9.95], [54.6, 9.9], [55.7, 9.9]]}
-  # south-east corner rails, one exit per row
-  - {net: 0V9_VDDAM, layer: In2.Cu, width: 0.1, pts: [[53.75, 10.45], [54.25, 9.95], [54.55, 9.95], [54.6, 10.0], [55.7, 10.0]], via_start: s}                 # E2 via F1
+  # ---- west door, L3: four lanes between the lane-3 N via (47.35, 10.4) and B14, 0.2 mm apart past the vias,
+  # fanned to 0.3 mm (three raster cells: the router's keep-away of a fixed neighbour is 0.22 mm) at their ends ----
+  - {net: LED_LINK_FPGA, layer: In2.Cu, width: 0.1, pts: [[47.75, 8.95], [47.75, 10.55], [47.5, 10.8], [46.9, 10.8]], via_start: s}       # H14 down column 14
+  - {net: 1V8, layer: In2.Cu, width: 0.1, pts: [[49.25, 9.45], [48.75, 9.95], [48.25, 10.45], [47.7, 11.0], [47.4, 11.0], [47.3, 11.1], [46.9, 11.1]]}   # F12's via G11 -> F12 -> E13
+  - {net: USB_LANE_SEL, layer: In2.Cu, width: 0.1, pts: [[48.25, 10.95], [48.0, 11.2], [47.5, 11.2], [47.3, 11.4], [46.9, 11.4]], via_start: s}          # D13
+  - {net: LED_ACT_FPGA, layer: In2.Cu, width: 0.1, pts: [[48.25, 11.45], [48.2, 11.4], [47.7, 11.4], [47.4, 11.7], [46.9, 11.7]], via_start: s}          # C13
+  # ---- north door M8, L3: VEFUSE (west lane, x 50.6) and UART_TX (east lane, x 50.9) ----
+  - {net: FPGA_UART_TX, layer: In2.Cu, width: 0.1, pts: [[48.75, 8.45], [50.05, 8.45], [50.9, 7.6], [50.9, 5.0]], via_start: s}           # J12
+  - {net: VEFUSE, layer: In2.Cu, width: 0.1, pts: [[48.75, 7.45], [50.3, 7.45], [50.6, 7.15], [50.6, 6.3], [50.25, 5.95], [50.25, 5.45]], via_start: s, via_end: s}   # L12
+  # ---- north wall balls straight out on L3 ----
+  - {net: 1V2_VDD12M, layer: In2.Cu, width: 0.1, pts: [[51.25, 6.95], [51.25, 5.45]], via_start: s, via_end: s}                           # M7
+  - {net: 0V9_VDDAM, layer: In2.Cu, width: 0.1, pts: [[52.25, 6.95], [52.25, 6.45], [51.75, 5.95], [51.75, 5.45]], via_start: s, via_end: s}   # M5
+  - {net: 3V3_VCCIO, layer: In2.Cu, width: 0.15, pts: [[52.75, 6.95], [52.75, 5.45]], via_start: s, via_end: s}                           # M4
+  # ---- VCCIO: every ball joins a wall ball of the net (M4, M9) ----
+  - {net: 3V3_VCCIO, layer: B.Cu, width: 0.15, pts: [[52.75, 9.45], [52.75, 6.95]]}                                                       # G4 (F3's via) -> M4 on L6
+  - {net: 3V3_VCCIO, layer: In2.Cu, width: 0.1, pts: [[48.75, 10.95], [49.75, 9.95], [52.25, 9.95], [52.75, 9.45]], via_start: s}         # D12 -> G4 along row F
+  - {net: 3V3_VCCIO, layer: B.Cu, width: 0.1, pts: [[48.75, 7.95], [49.25, 7.45], [49.75, 7.45], [50.25, 6.95]], via_start: s, via_end: s}   # K12 -> M9 on L6
+  - {net: 3V3_VCCIO, layer: B.Cu, width: 0.1, pts: [[50.25, 6.95], [49.75, 6.45], [49.75, 5.45]], via_end: s}                             # M9 out through N10 / P10
+  # ---- VCCX: H12 along row H and out through H3 / H2 / G1; C4 joins E1 ----
+  - {net: 3V3_VCCX, layer: In2.Cu, width: 0.1, pts: [[48.75, 8.95], [53.75, 8.95], [54.25, 9.45], [54.75, 8.95]], via_start: s, via_end: s}
   - {net: 3V3_VCCX, layer: In2.Cu, width: 0.1, pts: [[52.75, 11.45], [53.25, 11.45], [54.25, 10.45]], via_start: s, via_end: s}   # C4 -> E1
-  - {net: 3V3_VCCX, layer: In2.Cu, width: 0.15, pts: [[54.25, 10.45], [54.55, 10.45], [54.6, 10.5], [59.07, 10.5], [59.55, 10.98]]}   # E1 -> C146 between the GND vias and TX_A: the pocket's only crossing-free lane
+  - {net: 3V3_VCCX, layer: In3.Cu, width: 0.15, pts: [[54.25, 10.45], [54.55, 10.45], [54.6, 10.5], [59.07, 10.5], [59.55, 10.98]]}   # E1 -> C146 between the GND vias and TX_A
+  # ---- SerDes 1V8 (C11, C7): joined along row E on L3, out through the east door F3 (south lane, y 10.1) ----
+  - {net: 1V8_SDS, layer: In2.Cu, width: 0.1, pts: [[49.25, 11.45], [49.25, 10.95], [49.75, 10.45], [50.75, 10.45]], via_start: s}
+  - {net: 1V8_SDS, layer: In2.Cu, width: 0.1, pts: [[51.25, 11.45], [50.75, 10.95], [50.75, 10.45]], via_start: s}
+  - {net: 1V8_SDS, layer: In2.Cu, width: 0.1, pts: [[50.75, 10.45], [52.25, 10.45], [52.6, 10.1], [55.7, 10.1]]}
+  # ---- east side signals ----
+  - {net: JTAG_TCK, layer: In2.Cu, width: 0.1, pts: [[53.75, 9.45], [54.1, 9.8], [55.7, 9.8]], via_start: s}                               # G2: door F north lane
+  - {net: JTAG_TMS, layer: B.Cu, width: 0.1, pts: [[53.25, 9.45], [53.75, 8.95], [54.25, 8.45], [54.75, 8.45]], via_start: s, via_end: s}   # G3 via H2 / J1 on L6
+  - {net: /fpga_core/JTAG_TDO_FPGA, layer: In3.Cu, width: 0.1, pts: [[53.75, 8.45], [53.75, 7.95], [54.25, 7.45], [54.25, 6.95], [54.75, 6.45]], via_start: s, via_end: s}   # J2 round the north-east corner on L4
+  # ---- south-east corner rails, one exit per row ----
+  - {net: 0V9_VDDAM, layer: In3.Cu, width: 0.1, pts: [[53.75, 10.45], [54.25, 9.95], [54.55, 9.95], [54.6, 10.0], [55.7, 10.0]], via_start: s}                 # E2 via F1 (L4: L3 carries 1V8_SDS here)
   - {net: 0V9_TQ, layer: In3.Cu, width: 0.1, pts: [[52.75, 11.95], [53.25, 11.45], [53.75, 10.95], [54.55, 10.95], [54.6, 11.0], [55.7, 11.0]], via_start: s}  # B4 via C3, D2, D1
   - {net: 1V8_VDDXM, layer: In2.Cu, width: 0.1, pts: [[53.75, 11.45], [54.55, 11.45], [54.6, 11.5], [55.4, 11.5], [55.6, 11.7]], via_start: s}                               # C2 via C1
   # east-pocket decoupling: the rail pads (y 10.98) lie over TX_A on L6, so their vias sit north of the GND row
@@ -231,8 +258,6 @@ escapes:
   - {net: 0V9_VDDAM, layer: F.Cu, width: 0.15, pts: [[57.05, 9.5], [57.05, 10.98], [57.55, 10.98]], via_start: s}                  # C159
   - {net: 0V9_VDDAM, layer: F.Cu, width: 0.3, pts: [[57.55, 10.98], [58.55, 10.98]]}                                              # C159 - C158
   - {net: 3V3_VCCX, layer: F.Cu, width: 0.3, pts: [[59.55, 10.98], [60.55, 10.98]], via_start: s}                                  # C146 (via-in-pad), C145
-  # VCCIO ball F3 is dog-boned to the interior via G4 (frees row F for TX_B); joined to M4 along column 4 on L3
-  - {net: 3V3_VCCIO, layer: In2.Cu, width: 0.15, pts: [[52.75, 9.45], [52.75, 6.95]]}
-  # CORE ball B2 is cut off the L4 core plane (AQ strip south of it, the 0V9_TQ escape north): joined on L6
-  # through the via-free A1 position to the plane's south pocket
+  # CORE ball B2 cannot reach the L4 core plane as copper (AQ strip south of it, the 0V9_TQ escape north, SerDes
+  # vias either side): joined on L6 through the via-free A1 position to the plane's south pocket
   - {net: 0V9_CORE, layer: B.Cu, width: 0.15, pts: [[53.75, 11.95], [54.25, 12.45], [54.25, 14.5]], via_end: s}

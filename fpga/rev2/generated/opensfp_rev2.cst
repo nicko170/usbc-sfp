@@ -39,8 +39,6 @@ IO_PORT "USB_LANE_SEL" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
 // GTR12 SerDes / refclk (bound by the SerDes CSR configuration, fpga/gowin_serdes):
 // REFCLK0_N A7
 // REFCLK0_P A8
-// REFCLK1_N B10
-// REFCLK1_P C10
 // SFP_RD_N A11
 // SFP_RD_P A10
 // SFP_TD_N C8

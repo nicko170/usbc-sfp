@@ -24,21 +24,28 @@ from pcbgeom import H, LAYER, W, mm, net, pt  # noqa: E402
 EDGE_IN = 0.3            # JLC copper-to-edge (DRU)
 ZONE_CLR = 0.2           # signal-layer GND pours
 MIN_W = 0.15
-# inner planes: the DRC rules set the real antipads (hole-to-copper 0.2 mm outside the BGA, 0.1 mm + 0.075 mm
-# copper inside it); a 0.2 mm zone clearance would void the whole plane under the 0.5 mm-pitch ball field
-# (0.65 mm antipads at 0.5 mm pitch) and cut every CORE ball off its plane
-PLANE_CLR = 0.075         # = the DRU's BGA_FANOUT copper clearance; outside it the DRU rules dominate
-PLANE_MIN_W = 0.08        # webs between 0.5 mm-pitch vias: 0.5 - 2 x (0.125 + 0.075) = 0.1 mm
-# BGA_FANOUT rule area: ball field + 0.65 mm, so it encloses the ring-0 dog-bone vias (0.5 mm out, r 0.125). Outside
-# the area a plane keeps 0.2 mm from a via hole (0.15 mm antipad gap), which at 0.5 mm pitch merges into a wall:
-# the dog-bone column east of U1 cut the L4 CORE feed arm off the ball field. The router keeps the strict rules
-# up to its own (smaller) BGA box, so only the plane antipads use the fan-out values around that ring.
+# inner planes: JLC "inner layer via hole to copper 0.2 mm" (DRU hole_clearance, no BGA exception) sets the
+# antipads: 0.55 mm circles round 0.15 mm holes. At 0.5 mm pitch two neighbouring vias close the gap between
+# them, so a plane crosses the ball field only through via-free ball sites (0.45 mm web between the vias either
+# side) and diagonally between two vias (0.157 mm web); pcb/routes.yaml keeps those sites free on L4 for the core
+# plane. The zone's own clearance (to tracks, pads, other planes) is 0.15 mm = the same antipad for a 0.25 mm
+# via pad, well above JLC's 0.09 mm spacing.
+PLANE_CLR = 0.15
+PLANE_MIN_W = 0.1         # narrowest web that is kept: above JLC's 0.09 mm track, below the 0.157 mm diagonal web
+# BGA_FANOUT rule area: ball field + 0.65 mm, so it encloses the ring-0 dog-bone vias (0.5 mm out, r 0.125). The
+# .kicad_dru only relaxes outer-layer track width / spacing inside it (JLC: 3 mil in BGA fan-outs); every hole
+# rule is the same inside and outside.
 BGA_MARGIN = 0.65
 
 # L4 power regions (board mm polygons, non-overlapping: the layer is a planar partition, GND fill between)
 #   0V9_CORE  ball field, its decap pockets (north, east arm, south) and a 6 mm arm south to the core buck's
-#             rail link (R117) at (42-46, 32): ~20 mm, 6 mm wide, 0.5 oz -> ~3 mOhm
-#   0V9_AQ    strip under ball row A, its decap row, and a tongue east to meet the AQ LDO's output
+#             rail link (R117) at (42-46, 32): ~20 mm, 6 mm wide, 0.5 oz -> ~3 mOhm. Into the ball field: from the
+#             south pocket up a corridor west of the field (x 46.3 - 47.0, outside the ring-0 dog-bone column)
+#             and through the west door (via-free sites C14 / D14 -> E13 / E14 -> F12 - F14, >= 0.45 mm of copper
+#             between the antipads) into the empty 8 x 8 centre, which every third-row VCC ball faces; the
+#             corridor runs on to the north pocket, which meets the centre again through the north door M8.
+#   0V9_AQ    strip under ball row A (from A12 east: A13 / A14 are the core plane's way to ball B13), its decap
+#             row, and a tongue east to meet the AQ LDO's output
 #   3V3       west block (3V3 buck R115, SFP load switch, flash, straps) -> lane south of the CORE arm's end
 #             -> column up the arm's east side (SDS LDO, REFCLK0 bead) -> strip south of the SerDes decaps
 #             -> finger north between FPGA and USB-C -> top strip (VCCX / VCCIO / oscillator beads, and a
@@ -48,11 +55,14 @@ BGA_MARGIN = 0.65
 #   VBUS_C    USB-C VBUS contacts to the TVS and the input bead
 # VBUS / VBUS_SW (1 A) run on the 1 oz bottom layer as two bands along the board edge (pcb/routes.yaml).
 CORE = [(46.9, 0.9), (50.2, 0.9), (50.2, 5.1), (55.1, 5.1), (55.1, 5.6), (62.5, 5.6), (62.5, 4.1), (64.9, 4.1),
-        (64.9, 7.05), (55.1, 7.05), (55.1, 14.0), (55.4, 14.0), (55.4, 18.4), (46.4, 18.4), (46.4, 34.4),
-        (40.4, 34.4), (40.4, 14.0), (46.9, 14.0)]
+        (64.9, 7.05), (55.1, 7.05), (55.1, 11.2), (53.5, 11.2), (53.5, 12.3), (55.1, 12.3), (55.1, 14.0), (55.4, 14.0), (55.4, 18.4), (46.4, 18.4), (46.4, 34.4),
+        (40.4, 34.4), (40.4, 14.0), (46.3, 14.0), (46.3, 5.1), (46.9, 5.1)]
+# The notch at (53.5 - 55.1, 11.2 - 12.3) keeps the plane off ball B2: no copper path reaches it on L4 (it would be
+# an island of its own), it joins the south pocket through its L6 link (pcb/routes.yaml).
+# AQ's west edge steps round A13 / A14 (core plane to B13) and leaves A12 a 0.22 mm web past the RD_P crossover via.
 # AQ's decap leg starts at x 55.45 so the CORE decaps C131/C128 (x 53.95/54.95) stay on the CORE plane
-AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 16.4), (65.9, 16.4), (65.9, 21.0),
-      (63.9, 21.0), (63.9, 17.6), (55.45, 17.6), (55.45, 14.0), (47.9, 14.0)]
+AQ = [(48.5, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 16.4), (65.9, 16.4), (65.9, 21.0),
+      (63.9, 21.0), (63.9, 17.6), (55.45, 17.6), (55.45, 14.0), (48.1, 14.0), (48.1, 13.0), (48.5, 12.6)]
 P3V3 = [(6.0, 20.6), (40.2, 20.6), (40.2, 35.0), (46.55, 35.0), (46.55, 21.3), (69.8, 21.3), (69.8, 2.75),
         (62.35, 2.75), (62.35, 5.35), (59.3, 5.35), (59.3, 4.9), (56.2, 4.9), (56.2, 0.4), (73.6, 0.4), (73.6, 2.75), (71.8, 2.75),
         (71.8, 22.75), (49.6, 22.75), (49.6, 36.6), (6.0, 36.6)]
@@ -155,8 +165,8 @@ def pours(board):
 
 
 def bga_area(board, fps):
-    """the rule area the .kicad_dru's BGA_FANOUT rules refer to (JLC: 3 mil and 0.1 mm hole clearance in BGA
-    fan-outs); it restricts nothing itself"""
+    """the rule area the .kicad_dru's BGA_FANOUT rules refer to (JLC: 3 mil track / space in BGA fan-outs); it
+    restricts nothing itself"""
     from pcbgeom import to_board
     xs, ys = zip(*(to_board(p.GetPosition()) for p in fps["U1"].Pads()))
     m = BGA_MARGIN

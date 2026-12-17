@@ -67,8 +67,13 @@ def test_sfp_ac_caps(net):
 
 def test_refclk_osc(net):
     u1 = net.ball_nets("U1")
-    assert (u1["A8"], u1["A7"], u1["C10"], u1["B10"]) == ("REFCLK0_P", "REFCLK0_N", "REFCLK1_P", "REFCLK1_N")
-    for lcsc, rc, fitted in (("C2925607", "REFCLK0", True), ("C2916928", "REFCLK1", False)):
+    assert (u1["A8"], u1["A7"]) == ("REFCLK0_P", "REFCLK0_N")
+    # the second reference input is not connected (audit S1 2026-12-17: ball C10 has no JLC-compliant escape; one
+    # 125 MHz reference serves USB and SFP+), and the DNP 156.25 MHz oscillator it served is gone
+    assert u1.get("C10", "NC") == "NC" and u1.get("B10", "NC") == "NC", (u1.get("C10"), u1.get("B10"))
+    assert not [p for p in net.parts if p.fields.get("LCSC") == "C2916928"]
+    assert not [n for n in net.by_net if "REFCLK1" in n]
+    for lcsc, rc, fitted in (("C2925607", "REFCLK0", True),):
         osc = [p for p in net.parts if p.fields.get("LCSC") == lcsc]
         assert len(osc) == 1 and osc[0].dnp == (not fitted)
         o = osc[0].pins
@@ -98,7 +103,7 @@ def test_lane3_loopback_pads(net):
 def test_osc_enable_both_options(net):
     """Review Focus 5: CO53D6 E/D polarity undocumented -> pull-up fitted, pull-down DNP, test point.
     SX3M25 OE is documented (SCTF p.1: high or open = enabled), so it only needs the pull-up."""
-    for lcsc in ("C2925607", "C2916928"):
+    for lcsc in ("C2925607",):
         o = [p for p in net.parts if p.fields.get("LCSC") == lcsc][0]
         ed, vdd = o.pins["1"], o.pins["6"]
         rs = [p for p in net.parts_on(ed) if p.lib_id == "Device:R"]

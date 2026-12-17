@@ -424,7 +424,7 @@
 		)
 		(uuid "27b2de58-27ce-5113-b6c9-6430d687b4d2")
 	)
-	(text "REFCLK0 125 MHz, REFCLK1 156.25 (DNP)"
+	(text "REFCLK0 125 MHz (USB + SFP+)"
 		(exclude_from_sim no)
 		(at 165.1 115.57 0)
 		(effects

@@ -54,12 +54,11 @@ def test_dru_has_jlc_6l_rules():
     assert "jlcpcb.com/capabilities/pcb-capabilities" in txt and "accessed" in txt
     assert _min("hole_size") >= 0.15
     assert _min("annular_width") >= 0.05
-    outside = lambda c: "BGA_FANOUT" not in c or c.lstrip().startswith("!")
-    inside = lambda c: "BGA_FANOUT" in c and not c.lstrip().startswith("!")
-    assert _min("track_width", outside) >= 0.09
-    assert _min("track_width", inside) >= 0.075
-    assert _min("clearance", outside) >= 0.09
-    assert _min("clearance", inside) >= 0.075
+    # no BGA fan-out exception anywhere (pre-order audit S1, 2026-12-17): one value for the whole board
+    assert "intersectsArea" not in "\n".join(l for l in txt.splitlines() if not l.startswith("#"))
+    assert _min("track_width") >= 0.09
+    assert _min("clearance") >= 0.09
+    assert _min("hole_clearance") >= 0.2
     assert _min("hole_to_hole") >= 0.25
     assert _min("edge_clearance") >= 0.3
     # every unconditional rule must hold at the strict (outside) value

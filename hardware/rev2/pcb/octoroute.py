@@ -139,9 +139,9 @@ class Board:
                 p = to_board(t.GetPosition())
                 pr, hr = pcbnew.ToMM(t.GetWidth(pcbnew.F_Cu)) / 2, pcbnew.ToMM(t.GetDrillValue()) / 2
                 for k, w in CLASSES.items():
-                    r = max(pr + (0.075 if k == "bga" else c), hr + (0.1 if k == "bga" else HOLE_TRK)) + w / 2
-                    if k == "bga":
-                        r -= MARGIN + 0.005        # the lane between two 0.5 mm-pitch vias is exactly on the raster
+                    # "bga" (0.09 mm escapes inside the ball field) keeps the same hole rule as everything else: JLC
+                    # has no BGA exception for via hole to track (0.2 mm), only for track / space
+                    r = max(pr + (0.09 if k == "bga" else c), hr + HOLE_TRK) + w / 2
                     for l in range(NL):
                         self._seg(self.base[k][l], p, p, r, n)
                 self._seg(self.vbase, p, p, max(pr + c + VIA_D / 2, hr + HOLE_TRK + VIA_D / 2, pr + HOLE_TRK + VIA_DRILL / 2), n)
@@ -153,7 +153,7 @@ class Board:
             ln = t.GetLayerName()
             if ln in RL:
                 for k, w in CLASSES.items():
-                    self._seg(self.base[k][RL.index(ln)], a, e, hw + (0.075 if k == "bga" else c) + w / 2, n)
+                    self._seg(self.base[k][RL.index(ln)], a, e, hw + (0.09 if k == "bga" else c) + w / 2, n)
             self._seg(self.vbase, a, e, hw + max(c + VIA_D / 2, HOLE_TRK + VIA_DRILL / 2), n)
         for fp in b.GetFootprints():
             for p in fp.Pads():
@@ -912,7 +912,90 @@ def apply(board, path=OUT):
                 n += 1
             for q in r["vias"]:
                 via(board, net, q[0], q[1], d=VIA_D, drill=VIA_DRILL)
+    fix_acute(board)
     return n
+
+
+_REMOVED = []
+
+
+def fix_acute(board):
+    """Two paths of a net that reach the same point 45 degrees apart (one straight, one diagonal: each was the
+    shortest way there on its own) leave an acute corner between them. The diagonal's last piece is turned
+    square onto the straight one instead, a T-junction inside the triangle the two already enclose (nothing
+    else fits in there); the straight one is broken at the new joint. Router copper only; returns the count."""
+    from pcbgeom import track
+    fixed = 0
+    for _ in range(4):
+        ends = {}
+        for t in board.GetTracks():
+            if t.GetClass() != "PCB_TRACK":
+                continue
+            s, e = t.GetStart(), t.GetEnd()
+            if math.hypot(e.x - s.x, e.y - s.y) < 100000:          # 0.1 mm: the links onto the ball grid are no corners
+                continue
+            ends.setdefault((t.GetNetCode(), t.GetLayer(), s.x, s.y), []).append((t, 0))
+            ends.setdefault((t.GetNetCode(), t.GetLayer(), e.x, e.y), []).append((t, 1))
+        todo = []
+        at_j = {}                                                  # vias / pads / short links at a point: (x, y, layer) -> n
+        for t in board.GetTracks():
+            if t.GetClass() == "PCB_VIA":
+                for l in (pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu):
+                    at_j[(t.GetPosition().x, t.GetPosition().y, l)] = 1
+            elif math.hypot(t.GetEnd().x - t.GetStart().x, t.GetEnd().y - t.GetStart().y) < 100000:
+                for q in (t.GetStart(), t.GetEnd()):
+                    at_j[(q.x, q.y, t.GetLayer())] = 1
+        for fp in board.GetFootprints():
+            for pd in fp.Pads():
+                bb = pd.GetBoundingBox()
+                for l in (pcbnew.F_Cu, pcbnew.B_Cu):
+                    if pd.IsOnLayer(l):
+                        at_j[("pad", l, len(at_j))] = (bb.GetLeft(), bb.GetTop(), bb.GetRight(), bb.GetBottom())
+        pads = [(k[1], v) for k, v in at_j.items() if k[0] == "pad"]
+        for (_, lay, x, y), ts in ends.items():
+            if any(l == lay and b[0] <= x <= b[2] and b[1] <= y <= b[3] for l, b in pads):
+                at_j[(x, y, lay)] = 1
+        for (_, _, x, y), ts in ends.items():
+            vs = [((t.GetEnd().x - x, t.GetEnd().y - y) if k == 0 else (t.GetStart().x - x, t.GetStart().y - y)) for t, k in ts]
+
+            def cos(a, c):
+                return (a[0] * c[0] + a[1] * c[1]) / (math.hypot(*a) * math.hypot(*c))
+            if any(cos(vs[i], vs[j]) < -0.999 for i in range(len(vs)) for j in range(i)):
+                continue
+            for i in range(len(vs)):
+                for j in range(i):
+                    if 0.05 < cos(vs[i], vs[j]) < 0.999:
+                        todo.append(((x, y), ts[i], vs[i], ts[j], vs[j], ts))
+        done = set()
+        for (x, y), a, va, c, vc, ts in todo:
+            (d, kd, vd), (o, ko, vo) = ((a[0], a[1], va), (c[0], c[1], vc)) if va[0] and va[1] else ((c[0], c[1], vc), (a[0], a[1], va))
+            if (vo[0] and vo[1]) or not (vd[0] and vd[1]) or d.IsLocked() or o.IsLocked() or id(d) in done or id(o) in done:
+                continue
+            lo, ld = math.hypot(*vo), math.hypot(*vd)
+            tt = min(ld, lo * math.sqrt(2))                        # length of the diagonal's tail that is replaced
+            px, py = x + vd[0] * tt / ld, y + vd[1] * tt / ld      # where the diagonal turns
+            qx, qy = (px, y) if vo[1] == 0 else (x, py)            # its foot on the straight track
+            P, Q = pcbnew.VECTOR2I(int(round(px)), int(round(py))), pcbnew.VECTOR2I(int(round(qx)), int(round(qy)))
+            J = pcbnew.VECTOR2I(x, y)
+            far_d = d.GetEnd() if kd == 0 else d.GetStart()
+            far_o = o.GetEnd() if ko == 0 else o.GetStart()
+            net, layer, wd, wo = d.GetNetname(), pcbnew.LayerName(d.GetLayer()), pcbnew.ToMM(d.GetWidth()), pcbnew.ToMM(o.GetWidth())
+            board.Remove(d)
+            _REMOVED.append(d)                                     # pcbnew: a removed item's wrapper must stay alive
+            if tt < ld - 1:
+                track(board, net, layer, [to_board(far_d), to_board(P)], wd)
+            track(board, net, layer, [to_board(P), to_board(Q)], wd)
+            if abs(Q.x - far_o.x) + abs(Q.y - far_o.y) > 1:        # break the straight track at the new joint
+                board.Remove(o)
+                _REMOVED.append(o)
+                track(board, net, layer, [to_board(far_o), to_board(Q)], wo)
+                if len(ts) > 2 or tt < ld - 1 or at_j.get((x, y, d.GetLayer()), 0) > 0:      # something else still ends at the old joint
+                    track(board, net, layer, [to_board(Q), to_board(J)], wo)
+            done |= {id(d), id(o)}
+            fixed += 1
+        if not done:
+            break
+    return fixed
 
 
 if __name__ == "__main__":

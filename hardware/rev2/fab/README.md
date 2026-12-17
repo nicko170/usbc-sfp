@@ -8,7 +8,7 @@
   - REFCLK: 0.125 / 0.2 mm -> 100 ohm differential
 - Drill: Excellon, PTH and NPTH in separate files, mm, absolute origin; drill map included.
 - Assembly: single-sided (top) Economic PCBA; X-ray for U1 (BGA) and the leadless parts; J502 (SFP+ cage) and the J401 shell tabs are through-hole (hand-soldered).
-- Minimum track / space: 0.09 / 0.09 mm; 0.075 mm (3 mil) space and 0.125 mm via hole to copper inside the BGA fan-out (JLC: '3 mil is acceptable in BGA fan-outs').
+- Minimum track / space: 0.09 / 0.09 mm and via hole to copper 0.2 mm (all layers) everywhere, the BGA ball field included: no BGA fan-out exception is used.
 - Order remarks (paste into the JLC remark field):
   - J502 SFP cage (C5334085) is through-hole and not in the JLC library: place by hand, open end at the x=0 board edge, solder all 20 tails. Its CPL point is the cage body centre (footprint F.Fab outline), not the footprint origin (a rear EMI pin).
   - J401 USB-C: solder the four shell slot tabs.

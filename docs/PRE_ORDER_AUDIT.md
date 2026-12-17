@@ -15,7 +15,7 @@ A fresh reviewer, who has not seen the design discussion, audits `release/rev-a/
 | 9 | REFCLK0/1 frequencies, LVDS termination, oscillator enable polarity (lib README flagged it unverified) | Oscillator datasheets | |
 | 10 | CPL rotations and polarity (diodes, LEDs, ICs, BGA pin 1) | JLC preview after mock upload without ordering, else rendered overlay | |
 | 11 | Trace widths for 90 ohm USB, 100 ohm SFP/REFCLK on the chosen stackup | JLC impedance calculator | |
-| 12 | DRC with JLC 6-layer rules: 0 violations, 0 unconnected; ERC: 0 | `make -C hardware/rev2 check` | |
+| 12 | DRC with JLC 6-layer rules: 0 violations, 0 unconnected; ERC: 0. Via hole to copper 0.2 mm on every layer with no BGA exception: after a refill with an independent 0.2 mm inner-layer rule every plane is still one island and every plane-fed FPGA ball stands in it | `make -C hardware/rev2 check`; `tests/test_plane_refill.py`; pictures `hardware/rev2/review/u1_In1.Cu.png` ... `u1_In4.Cu.png` | |
 | 13 | Live stock >= qty x 1.2 for every line, no consigned parts | `tools/jlc_stock.py` re-run on the day of order | |
 | 14 | Gowin build of the shipped `.fs` meets timing; at most 13,500 LUT and 35 BSRAM | Gowin reports in `fpga/rev2/build/` | |
 | 15 | Every RP2040 GPIO in `board_pins_generated.h` matches the schematic | Netlist | |

@@ -81,11 +81,11 @@ def build():
     }
     ds = pro["board"].setdefault("design_settings", {})
     ds["rules"] = {
-        "max_error": 0.005, "min_clearance": 0.075, "min_connection": 0.0,
+        "max_error": 0.005, "min_clearance": 0.09, "min_connection": 0.0,
         "min_copper_edge_clearance": 0.3, "min_groove_width": 0.0, "min_hole_clearance": 0.1,
         "min_hole_to_hole": 0.25, "min_microvia_diameter": 0.2, "min_microvia_drill": 0.1,
         "min_resolved_spokes": 2, "min_silk_clearance": 0.0, "min_text_height": 0.6,
-        "min_text_thickness": 0.08, "min_through_hole_diameter": 0.15, "min_track_width": 0.075,
+        "min_text_thickness": 0.08, "min_through_hole_diameter": 0.15, "min_track_width": 0.09,
         "min_via_annular_width": 0.05, "min_via_diameter": 0.25, "solder_mask_min_width": 0.05,
         "solder_mask_to_copper_clearance": 0.0, "use_height_for_length_calcs": True,
     }

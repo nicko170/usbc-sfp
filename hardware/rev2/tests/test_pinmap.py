@@ -117,4 +117,5 @@ def test_c1_nets_present(rows):
         else:
             want.add(n)
     want.add("USB_LANE_SEL")                     # CONTRACT-ADD 2026-12-16 (ledger)
+    want -= {"REFCLK1_P", "REFCLK1_N"}           # CONTRACT-REMOVE 2026-12-17 (ledger, audit S1): balls C10 / B10 not connected
     assert want - have == set(), sorted(want - have)

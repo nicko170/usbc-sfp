@@ -800,9 +800,10 @@ class Silk:
             fp = self.fps[r]
             s = fp.IsFlipped()
             ext = self.extent(fp)
-            ok = self.unambiguous(s, r, 1.5)
+            # next to the connector if a slot is left there (the test-point labels come first), else up to 3 mm off
+            ok = self.unambiguous(s, r, 3.0)
             self.try_place("tc", r, [self.blk(s, f"{r} {c['label']}"), self.blk(s, f"{r}\n{c['label']}")], s,
-                           self.around(ext), ok)
+                           self.around(ext, gaps=(0.15, 0.3, 0.5, 0.75, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0)), ok)
             if c.get("pinout"):
                 def mk(c=c, s=s):
                     b = Block(self, self.sides[s])

@@ -28,7 +28,7 @@ BLURB = {
     "usbc": ["USB-C receptacle (Molex 105450)", "Rd 5.1k + CC sense, VBUS TVS + 2 A bead",
              "USB 2.0 ESD + 27R, SS ESD (both lanes)"],
     "fpga_serdes_clk": ["GW5AT-15 SerDes quad 0", "lane0/1 = USB SS A/B, lane2 = SFP+", "lane3 = loopback pads",
-                        "REFCLK0 125 MHz, REFCLK1 156.25 (DNP)", "CLK_FABRIC 25 MHz"],
+                        "REFCLK0 125 MHz (USB + SFP+)", "CLK_FABRIC 25 MHz"],
     "sfp": ["SFP+ host (SFF-8431 rev 4.1)", "Molex 74441 + TE 2007194 cage", "VccT/VccR switch + Fig 56 filters",
             "sideband pull-ups, RS0/RS1 1k"],
     "fpga_core": ["MSPI config flash (shared), straps", "JTAG, bank-1 IO, MIPI (unused)"],

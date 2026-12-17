@@ -47,7 +47,7 @@ The HS pairs are not all on L1: they run on both outer layers, L1 over the solid
 L5 GND. The two microstrips are the same structure (1 oz outer copper on one 3313 prepreg, H = 0.0994 mm, to a
 solid GND plane), so the same W / S and the calculator results above apply to both. Measured on the routed board
 (2026-12-17, pair track length per layer): USB SS, SFP TD/RD and the lane-3 test pairs 124 mm on L1 and 158 mm
-on L6 - more than half on L6 (e.g. USB_SS_B_RX 15.5 mm L1 / 40.7 mm L6, SFP_TD 5.0 / 21.6 mm). Exceptions, not
-covered by the microstrip numbers above: REFCLK1 runs 38.5 mm on L3 (In2.Cu, stripline between L2 GND and the
-L4 power/GND layer) and 6.0 mm on L4; USB 2.0 D+/D- (90 ohm, a few MHz edge content) uses L3/L4 and L6. Reproduce
+on L6 - more than half on L6 (e.g. USB_SS_B_RX 15.5 mm L1 / 40.7 mm L6, SFP_TD 5.0 / 21.6 mm). Exception, not
+covered by the microstrip numbers above: USB 2.0 D+/D- (90 ohm, a few MHz edge content) uses the inner signal
+layers and L6. (The DNP REFCLK1 pair that ran on L3 is gone: pre-order audit S1, 2026-12-17.) Reproduce
 the impedance with `python3 -I scripts/jlc_impedance.py 0.14 0.15` (prints W, S, Z).
