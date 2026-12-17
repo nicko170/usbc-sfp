@@ -59,7 +59,6 @@ names:
   U601: RP2040
   U602: QSPI FLASH
   Y301: 125M
-  Y302: 156M25
   Y303: 25M
   Y601: 12M
 
@@ -105,7 +104,6 @@ groups:
 # bottom side: one label per test pad. The pad's net name, shortened where listed (the legend explains).
 tp_alias:
   REFCLK0_ED: CK0_EN
-  REFCLK1_ED: CK1_EN
   TEST_LANE3_TXC_P: TX+
   TEST_LANE3_TXC_N: TX-
   TEST_LANE3_RX_P: RX+

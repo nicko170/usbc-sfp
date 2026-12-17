@@ -19,7 +19,7 @@ Do not order until: `make all` is green with `CI_STRICT=1 bash tools/ci.sh`, the
 
 Prepare:
 - Upload files: everything in `release/rev-a/` (gerbers zip, `bom_jlc.csv`, `cpl_jlc.csv`).
-- Settings: `release/rev-a/ORDER_SETTINGS.md` (6 layers, impedance stackup, via-in-pad, surface finish, quantity, assembly side, X-ray, minimum track/space: 0.09/0.09 mm, 0.075 mm (3 mil) inside the BGA fan-out).
+- Settings: `release/rev-a/ORDER_SETTINGS.md` (6 layers, impedance stackup, via-in-pad, surface finish, quantity, assembly side, X-ray, minimum track/space 0.09/0.09 mm and via hole to copper 0.2 mm everywhere: no BGA fan-out exception).
 - Order remarks: paste both into the JLC order remark field (also in `ORDER_SETTINGS.md` and `hardware/rev2/fab/order_settings.json`):
   - "J502 SFP cage (C5334085) is through-hole and not in the JLC library: place by hand, open end at the x=0 board edge, solder all 20 tails. Its CPL point is the cage body centre (footprint F.Fab outline), not the footprint origin (a rear EMI pin)."
   - "J401 USB-C: solder the four shell slot tabs."

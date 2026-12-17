@@ -26,7 +26,7 @@ SEED ?= pcb/octorouted.json
 route:
 	mkdir -p pcb/freerouting
 	cp opensfp_rev2.kicad_pro pcb/freerouting/pre.kicad_pro; cp opensfp_rev2.kicad_dru pcb/freerouting/pre.kicad_dru
-	$(PY) pcb/build_pcb.py --upto zones --out pcb/freerouting/pre.kicad_pcb
+	$(PY) pcb/build_pcb.py --upto zones --no-silk --out pcb/freerouting/pre.kicad_pcb
 	cp -f $(SEED) pcb/freerouting/seed.json 2>/dev/null || rm -f pcb/freerouting/seed.json
 	OCTO_SEED=pcb/freerouting/seed.json $(PY) pcb/octoroute.py pcb/freerouting/pre.kicad_pcb pcb/octorouted.json
 

@@ -2,7 +2,12 @@
 
 Lane use (C1): lane0 = USB SS pair A (CC1 orientation), lane1 = USB SS pair B (CC2), lane2 = SFP+,
 lane3 = loopback/test pads. REFCLK0 125 MHz serves USB and SFP+ (LiteEth GW5 10GBASE-R CPLL from 125 MHz,
-controller 2026-12-16); REFCLK1 156.25 MHz is fitted as a DNP option.
+controller 2026-12-16). The second reference input (Q0_REFCLK*_1, balls C10 / B10) is not connected: ball C10
+sits behind the SerDes via rows and has no way out of the 0.5 mm ball field that keeps JLC's 0.2 mm inner-layer
+via-hole-to-copper rule (pre-order audit S1, 2026-12-17), and the 156.25 MHz oscillator it served was a DNP
+option nothing used. Gowin documents no termination for an unused reference input (UG1224 / DS981 / UG984 are
+silent); with the old DNP AC capacitors the balls floated in exactly the same way. The option's reference
+numbers (FB302, C315-C318, Y302, R305, R306, R310, TP306) stay unused.
 """
 from common import NC, Builder, fpga_part, fpga_rows
 
@@ -24,7 +29,7 @@ def lane_nets(lane, prefix):
 
 
 REFCLK_NETS = {"Q0_REFCLKP_0": "REFCLK0_P", "Q0_REFCLKM_0": "REFCLK0_N",
-               "Q0_REFCLKP_1": "REFCLK1_P", "Q0_REFCLKM_1": "REFCLK1_N"}
+               "Q0_REFCLKP_1": NC, "Q0_REFCLKM_1": NC}
 
 
 def osc_lvds(b, name, refclk, fitted):
@@ -83,7 +88,7 @@ def sheet():
 
     # ---- reference clocks -----------------------------------------------------------------------------
     osc_lvds(b, "CO53D6-125.000-33KDTSN", "REFCLK0", fitted=True)
-    osc_lvds(b, "CO53D6-156.250-33KDTSN", "REFCLK1", fitted=False)
+    b.reserve(FB=1, C=4, Y=1, R=2, TP=1)            # the removed REFCLK1 (156.25 MHz, DNP) option
 
     # ---- 25 MHz fabric clock (C1 CLK_FABRIC) ------------------------------------------------------------
     b.FB("3V3", "CLK25_VDD", note="UG984 Fig 5-1 oscillator supply filter")
@@ -93,8 +98,7 @@ def sheet():
          prefix="Y")
     b.R("10k", "CLK25_OE", "CLK25_VDD", note="OE high = enabled (SCTF datasheet p.1)")
     b.R("22", "CLK_FABRIC_OSC", "CLK_FABRIC", note="UG984 Fig 5-1 22R series at the oscillator")
-    for rc in ("REFCLK0", "REFCLK1"):
-        b.R("100", f"{rc}_P", f"{rc}_N", dnp=True,
-            note="DNP 100R across the pair at the balls: fit if the GTR12 refclk input proves unterminated")
-    b.flag("REFCLK0_VDD", "REFCLK1_VDD", "CLK25_VDD")
+    b.R("100", "REFCLK0_P", "REFCLK0_N", dnp=True,
+        note="DNP 100R across the pair at the balls: fit if the GTR12 refclk input proves unterminated")
+    b.flag("REFCLK0_VDD", "CLK25_VDD")
     return b.sheet

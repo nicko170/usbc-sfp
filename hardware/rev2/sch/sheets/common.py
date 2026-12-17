@@ -40,6 +40,11 @@ class Builder:
         self.n[prefix] = self.n.get(prefix, 0) + 1
         return f"{prefix}{self.base + self.n[prefix]}"
 
+    def reserve(self, **counts):
+        """skip reference numbers (a removed option keeps its numbers free, so no other part is renamed)"""
+        for prefix, k in counts.items():
+            self.n[prefix] = self.n.get(prefix, 0) + k
+
     def add(self, part):
         self.sheet.parts.append(part)
         return part

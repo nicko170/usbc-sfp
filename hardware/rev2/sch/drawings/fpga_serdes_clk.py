@@ -92,8 +92,7 @@ def draw(pg):
             pg.stub(U, B(f"Q0_LN{ln}_RX{pol}_I"), 2 * G, end="label")
     # lanes 2/3 + refclks fan out downwards on the left
     left = [("Q0_LN2_RXP_I", 116.84), ("Q0_LN2_RXM_I", 121.92), ("Q0_LN3_RXP_I", 132.08),
-            ("Q0_LN3_RXM_I", 137.16), ("Q0_REFCLKP_0", 162.56), ("Q0_REFCLKM_0", 170.18),
-            ("Q0_REFCLKP_1", 203.2), ("Q0_REFCLKM_1", 210.82)]
+            ("Q0_LN3_RXM_I", 137.16), ("Q0_REFCLKP_0", 162.56), ("Q0_REFCLKM_0", 170.18)]
     ends = fanout(pg, [(P(B(n)), y) for n, y in left], side=-1)
     E = {n: ends[P(B(n))] for n, _y in left}
     for k, (n, c) in enumerate((("Q0_LN2_RXP_I", "C306"), ("Q0_LN2_RXM_I", "C308"))):
@@ -112,10 +111,7 @@ def draw(pg):
     # ---- reference clocks: CO53D6 LVDS XOs, AC-coupled to the refclk balls ----------------------
     _osc(pg, 162.56, "Y301", "FB301", "C311", "C312", "R303", "R304", "TP305", "C313", "C314", "R309",
          (E["Q0_REFCLKP_0"], E["Q0_REFCLKM_0"]))
-    _osc(pg, 203.2, "Y302", "FB302", "C315", "C316", "R305", "R306", "TP306", "C317", "C318", "R310",
-         (E["Q0_REFCLKP_1"], E["Q0_REFCLKM_1"]))
     pg.box(33.02, 139.7, 166.37, 177.8, "REFCLK0: 125 MHz LVDS XO (fitted)")
-    pg.box(33.02, 180.34, 166.37, 217.17, "REFCLK1: 156.25 MHz LVDS XO (DNP option)")
 
     # ---- 25 MHz fabric clock ------------------------------------------------------------------------
     y = 50.8
@@ -137,5 +133,6 @@ def draw(pg):
     notes(pg, 233.68, 25.4, 172.72, "SerDes + clock notes", [
         "Lane use (C1): lane0 = USB SS pair A (CC1 orientation), lane1 = USB SS pair B (CC2), lane2 = SFP+, "
         "lane3 = loopback / coax test pads (fit the DNP 0R bridges for TX->RX loopback).",
-        "REFCLK0 125 MHz serves USB and SFP+ (10GBASE-R CPLL from 125 MHz); REFCLK1 156.25 MHz is a DNP option.",
+        "REFCLK0 125 MHz serves USB and SFP+ (10GBASE-R CPLL from 125 MHz); the second reference input (balls C10 / B10) "
+        "is not connected (no JLC-compliant escape for C10; no 156.25 MHz option).",
         *pg.sheet.notes])

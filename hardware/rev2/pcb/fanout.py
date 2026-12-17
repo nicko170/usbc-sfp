@@ -7,8 +7,8 @@ GW5AT MBGA-132, 0.5 mm pitch, 0.25 mm NSMD pads, JLC 6-layer rules (ledger rulin
     positions, or diagonal moves through the centre of a 2x2 ball square, 0.354 mm from its corners);
   * power / GND balls: via-in-pad (0.25/0.15 mm, JLC POFV, free on 6L) into the planes;
   * ring-0 signals: F.Cu stub straight out to the next grid position + via (dog-bone);
-  * ring-1/2 signals and non-CORE power rails: via-in-pad, then a shortest escape on an inner layer
-    (signals In2.Cu then B.Cu, rails In3.Cu first) found on the ball grid against the real geometry
+  * ring-1/2 signals and non-CORE power rails: via-in-pad, then a shortest escape on In2.Cu or B.Cu (never
+    In3.Cu: the core plane's webs need its via-free sites) found on the ball grid against the real geometry
     already on the board (high-speed routes, dogbones, other escapes), ending in a via outside ring 0.
 Balls owned by pcb/routes.yaml (high-speed pairs, dogbones) are skipped. Connector pads that cannot be
 reached on F.Cu (USB-C B row, SFP+ pads under the cage) get via-in-pad. Everything is locked.
@@ -35,8 +35,11 @@ CU_CLR = 0.09               # JLC track/space
 HOLE_HOLE = 0.25            # plan 02 (JLC 0.2)
 PLANE_NETS = {"GND", "0V9_CORE", "0V9_AQ"}   # reached through planes: L2/L5 GND, L4 CORE under the BGA,
                                              # L4 AQ strip under ball row A (pcb/zones.py)
-SIGNAL_LAYERS = ["In2.Cu", "B.Cu", "In3.Cu"]     # In3 (CORE plane layer) only as a last resort
-RAIL_LAYERS = ["In3.Cu", "In2.Cu", "B.Cu"]
+# In3 (L4) belongs to the core plane inside the ball field: an escape there cuts the plane's webs to the VCC balls
+# (at JLC's 0.2 mm inner-layer hole-to-copper the plane only passes via-free ball sites). L4 escapes are
+# hand-made in pcb/routes.yaml where the plane does not need the sites.
+SIGNAL_LAYERS = ["In2.Cu", "B.Cu"]
+RAIL_LAYERS = ["In2.Cu", "B.Cu"]
 
 # connector pads reached through via-in-pad (cannot be reached on F.Cu): USB-C B row (behind the A row),
 # A9 VBUS (between the RX_B pair and A8); SFP+ host pads under the cage (F.Cu keep-out, ledger ruling)

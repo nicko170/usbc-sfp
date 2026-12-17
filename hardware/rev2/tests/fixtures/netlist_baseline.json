@@ -2370,130 +2370,6 @@
    "tstamps": "bb1193cd-36c9-900d-3570-3d14b33b2699",
    "value": "100n"
   },
-  "C315": {
-   "datasheet": "~",
-   "description": "Unpolarized capacitor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Unpolarized capacitor",
-    "Footprint": "Capacitor_SMD:C_0402_1005Metric",
-    "LCSC": "C1525",
-    "MPN": "CL05B104KO5NNNC"
-   },
-   "footprint": "Capacitor_SMD:C_0402_1005Metric",
-   "lib": [
-    "Device",
-    "C"
-   ],
-   "props": {
-    "LCSC": "C1525",
-    "MPN": "CL05B104KO5NNNC",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "C_*",
-    "ki_keywords": "cap capacitor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "ad559fb1-30f0-1566-0806-200f0c33d4b2",
-   "value": "100n"
-  },
-  "C316": {
-   "datasheet": "~",
-   "description": "Unpolarized capacitor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Unpolarized capacitor",
-    "Footprint": "Capacitor_SMD:C_0402_1005Metric",
-    "LCSC": "C15195",
-    "MPN": "CL05B103KB5NNNC"
-   },
-   "footprint": "Capacitor_SMD:C_0402_1005Metric",
-   "lib": [
-    "Device",
-    "C"
-   ],
-   "props": {
-    "LCSC": "C15195",
-    "MPN": "CL05B103KB5NNNC",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "C_*",
-    "ki_keywords": "cap capacitor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "3e95f8cb-86da-5f6b-96c7-7af7f68849d2",
-   "value": "10n"
-  },
-  "C317": {
-   "datasheet": "~",
-   "description": "Unpolarized capacitor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Unpolarized capacitor",
-    "Footprint": "Capacitor_SMD:C_0402_1005Metric",
-    "LCSC": "C1525",
-    "MPN": "CL05B104KO5NNNC"
-   },
-   "footprint": "Capacitor_SMD:C_0402_1005Metric",
-   "lib": [
-    "Device",
-    "C"
-   ],
-   "props": {
-    "LCSC": "C1525",
-    "MPN": "CL05B104KO5NNNC",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "C_*",
-    "ki_keywords": "cap capacitor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "51810518-70bf-a604-ca32-773fcd67f05d",
-   "value": "100n"
-  },
-  "C318": {
-   "datasheet": "~",
-   "description": "Unpolarized capacitor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Unpolarized capacitor",
-    "Footprint": "Capacitor_SMD:C_0402_1005Metric",
-    "LCSC": "C1525",
-    "MPN": "CL05B104KO5NNNC"
-   },
-   "footprint": "Capacitor_SMD:C_0402_1005Metric",
-   "lib": [
-    "Device",
-    "C"
-   ],
-   "props": {
-    "LCSC": "C1525",
-    "MPN": "CL05B104KO5NNNC",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "C_*",
-    "ki_keywords": "cap capacitor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "1a36f8bd-c745-7b3e-f86f-2e14d35e1fe5",
-   "value": "100n"
-  },
   "C319": {
    "datasheet": "~",
    "description": "Unpolarized capacitor",
@@ -3792,36 +3668,6 @@
     "/22188d2e-12fa-a870-a411-598739f0e441/"
    ],
    "tstamps": "ee425934-c289-367f-e0e4-52424da6bdd6",
-   "value": "600R@100MHz"
-  },
-  "FB302": {
-   "datasheet": "~",
-   "description": "Ferrite bead",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Ferrite bead",
-    "Footprint": "Inductor_SMD:L_0603_1608Metric",
-    "LCSC": "C1002",
-    "MPN": "GZ1608D601TF"
-   },
-   "footprint": "Inductor_SMD:L_0603_1608Metric",
-   "lib": [
-    "Device",
-    "FerriteBead"
-   ],
-   "props": {
-    "LCSC": "C1002",
-    "MPN": "GZ1608D601TF",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "ki_fp_filters": "Inductor_* L_* *Ferrite*",
-    "ki_keywords": "L ferrite bead inductor filter"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "e4613948-4f11-8a14-c09b-ab050c9af845",
    "value": "600R@100MHz"
   },
   "FB303": {
@@ -5740,68 +5586,6 @@
    "tstamps": "fa3c93db-b731-1c28-f75a-3158e0ae83c9",
    "value": "10k"
   },
-  "R305": {
-   "datasheet": "~",
-   "description": "Resistor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Resistor",
-    "Footprint": "Resistor_SMD:R_0402_1005Metric",
-    "LCSC": "C25744",
-    "MPN": "0402WGF1002TCE"
-   },
-   "footprint": "Resistor_SMD:R_0402_1005Metric",
-   "lib": [
-    "Device",
-    "R"
-   ],
-   "props": {
-    "LCSC": "C25744",
-    "MPN": "0402WGF1002TCE",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "R_*",
-    "ki_keywords": "R res resistor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "d8ef1f49-bacb-e55d-89f0-911970cfeff1",
-   "value": "10k"
-  },
-  "R306": {
-   "datasheet": "~",
-   "description": "Resistor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Resistor",
-    "Footprint": "Resistor_SMD:R_0402_1005Metric",
-    "LCSC": "C25744",
-    "MPN": "0402WGF1002TCE"
-   },
-   "footprint": "Resistor_SMD:R_0402_1005Metric",
-   "lib": [
-    "Device",
-    "R"
-   ],
-   "props": {
-    "LCSC": "C25744",
-    "MPN": "0402WGF1002TCE",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "R_*",
-    "ki_keywords": "R res resistor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "75cdf561-b489-ce61-1660-7a553d5c0d03",
-   "value": "10k"
-  },
   "R307": {
    "datasheet": "~",
    "description": "Resistor",
@@ -5891,37 +5675,6 @@
     "/22188d2e-12fa-a870-a411-598739f0e441/"
    ],
    "tstamps": "ae1d1c25-b003-93c6-9fdc-d1a1a69bcff3",
-   "value": "100"
-  },
-  "R310": {
-   "datasheet": "~",
-   "description": "Resistor",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "Resistor",
-    "Footprint": "Resistor_SMD:R_0402_1005Metric",
-    "LCSC": "C25076",
-    "MPN": "0402WGF1000TCE"
-   },
-   "footprint": "Resistor_SMD:R_0402_1005Metric",
-   "lib": [
-    "Device",
-    "R"
-   ],
-   "props": {
-    "LCSC": "C25076",
-    "MPN": "0402WGF1000TCE",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "dnp": "",
-    "ki_fp_filters": "R_*",
-    "ki_keywords": "R res resistor"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "ed6b0505-2d7d-9c97-7c6f-8ccbd710ac69",
    "value": "100"
   },
   "R401": {
@@ -7083,34 +6836,6 @@
    ],
    "tstamps": "50fe4e5c-62df-60a7-37e0-0cb745f6ed9b",
    "value": "REFCLK0_ED"
-  },
-  "TP306": {
-   "datasheet": "~",
-   "description": "test point",
-   "fields": {
-    "Datasheet": "~",
-    "Description": "test point",
-    "Footprint": "TestPoint:TestPoint_Pad_D1.0mm",
-    "LCSC": ""
-   },
-   "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
-   "lib": [
-    "Connector",
-    "TestPoint"
-   ],
-   "props": {
-    "LCSC": "",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "ki_fp_filters": "Pin* Test*",
-    "ki_keywords": "test point tp"
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "484d0884-3e1b-4007-113d-b7b820ef7aad",
-   "value": "REFCLK1_ED"
   },
   "TP601": {
    "datasheet": "~",
@@ -9090,39 +8815,6 @@
    "tstamps": "749c4bcd-67d3-e081-d632-60cbe2f8b314",
    "value": "CO53D6-125.000-33KDTSN"
   },
-  "Y302": {
-   "datasheet": "https://datasheet.lcsc.com/datasheet/pdf/a534d4c2a53dfb5e30a62de2ad2c92d2.pdf?productCode=C2916928",
-   "description": "156.25 MHz LVDS XO, 3.3V, 5032 6-pad (SerDes refclk, 10GBASE-R)",
-   "fields": {
-    "Datasheet": "https://datasheet.lcsc.com/datasheet/pdf/a534d4c2a53dfb5e30a62de2ad2c92d2.pdf?productCode=C2916928",
-    "Description": "156.25 MHz LVDS XO, 3.3V, 5032 6-pad (SerDes refclk, 10GBASE-R)",
-    "Footprint": "usbc_sfp:Oscillator_SMD_HCI_CO53D6-6Pin_5.0x3.2mm_P1.27mm",
-    "LCSC": "C2916928",
-    "MPN": "CO53D6-156.250-33KDTSN",
-    "Manufacturer": "HCI",
-    "Verification": "HCI CO53D6 datasheet pad table + 'LAND PATTERN SUGGESTION' (CSO5032p6D rev1): 0.9x1.2 pads, 1.27 pitch, rows 2.0 c-c"
-   },
-   "footprint": "usbc_sfp:Oscillator_SMD_HCI_CO53D6-6Pin_5.0x3.2mm_P1.27mm",
-   "lib": [
-    "usbc_sfp",
-    "CO53D6-156.250-33KDTSN"
-   ],
-   "props": {
-    "LCSC": "C2916928",
-    "MPN": "CO53D6-156.250-33KDTSN",
-    "Manufacturer": "HCI",
-    "Sheetfile": "fpga_serdes_clk.kicad_sch",
-    "Sheetname": "fpga_serdes_clk",
-    "Verification": "HCI CO53D6 datasheet pad table + 'LAND PATTERN SUGGESTION' (CSO5032p6D rev1): 0.9x1.2 pads, 1.27 pitch, rows 2.0 c-c",
-    "dnp": ""
-   },
-   "sheet": [
-    "/fpga_serdes_clk/",
-    "/22188d2e-12fa-a870-a411-598739f0e441/"
-   ],
-   "tstamps": "ef10ceaf-a9e9-15ab-d638-dc698b6585d4",
-   "value": "CO53D6-156.250-33KDTSN"
-  },
   "Y303": {
    "datasheet": "https://datasheet.lcsc.com/datasheet/pdf/b2ab9bc57b3cb3682e9a86a5a5fb3e86.pdf?productCode=C2901575",
    "description": "25 MHz CMOS XO 1.62-3.63V, 3.2x2.5mm 4-pad, OE high/open = enabled",
@@ -9629,115 +9321,6 @@
      "U1",
      "A8",
      "Q0_REFCLKP_0",
-     "input"
-    ]
-   ]
-  },
-  "/fpga_serdes_clk/REFCLK1_ED": {
-   "class": "Default",
-   "nodes": [
-    [
-     "R305",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "R306",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "TP306",
-     "1",
-     "1",
-     "passive"
-    ],
-    [
-     "Y302",
-     "1",
-     "E/D",
-     "input"
-    ]
-   ]
-  },
-  "/fpga_serdes_clk/REFCLK1_N": {
-   "class": "Default",
-   "nodes": [
-    [
-     "C318",
-     "2",
-     "",
-     "passive"
-    ],
-    [
-     "R310",
-     "2",
-     "",
-     "passive"
-    ],
-    [
-     "U1",
-     "B10",
-     "Q0_REFCLKM_1",
-     "input"
-    ]
-   ]
-  },
-  "/fpga_serdes_clk/REFCLK1_OSC_N": {
-   "class": "Default",
-   "nodes": [
-    [
-     "C318",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "Y302",
-     "5",
-     "~{OUT}",
-     "output"
-    ]
-   ]
-  },
-  "/fpga_serdes_clk/REFCLK1_OSC_P": {
-   "class": "Default",
-   "nodes": [
-    [
-     "C317",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "Y302",
-     "4",
-     "OUT",
-     "output"
-    ]
-   ]
-  },
-  "/fpga_serdes_clk/REFCLK1_P": {
-   "class": "Default",
-   "nodes": [
-    [
-     "C317",
-     "2",
-     "",
-     "passive"
-    ],
-    [
-     "R310",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "U1",
-     "C10",
-     "Q0_REFCLKP_1",
      "input"
     ]
    ]
@@ -11586,12 +11169,6 @@
      "passive"
     ],
     [
-     "FB302",
-     "1",
-     "",
-     "passive"
-    ],
-    [
      "FB303",
      "1",
      "",
@@ -12938,18 +12515,6 @@
      "passive"
     ],
     [
-     "C315",
-     "2",
-     "",
-     "passive"
-    ],
-    [
-     "C316",
-     "2",
-     "",
-     "passive"
-    ],
-    [
      "C319",
      "2",
      "",
@@ -13316,12 +12881,6 @@
      "passive"
     ],
     [
-     "R306",
-     "2",
-     "",
-     "passive"
-    ],
-    [
      "R401",
      "2",
      "",
@@ -13575,12 +13134,6 @@
     ],
     [
      "Y301",
-     "3",
-     "GND",
-     "power_in"
-    ],
-    [
-     "Y302",
      "3",
      "GND",
      "power_in"
@@ -13935,41 +13488,6 @@
     ],
     [
      "Y301",
-     "6",
-     "VCC",
-     "power_in"
-    ]
-   ]
-  },
-  "REFCLK1_VDD": {
-   "class": "Default",
-   "nodes": [
-    [
-     "C315",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "C316",
-     "1",
-     "",
-     "passive"
-    ],
-    [
-     "FB302",
-     "2",
-     "",
-     "passive"
-    ],
-    [
-     "R305",
-     "2",
-     "",
-     "passive"
-    ],
-    [
-     "Y302",
      "6",
      "VCC",
      "power_in"
@@ -15259,6 +14777,28 @@
     ]
    ]
   },
+  "unconnected-(U1D-Q0_REFCLKM_1-PadB10)": {
+   "class": "Default",
+   "nodes": [
+    [
+     "U1",
+     "B10",
+     "Q0_REFCLKM_1",
+     "input+no_connect"
+    ]
+   ]
+  },
+  "unconnected-(U1D-Q0_REFCLKP_1-PadC10)": {
+   "class": "Default",
+   "nodes": [
+    [
+     "U1",
+     "C10",
+     "Q0_REFCLKP_1",
+     "input+no_connect"
+    ]
+   ]
+  },
   "unconnected-(U1E-M0_CKN-PadP5)": {
    "class": "Default",
    "nodes": [
@@ -15473,17 +15013,6 @@
    "nodes": [
     [
      "Y301",
-     "2",
-     "NC",
-     "no_connect"
-    ]
-   ]
-  },
-  "unconnected-(Y302-NC-Pad2)": {
-   "class": "Default",
-   "nodes": [
-    [
-     "Y302",
      "2",
      "NC",
      "no_connect"
