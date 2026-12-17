@@ -32,7 +32,7 @@ from ncm_bridge import ncm_descriptors, NCMBridgeConfig
 from ip import usb3_overlay
 usb3_overlay.install() # Product overlays/patches (ip/usb3_overlay.py).
 from ip.datapath10g import NCM10GDatapath
-from ip.csr_regs import add_runtime_serial
+from ip.csr_regs import add_runtime_serial, add_runtime_mac, mac_from_serial
 from ip.ncm import add_ntb_input_size_readback
 
 class LoopbackPMA(LiteXModule):
@@ -76,7 +76,8 @@ class DUT(LiteXModule):
             max_datagrams=cfg.max_datagrams, count_125us=32)
         self.serial0 = Signal(32)
         self.serial1 = Signal(32)
-        add_runtime_serial(self, core.ep0, descriptors, self.serial0, self.serial1)
+        chars = add_runtime_serial(self, core.ep0, descriptors, self.serial0, self.serial1)
+        add_runtime_mac(self, core.ep0, descriptors, chars)
         add_ntb_input_size_readback(self, core.ep0, descriptors, self.ncm.control.ntb_in_size)
 
 def pad60(d):
@@ -237,6 +238,42 @@ class TestSerial(unittest.TestCase):
         d = bytes(res["device"])
         self.assertEqual(struct.unpack_from("<HHH", d, 2)[0], 0x0320)   # bcdUSB.
         self.assertEqual(struct.unpack_from("<HH", d, 8), (0x1209, 0xf1be)) # C6.
+
+    def test_mac_address_from_serial(self):
+        # Regression (kernel harness, sim/ncm_dut): every board reported iMACAddress 02ECCC000001,
+        # two adapters on one LAN collided. Now derived from the serial the RP2040 writes.
+        cfg = NCMBridgeConfig(bank_words=256, ring_words=512)
+        dut  = DUT(cfg, 1)
+        host = PyHost(dut.phy)
+        res  = {}
+        def string(r):
+            return bytes(r[2::2]).decode()
+        def scenario():
+            yield from pyhost_link_init(host)
+            res["fallback"] = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0304, 0x0409, 255))
+            yield dut.serial0.eq(0xe6614103)
+            yield dut.serial1.eq(0xe7452d2f)
+            res["runtime"] = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0304, 0x0409, 255))
+            # Short read (as Linux usb_string's first 2/255-byte reads may be): truncated, same data.
+            res["short"]   = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0304, 0x0409, 10))
+            res["serial"]  = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0303, 0x0409, 255))
+            res["status"]  = yield from pyhost_control_in(host, setup_packet(0x80, 0x00, 0, 0, 2))
+            res["config"]  = yield from pyhost_control_in(host, setup_packet(0x80, 0x06, 0x0200, 0, 9))
+        run_simulation(dut, [host.driver(), host.monitor(), scenario()],
+            clocks={"sys": 16, "eth_tx": 16, "eth_rx": 16})
+        self.assertEqual(res["fallback"][:2], [26, 3])
+        self.assertEqual(string(res["fallback"]), "020000000000")
+        mac = mac_from_serial(0xe6614103e7452d2f)
+        self.assertEqual(mac, 0x0203e7452d2f)
+        self.assertEqual(string(res["runtime"]), "0203E7452D2F")
+        self.assertEqual(res["short"], res["runtime"][:10])
+        self.assertEqual(string(res["serial"]), "E6614103E7452D2F")
+        # Locally administered unicast.
+        self.assertEqual((mac >> 40) & 3, 2)
+        # Regression: bmAttributes said self-powered (0xc0) while GET_STATUS(Device) said
+        # bus-powered: bus-powered both (the adapter runs from VBUS only).
+        self.assertEqual(res["config"][7], 0x80)
+        self.assertEqual(res["status"][0] & 1, 0)
 
 if __name__ == "__main__":
     unittest.main()
