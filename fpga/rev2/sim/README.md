@@ -31,3 +31,14 @@ valid/ready, data[31:0] first byte on [7:0], be[3:0] valid bytes (contiguous fro
 Bring-up order for a host model: SET_CONFIGURATION(1), (GET_NTB_PARAMETERS), SET_INTERFACE(1, alt 1),
 wait `link_up`, then NTBs on `bulk_out`; read `bulk_in`/`intr_in` continuously (backpressure is
 honoured; frames beyond the 16 KB ring are dropped whole).
+
+## Transaction-level top for the kernel harness (`ncm_usb_top.py`)
+
+`python3 sim/ncm_usb_top.py --output <dir>/ncm_usb_top.v` (built by `sim/ncm_dut/build_dut.py` at the
+repository root): unlike `ncm_endpoints_top.py`, the control endpoint is the product's
+`USB3EndpointControl` (ROM, runtime serial/MAC/NTB input size patches) inside the product
+`USB3DeviceCore` (Protocol Layer, Bulk/Interrupt endpoints, overlays and source patches); only the
+Link Layer is replaced by `LinkStandIn` (Header Packets in through 4 Rx Header Buffers, DPPs,
+transmitted Header Packets/DPPs as ports). Two clocks (sys, eth), `line_up`/`eth_rx_rst` line
+controls, datapath event pulses as outputs. Driven by the C++ host controller model of
+`sim/ncm_dut/harness.cpp` behind the USB/IP server: see `sim/README.md`.

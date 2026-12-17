@@ -11,6 +11,7 @@
 # and TS requests registered from the LTSSM next state: cycle-exact), Protocol Layer (registered
 # header dispatch, registered TX arbitration grant), endpoints (Bulk IN candidate/jobs room, Bulk
 # OUT ERDY/reader, IN writer full, Sequence Numbers reset), RX word aligner input register.
+# Correctness patch: Bulk OUT state discarded on a link reset (usb3_core.bulk, commented there).
 # Validated by the upstream suites of make upstream and test/test_usb3_srcpatch.py.
 # Not patched (tried in round 1): U0 delayed by a register in the link layer (not the cycle-exact
 # next-state decode) broke the recovery/bulk/LPM suites; the link reset registered in the link
@@ -360,6 +361,22 @@ PATCHES = {
         rd_words_r = Signal(bits_for(words), reset_less=True) # OpenSFP.
         rd_tail_r  = Signal(log2_int(wb), reset_less=True)
 """),
+        # Bulk OUT state discarded on a link reset (correctness, found by the cdc_ncm kernel harness:
+        # sim/ncm_dut, test/test_bulk_out_link_reset.py): a link reset between a DPP landing and
+        # the dispatch of its DPH (dropped with the Protocol Layer) left that slot landed but never
+        # decided; every later DPH then decided the previous slot (host -> device packets one late,
+        # cumulating per reset, until the FPGA reload). The slots, decisions, reader and ERDY state
+        # restart empty with the link (as the Control Endpoint and the Protocol Layer); the reader
+        # FIFO is drained by the function (NCM: not configured after a link reset).
+        ("""        self.comb += [
+            fifo.sink.valid.eq(rd_valid),""",
+         """        self.sync += If(self.link_reset, # OpenSFP: link reset.
+            land_ptr.eq(0), decide_ptr.eq(0), rd_ptr.eq(0),
+            land_data.eq(0), land_count.eq(0), land_bytes.eq(0),
+            rd_active.eq(0), rd_valid.eq(0), zlp_valid.eq(0), need_erdy.eq(0),
+        )
+        self.comb += [
+            fifo.sink.valid.eq(rd_valid),"""),
         # Bulk OUT ERDY condition registered (timings: decided/free pointer differences to the
         # Protocol Layer TX arbitration): slots freed by the reader only make it late by a cycle;
         # not in the cycle after a DPH decision (decided may have grown: NumP not overstated).

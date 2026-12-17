@@ -49,6 +49,7 @@ from ip.datapath10g import NCM10GDatapath
 from ip import usb3_overlay
 from ip.lane_select import add_lane_select
 from ip.csr_regs    import CtrlCSR, USBCSR, ETHCSR, LEDs, add_runtime_serial, RegisteredCSRBridge
+from ip.csr_regs    import add_runtime_mac, mac_from_serial
 from ip.ncm         import add_ntb_input_size_readback
 
 # Configuration ------------------------------------------------------------------------------------
@@ -86,11 +87,21 @@ def gw5at15_liteeth():
     xpma.gw5_check_lane = xwrap.gw5_check_lane = lambda platform, lane, name: None
     xpma._serdes_csr.setdefault(2, "")
 
+class BusPoweredDescriptors(USB3Descriptors):
+    """Configuration bmAttributes 0x80: bus-powered (the adapter runs from VBUS only, spec), as
+    GET_STATUS(Device) reports (Self Powered = 0); upstream sets 0xc0 (self-powered)."""
+    def configuration(self):
+        c = super().configuration()
+        c[7] = 0x80
+        return c
+
 def ncm_descriptors(cfg):
-    d = USB3Descriptors(vid=USB_VID, pid=USB_PID, manufacturer="OpenSFP",
+    d = BusPoweredDescriptors(vid=USB_VID, pid=USB_PID, manufacturer="OpenSFP",
         product="OpenSFP-USB NCM", serial="0000000000000000", device_class=DEVICE_CLASS_IAD,
         max_power_ma=896)
-    mac_string = add_cdc_ecm_strings(d, 0x02eccc000001)
+    # iMACAddress: mac_from_serial(0) in the table, the board's own one patched in at run time
+    # (add_runtime_mac, from the serial the RP2040 writes).
+    mac_string = add_cdc_ecm_strings(d, mac_from_serial(0))
     d.interfaces = cdc_ncm_interfaces(0, notif_ept=3, in_ept=1, out_ept=2, mac_string=mac_string,
         max_burst=cfg.max_burst)
     add_cdc_ncm_requests(d, ntb_in_max_size=cfg.ntb_in_max, ntb_out_max_size=8*cfg.bank_words)
@@ -222,7 +233,9 @@ class NCMBridge(RegisteredCSRBridge, SoCMini):
         # Registers (C4), runtime serial, connect policy, LEDs -----------------------------------
         self.usb = usb = USBCSR(sys_clk_freq, core.ready, core.configured, ncm.active, lane_sel, ncm.ev)
         self.eth = ETHCSR(block_lock, ncm.link_up, ncm.ev, speed=int(cfg.eth_1g))
-        add_runtime_serial(self, core.ep0, descriptors, usb._serial0.storage, usb._serial1.storage)
+        chars = add_runtime_serial(self, core.ep0, descriptors, usb._serial0.storage,
+            usb._serial1.storage)
+        add_runtime_mac(self, core.ep0, descriptors, chars)
         add_ntb_input_size_readback(self, core.ep0, descriptors, ncm.control.ntb_in_size)
         phy_rst = Signal()
         self.sync += phy_rst.eq(Reduce("OR", phy_reset + [~usb.enabled])) # Registered (fanout).
