@@ -1,4 +1,4 @@
-"""Small pcbnew helpers shared by the layout stages (MIT).
+"""Small pcbnew helpers (named pcbgeom: sch/geom.py is a different module on the same test path) shared by the layout stages (MIT).
 
 Board coordinates: mm, origin at the board's top-left corner, x right, y down. ORIGIN is where that
 corner sits on the KiCad page.

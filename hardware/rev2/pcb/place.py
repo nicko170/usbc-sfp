@@ -3,6 +3,7 @@
 placement.yaml:
   parts:  REF: [x, y, rot, side]           board mm (geom), rot in degrees, side F or B
   rows:   - {at: [x, y], step: [dx, dy], rot: r, side: S, refs: [...]}   a line of parts
+  cells:  - {type: buck|buck2|ldo, at: [x, y], rot: r, refs: {role: REF}}   a regulator cell (pcb/cells.py)
 Every footprint on the board must be placed exactly once (check_unplaced()).
 """
 import sys
@@ -13,7 +14,7 @@ import yaml
 
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
-from geom import pt  # noqa: E402
+from pcbgeom import pt  # noqa: E402
 
 YAML = HW / "pcb" / "placement.yaml"
 
@@ -35,6 +36,10 @@ def load(path=YAML):
         for i, ref in enumerate(row["refs"]):
             if ref:
                 put(ref, x + i * dx, y + i * dy, row.get("rot", 0), row.get("side", "F"))
+    import cells
+    for cell in d.get("cells") or []:
+        for ref, (x, y, r, side) in cells.expand(cell).items():
+            put(ref, x, y, r, side)
     return out
 
 

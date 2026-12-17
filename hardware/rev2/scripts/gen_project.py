@@ -9,15 +9,23 @@ HW = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HW / "scripts"))
 
 # net class -> (net name glob patterns)
-PATTERNS = {
+# HS patterns also match the sheet-local names (/<sheet>/NET: the FPGA-side half of each AC-coupled pair)
+_HS = {
     "USB_SS": ["USB_SS_*"],
     "USB2": ["USB_DP", "USB_DM", "USB_C_DP", "USB_C_DM", "USB_DP_*", "USB_DM_*"],
     "SFP_HS": ["SFP_TD_*", "SFP_RD_*", "SFP_TDC_*", "SFP_RDC_*", "TEST_LANE3_*"],
-    "REFCLK": ["REFCLK*"],
-    # high-current rails (Task 15): VBUS path, main 3V3 (feeds the SFP load switch), switched SFP 3V3
-    # (>= 0.8 A, owner rule) and the core supply; routed 0.8 mm (IPC-2152 check in tests/test_route_complete)
-    "PWR_HI": ["VBUS*", "3V3", "3V3_REG", "3V3_SFP*", "0V9_CORE*"],
-    "PWR": ["3V3_*", "1V8*", "1V2*", "0V9_*", "VSYS*", "GND"],
+    "REFCLK": ["REFCLK?_P", "REFCLK?_N", "REFCLK?_OSC_P", "REFCLK?_OSC_N"],
+}
+PATTERNS = {
+    **{c: ps + [f"/*/{p}" for p in ps] for c, ps in _HS.items()},
+    # high-current rails (Task 15): VBUS path, main 3V3 (feeds the SFP load switch) and switched SFP 3V3
+    # (>= 0.8 A, owner rule): 0.35 mm on the 1 oz outer layers only (IPC-2221B 10 C: 1.1 A; check in
+    # tests/test_route_complete), narrow enough to enter the 0.3 mm USB-C VBUS pads at 0.5 mm pitch.
+    "PWR_HI": ["VBUS*", "3V3", "3V3_REG", "3V3_SFP*"],
+    # core supply buck -> 0R link -> L4 plane (0.6 A, IR drop): 0.6 mm, outer layers
+    "PWR_CORE": ["0V9_CORE*"],
+    "PWR": ["3V3_?*", "1V8*", "1V2*", "0V9_A*", "0V9_T*", "0V9_V*", "VSYS*", "RP_1V1", "CLK25_VDD", "REFCLK?_VDD",
+            "GND"],
 }
 
 
@@ -46,8 +54,9 @@ def classes():
             out.append(netclass(n, g["width_mm"], max(0.1, g["gap_mm"]), g["width_mm"], g["gap_mm"]))
         else:   # placeholder until Task 2
             out.append(netclass(n, 0.1, 0.1, 0.1, 0.15))
-    out.append(netclass("PWR_HI", 0.8, 0.15, via=(0.45, 0.25)))   # ~1.5 A per via
-    out.append(netclass("PWR", 0.3, 0.1))
+    out.append(netclass("PWR_HI", 0.35, 0.15, via=(0.45, 0.25)))   # ~1.5 A per via
+    out.append(netclass("PWR_CORE", 0.6, 0.15, via=(0.45, 0.25)))
+    out.append(netclass("PWR", 0.25, 0.1))
     for i, c in enumerate(out[1:], 1):
         c["priority"] = i
     return out
@@ -89,9 +98,17 @@ def build():
     return pro
 
 
-def main():
-    (HW / "opensfp_rev2.kicad_pro").write_text(json.dumps(build(), indent=2) + "\n")
+def main(net_settings_only=False):
+    """--net-settings: update only net_settings in the existing project (KiCad re-saves the rest of the
+    file with its own defaults, so a full rewrite would churn unrelated keys)."""
+    path = HW / "opensfp_rev2.kicad_pro"
+    if net_settings_only:
+        pro = json.loads(path.read_text())
+        pro["net_settings"] = build()["net_settings"]
+    else:
+        pro = build()
+    path.write_text(json.dumps(pro, indent=2) + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    main("--net-settings" in sys.argv)

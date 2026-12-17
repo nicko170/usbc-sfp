@@ -21,7 +21,7 @@ sys.path[:0] = [str(HW / "pcb"), str(HW / "scripts")]
 import netimport  # noqa: E402
 import outline  # noqa: E402
 import place  # noqa: E402
-from geom import H, W, pt, to_board  # noqa: E402
+from pcbgeom import H, W, pt, to_board  # noqa: E402
 
 # never moved: connectors, mechanics, the FPGA and the parts whose position is an electrical decision
 ANCHORS = {"J501", "J502", "J401", "H701", "H702", "J601", "J602", "U1", "U601", "U201", "U602", "Y301",

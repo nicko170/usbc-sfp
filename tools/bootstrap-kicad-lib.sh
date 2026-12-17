@@ -16,27 +16,28 @@
 # redistributable, gitignored): UG1224E.pdf, UG983E.pdf, dk_usb15_sch.pdf.
 #
 # Routing toolchain (Plan 02 Task 15), installed into third_party/ (gitignored) and pinned by sha256:
-#   Java 21 JRE : Eclipse Temurin 21.0.13.1+2 (Freerouting 2.1.x needs Java 21; 2.2+ needs Java 25)
-#   Freerouting : v2.1.0 jar (GitHub release asset; sha256 recorded here 2026-12-16)
+#   Java 25 JRE : Eclipse Temurin 25.0.5.1+2 (sha256 = Adoptium API checksum, 2026-12-16)
+#   Freerouting : v2.6.0 jar (GitHub release asset; sha256 recorded here 2026-12-16). Optional: the build routes
+#                 the low-speed nets with hardware/rev2/pcb/octoroute.py; freeroute.sh is kept for comparison.
 # Run only this part with:  tools/bootstrap-kicad-lib.sh --routing-tools
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TP="${THIRD_PARTY:-$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | xargs -r dirname)/third_party}"
 [[ -d "$(dirname "$TP")" ]] || TP="$ROOT/third_party"
-JRE_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz"
-JRE_SHA256="18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0"
-FR_VER="2.1.0"
+JRE_URL="https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+JRE_SHA256="2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf"
+FR_VER="2.6.0"
 FR_URL="https://github.com/freerouting/freerouting/releases/download/v${FR_VER}/freerouting-${FR_VER}.jar"
-FR_SHA256="2c07d58f75dac03782664081e7a58b41c25400d871a9fcf166a2ea6fe60d5def"
+FR_SHA256="a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729"
 
 install_routing_tools() {
-  mkdir -p "$TP/jre21" "$TP/freerouting"
+  mkdir -p "$TP/jre25" "$TP/freerouting"
   local dl; dl="$(mktemp -d -t routing-dl.XXXXXX)"
-  if [[ ! -x "$TP/jre21/bin/java" ]]; then
+  if [[ ! -x "$TP/jre25/bin/java" ]]; then
     curl -fsSL "$JRE_URL" -o "$dl/jre.tgz"
     echo "$JRE_SHA256  $dl/jre.tgz" | sha256sum -c -
-    tar -xzf "$dl/jre.tgz" -C "$TP/jre21" --strip-components=1
+    tar -xzf "$dl/jre.tgz" -C "$TP/jre25" --strip-components=1
   fi
   if [[ ! -f "$TP/freerouting/freerouting-${FR_VER}.jar" ]]; then
     curl -fsSL "$FR_URL" -o "$dl/fr.jar"
@@ -45,7 +46,7 @@ install_routing_tools() {
   fi
   echo "$FR_SHA256  $TP/freerouting/freerouting-${FR_VER}.jar" | sha256sum -c - >/dev/null
   rm -rf "$dl"
-  "$TP/jre21/bin/java" -version 2>&1 | head -1
+  "$TP/jre25/bin/java" -version 2>&1 | head -1
 }
 
 if [[ "${1:-}" == "--routing-tools" ]]; then

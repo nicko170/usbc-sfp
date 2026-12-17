@@ -2,3 +2,5 @@
 generated/opensfp_rev2.net
 generated/erc.rpt
 pcb/freerouting/
+pcb/octorouted.json.ckpt
+pcb/octorouted.json.stop

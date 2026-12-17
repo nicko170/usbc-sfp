@@ -25,7 +25,8 @@ import pcbnew
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb"), str(HW / "scripts")]
 import route_hs  # noqa: E402
-from geom import LAYER, LNAME, VIA_D, VIA_DRILL, to_board, track, via  # noqa: E402
+from pcbgeom import H as BH, W as BW  # noqa: E402
+from pcbgeom import LAYER, LNAME, VIA_D, VIA_DRILL, to_board, track, via  # noqa: E402
 
 ROWS = "ABCDEFGHJKLMNP"
 W = 0.09                    # escape track (JLC 3.5 mil, everywhere: no 3-mil exception needed)
@@ -68,6 +69,8 @@ class Obstacles:
                 self.add_seg(LNAME.get(t.GetLayer()), a, b, pcbnew.ToMM(t.GetWidth()) / 2, t.GetNetname())
         for fp in board.GetFootprints():
             for p in fp.Pads():
+                if not p.IsOnCopperLayer():          # paste-only apertures (QFN EP windows) are no copper
+                    continue
                 if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
                     bb = p.GetBoundingBox()
                     x0, y0 = to_board(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
@@ -265,13 +268,12 @@ def _inside(poly, x, y):
 
 def plane_fanout(board, fps):
     import zones
-    planes = {"GND": None, "0V9_CORE": zones.CORE, "0V9_AQ": zones.AQ}
+    planes = {"GND": None, **{name: poly for name, poly, _ in zones.L4_PLANES}}
     obs = Obstacles(board)
-    have = {(round(x, 3), round(y, 3)) for (x, y) in
-            (to_board(t.GetPosition()) for t in board.GetTracks() if t.GetClass() == "PCB_VIA")}
+    have = [(*to_board(t.GetPosition()), t.GetNetname()) for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
     done, failed = 0, []
     for ref, fp in sorted(fps.items()):
-        if ref == "U1" or fp.IsFlipped():
+        if ref == "U1" or (fp.IsFlipped() and not ref.startswith("TP")):
             continue
         for p in fp.Pads():
             net = p.GetNetname()
@@ -281,8 +283,8 @@ def plane_fanout(board, fps):
             poly = planes[net]
             if poly and not _inside(poly, cx, cy):
                 continue
-            if (round(cx, 3), round(cy, 3)) in have:
-                continue
+            if any(n == net and math.hypot(x - cx, y - cy) < 0.3 for x, y, n in have):
+                continue                              # a via of the net is already in (or right at) this pad
             w, h = pcbnew.ToMM(p.GetBoundingBox().GetWidth()), pcbnew.ToMM(p.GetBoundingBox().GetHeight())
             d, dr = (0.45, 0.25) if min(w, h) >= 0.55 and net != "GND" else (VIA_D, VIA_DRILL)
             spots = [(cx, cy)]
@@ -294,12 +296,15 @@ def plane_fanout(board, fps):
                 if obs.via_ok(x, y, net, d / 2, dr / 2):
                     via(board, net, x, y, d=d, drill=dr, locked=True)
                     obs.add_via(x, y, d / 2, dr / 2, net)
+                    have.append((x, y, net))
                     placed += 1
             if not placed:                            # stub out of the pad, 8 directions, 0.45..1.0 mm
                 for r in (0.45, 0.6, 0.8, 1.0):
                     for k in range(8):
                         a = math.radians(45 * k)
                         x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+                        if not (0.6 <= x <= BW - 0.6 and 0.6 <= y <= BH - 0.6):     # copper-to-edge
+                            continue
                         if obs.via_ok(x, y, net) and obs.seg_ok("F.Cu", (cx, cy), (x, y), 0.125, net) \
                                 and obs.rect_ok("F.Cu", (cx, cy), (x, y), 0.125, net):
                             track(board, net, "F.Cu", [(cx, cy), (x, y)], 0.25, locked=True)

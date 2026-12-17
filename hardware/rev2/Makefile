@@ -6,7 +6,7 @@ HW_VENV    ?= $(dir $(GIT_COMMON)).venv-hw
 PY         ?= $(if $(wildcard $(HW_VENV)/bin/python),$(HW_VENV)/bin/python,python3)
 PROJ       := opensfp_rev2
 
-.PHONY: all project sch pcb check fab stock cost render test lib-check pinmap
+.PHONY: all project sch pcb route check fab stock cost render test lib-check pinmap
 all: test
 
 project:
@@ -17,6 +17,18 @@ sch: project
 
 pcb:
 	$(PY) pcb/build_pcb.py
+
+# low-speed routing (Task 15): board up to the planes -> octilinear router -> pcb/octorouted.json (then `make pcb`).
+# The router resumes from the committed result (OCTO_SEED): routes still legal on the new board are kept, the rest
+# is negotiated again; `make route SEED=` starts from scratch (~30 min). After moving parts or changing
+# pcb/routes.yaml run `$(PY) pcb/place_tps.py pcb/freerouting/pre.kicad_pcb` and `make route` again.
+SEED ?= pcb/octorouted.json
+route:
+	mkdir -p pcb/freerouting
+	cp opensfp_rev2.kicad_pro pcb/freerouting/pre.kicad_pro; cp opensfp_rev2.kicad_dru pcb/freerouting/pre.kicad_dru
+	$(PY) pcb/build_pcb.py --upto zones --out pcb/freerouting/pre.kicad_pcb
+	cp -f $(SEED) pcb/freerouting/seed.json 2>/dev/null || rm -f pcb/freerouting/seed.json
+	OCTO_SEED=pcb/freerouting/seed.json $(PY) pcb/octoroute.py pcb/freerouting/pre.kicad_pcb pcb/octorouted.json
 
 pinmap: sch
 	$(PY) scripts/export_pinmap.py

@@ -1,0 +1,34 @@
+{
+  "layers": 6,
+  "dimensions_mm": [
+    80.0,
+    42.0
+  ],
+  "thickness_mm": 1.6,
+  "stackup": "JLC06161H-3313",
+  "impedance_control": true,
+  "finish": "ENIG",
+  "outer_copper_oz": 1,
+  "inner_copper_oz": 0.5,
+  "via_in_pad": true,
+  "via_process": "POFV (epoxy filled + capped; JLC default and free on 6-layer)",
+  "min_via_mm": [
+    0.15,
+    0.25
+  ],
+  "min_track_space_mm": [
+    0.09,
+    0.09
+  ],
+  "soldermask": "green",
+  "silkscreen": "white",
+  "qty": 5,
+  "assembly": "JLC Economic PCBA",
+  "assembly_side": "top",
+  "xray": true,
+  "tht_hand_solder": [
+    "J502 SFP+ cage tails",
+    "J401 USB-C shell tabs"
+  ],
+  "confirm_parts_placement": true
+}

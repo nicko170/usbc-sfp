@@ -16,7 +16,7 @@ import pcbnew
 
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
-from geom import ORIGIN, H, W, mm, pt  # noqa: E402
+from pcbgeom import ORIGIN, H, W, mm, pt  # noqa: E402
 
 TEXT_H, TEXT_T = 0.8, 0.13
 BIG = ("U", "J", "Y", "L")
@@ -210,19 +210,24 @@ def _fix_body_silk(board, fps, free):
             c.SetLayer(pcbnew.B_SilkS if fp.IsFlipped() else pcbnew.F_SilkS)
             fr = free[fp.IsFlipped()]
             ok = False
-            for rad in (0.55, 0.7, 0.85, 1.0, 1.2):
-                for k in range(16):
-                    a = 2 * 3.14159 * k / 16
-                    x, y = px + rad * __import__("math").cos(a), py + rad * __import__("math").sin(a)
-                    c.SetCenter(pcbnew.VECTOR2I(mm(x), mm(y)))
-                    c.SetEnd(pcbnew.VECTOR2I(mm(x + 0.15), mm(y)))
-                    b = _bb(c)
-                    if (fr.box[0] < b[0] and b[2] < fr.box[2] and fr.box[1] < b[1] and b[3] < fr.box[3]
-                            and not any(_ov(b, pb, 0.16) for _, pb in pads)
-                            and not any(_ov(b, o, 0.16) for r2, o in others if r2 != ref)
-                            and not any(fl == fp.IsFlipped() and r2 != ref and _ov(b, cb, 0.16)
-                                        for r2, (fl, cb, rb) in crt.items())):
-                        ok = True
+            # first clear of every other courtyard; in a tight cell the dot may sit in a neighbour's courtyard
+            # margin (never on a pad, never on other silk): a 0.3 mm ink dot does not affect placement
+            for strict in (True, False):
+                for rad in (0.55, 0.7, 0.85, 1.0, 1.2):
+                    for k in range(16):
+                        a = 2 * 3.14159 * k / 16
+                        x, y = px + rad * __import__("math").cos(a), py + rad * __import__("math").sin(a)
+                        c.SetCenter(pcbnew.VECTOR2I(mm(x), mm(y)))
+                        c.SetEnd(pcbnew.VECTOR2I(mm(x + 0.15), mm(y)))
+                        b = _bb(c)
+                        if (fr.box[0] < b[0] and b[2] < fr.box[2] and fr.box[1] < b[1] and b[3] < fr.box[3]
+                                and not any(_ov(b, pb, 0.16) for _, pb in pads)
+                                and not any(_ov(b, o, 0.16) for r2, o in others if r2 != ref)
+                                and not (strict and any(fl == fp.IsFlipped() and r2 != ref and _ov(b, cb, 0.16)
+                                                        for r2, (fl, cb, rb) in crt.items()))):
+                            ok = True
+                            break
+                    if ok:
                         break
                 if ok:
                     break

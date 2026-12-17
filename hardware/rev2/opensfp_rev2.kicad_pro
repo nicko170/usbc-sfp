@@ -266,15 +266,15 @@
         "clearance": 0.1,
         "diff_pair_gap": 0.15,
         "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.3,
+        "diff_pair_width": 0.25,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
         "name": "PWR",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 6,
+        "priority": 7,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.3,
+        "track_width": 0.25,
         "via_diameter": 0.25,
         "via_drill": 0.15,
         "wire_width": 6
@@ -284,7 +284,25 @@
         "clearance": 0.15,
         "diff_pair_gap": 0.15,
         "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.8,
+        "diff_pair_width": 0.6,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "PWR_CORE",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 6,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.6,
+        "via_diameter": 0.45,
+        "via_drill": 0.25,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.15,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.35,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
@@ -292,7 +310,7 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 5,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.8,
+        "track_width": 0.35,
         "via_diameter": 0.45,
         "via_drill": 0.25,
         "wire_width": 6
@@ -381,6 +399,10 @@
         "pattern": "USB_SS_*"
       },
       {
+        "netclass": "USB_SS",
+        "pattern": "/*/USB_SS_*"
+      },
+      {
         "netclass": "USB2",
         "pattern": "USB_DP"
       },
@@ -405,6 +427,30 @@
         "pattern": "USB_DM_*"
       },
       {
+        "netclass": "USB2",
+        "pattern": "/*/USB_DP"
+      },
+      {
+        "netclass": "USB2",
+        "pattern": "/*/USB_DM"
+      },
+      {
+        "netclass": "USB2",
+        "pattern": "/*/USB_C_DP"
+      },
+      {
+        "netclass": "USB2",
+        "pattern": "/*/USB_C_DM"
+      },
+      {
+        "netclass": "USB2",
+        "pattern": "/*/USB_DP_*"
+      },
+      {
+        "netclass": "USB2",
+        "pattern": "/*/USB_DM_*"
+      },
+      {
         "netclass": "SFP_HS",
         "pattern": "SFP_TD_*"
       },
@@ -425,8 +471,56 @@
         "pattern": "TEST_LANE3_*"
       },
       {
+        "netclass": "SFP_HS",
+        "pattern": "/*/SFP_TD_*"
+      },
+      {
+        "netclass": "SFP_HS",
+        "pattern": "/*/SFP_RD_*"
+      },
+      {
+        "netclass": "SFP_HS",
+        "pattern": "/*/SFP_TDC_*"
+      },
+      {
+        "netclass": "SFP_HS",
+        "pattern": "/*/SFP_RDC_*"
+      },
+      {
+        "netclass": "SFP_HS",
+        "pattern": "/*/TEST_LANE3_*"
+      },
+      {
         "netclass": "REFCLK",
-        "pattern": "REFCLK*"
+        "pattern": "REFCLK?_P"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "REFCLK?_N"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "REFCLK?_OSC_P"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "REFCLK?_OSC_N"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "/*/REFCLK?_P"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "/*/REFCLK?_N"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "/*/REFCLK?_OSC_P"
+      },
+      {
+        "netclass": "REFCLK",
+        "pattern": "/*/REFCLK?_OSC_N"
       },
       {
         "netclass": "PWR_HI",
@@ -445,12 +539,12 @@
         "pattern": "3V3_SFP*"
       },
       {
-        "netclass": "PWR_HI",
+        "netclass": "PWR_CORE",
         "pattern": "0V9_CORE*"
       },
       {
         "netclass": "PWR",
-        "pattern": "3V3_*"
+        "pattern": "3V3_?*"
       },
       {
         "netclass": "PWR",
@@ -462,11 +556,31 @@
       },
       {
         "netclass": "PWR",
-        "pattern": "0V9_*"
+        "pattern": "0V9_A*"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "0V9_T*"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "0V9_V*"
       },
       {
         "netclass": "PWR",
         "pattern": "VSYS*"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "RP_1V1"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "CLK25_VDD"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "REFCLK?_VDD"
       },
       {
         "netclass": "PWR",

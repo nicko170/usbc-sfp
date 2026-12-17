@@ -37,6 +37,7 @@ CHANNELS = {
     "REFCLK0": (["REFCLK0_P", "REFCLK0_OSC_P"], ["REFCLK0_N", "REFCLK0_OSC_N"], "REFCLK"),
     "USB2": (["USB_C_DP", "USB_DP"], ["USB_C_DM", "USB_DM"], "USB2"),
 }
+ANTIPAD_CLR = 0.25       # pour clearance 0.2 (pcb/zones.py) + 0.05 tolerance for the fill's arc approximation
 NECK_GAP = 0.15          # 100-ohm pairs between BGA via-in-pad holes (routes.yaml)
 
 
@@ -79,6 +80,8 @@ class Board:
         self.tracks = {}
         self.vias = {}
         for t in self.b.GetTracks():
+            if not t.IsLocked():     # the channel is the locked copper of route_hs/fanout; the low-speed router
+                continue             # only adds unlocked stubs (lane-3 test pads, refclk-1 DNP) to HS nets
             d = self.vias if t.GetClass() == "PCB_VIA" else self.tracks
             d.setdefault(t.GetNetname(), []).append(t)
         self.fills = {}
@@ -101,6 +104,21 @@ class Board:
     def on_gnd(self, layer, x, y):
         p = pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))
         return any(f.Contains(p) for f in self.fills.get(layer, []))
+
+    def antipads(self):
+        """(x, y, r): round plane voids around every via and plated hole, r = copper radius + pour clearance"""
+        if not hasattr(self, "_antipads"):
+            # every via on the board (the low-speed router's are unlocked, so not in self.vias)
+            ap = [(_mm(v.GetPosition().x), _mm(v.GetPosition().y), _mm(v.GetWidth(pcbnew.F_Cu)) / 2 + ANTIPAD_CLR)
+                  for v in self.b.GetTracks() if v.GetClass() == "PCB_VIA"]
+            ap += [(_mm(p.GetPosition().x), _mm(p.GetPosition().y),
+                    max(_mm(p.GetSize().x), _mm(p.GetSize().y)) / 2 + ANTIPAD_CLR)
+                   for p in self.b.GetPads() if p.GetDrillSize().x > 0]
+            self._antipads = ap
+        return self._antipads
+
+    def in_antipad(self, x, y):
+        return any(math.hypot(x - ax, y - ay) <= r for ax, ay, r in self.antipads())
 
     def in_bga(self, x, y):
         x0, y0, x1, y1 = self.bga
@@ -162,8 +180,13 @@ def report(path=PCB):
         # reference plane: sample each segment every 0.1 mm at the centreline and +-3W, except (a) inside the
         # BGA ball field (via antipads unavoidable, DRC hole clearance covers it), (b) within 0.45 mm of the
         # pair's own layer-change vias or a GND stitch (the transition itself), (c) the deliberate L2 voids
-        # under AC-cap pads (tests/test_hs.py::test_ac_cap_antipad)
+        # under AC-cap pads (tests/test_hs.py::test_ac_cap_antipad). The +-3W edge samples may fall into the
+        # round antipad of a neighbouring via / plated hole (a 0.65-1.5 mm hole in the plane next to the
+        # trace, not a split); the centreline may not.
         own = [(_mm(v.GetPosition().x), _mm(v.GetPosition().y)) for n in P + N + ["GND"] for v in bd.vias.get(n, [])]
+        # ... and the pair's own unlocked vias: the low-speed router's branch to a lane-3 test pad starts with one
+        own += [(_mm(v.GetPosition().x), _mm(v.GetPosition().y)) for v in bd.b.GetTracks()
+                if v.GetClass() == "PCB_VIA" and not v.IsLocked() and v.GetNetname() in P + N]
         voids = [(_mm(z.GetBoundingBox().GetLeft()), _mm(z.GetBoundingBox().GetTop()), _mm(z.GetBoundingBox().GetRight()),
                   _mm(z.GetBoundingBox().GetBottom())) for z in bd.b.Zones() if z.GetZoneName().startswith("ACVOID_")]
         for (a, b, L, w) in sp + sn:
@@ -183,7 +206,7 @@ def report(path=PCB):
                 for k in ((0, 3) if L != "In2.Cu" else (0,)):
                     for sgn in ((1, -1) if k else (1,)):
                         px, py = x + sgn * k * w * nx, y + sgn * k * w * ny
-                        if not bd.on_gnd(ref, px, py):
+                        if not bd.on_gnd(ref, px, py) and not (k and bd.in_antipad(px, py)):
                             r.ref_plane_ok = False
                             r.ref_misses.append((L, round(px, 2), round(py, 2)))
         out.append(r)

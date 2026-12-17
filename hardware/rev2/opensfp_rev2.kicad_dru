@@ -43,12 +43,14 @@
 (rule "JLC copper to board edge"
 	(constraint edge_clearance (min 0.3mm)))
 
+# Written symmetric: the zone filler evaluates hole clearance with A = zone, B = via (DRC uses A = via), so an
+# A-only condition never reached the filler and the planes kept 0.075 mm antipads outside the ball field.
 (rule "JLC via hole to track outside BGA fan-out"
-	(condition "A.Type == 'Via' && !A.intersectsArea('BGA_FANOUT')")
+	(condition "(A.Type == 'Via' && !A.intersectsArea('BGA_FANOUT')) || (B.Type == 'Via' && !B.intersectsArea('BGA_FANOUT'))")
 	(constraint hole_clearance (min 0.2mm)))
 
 (rule "JLC PTH to track"
-	(condition "A.isPlated() && A.Type == 'Pad'")
+	(condition "(A.isPlated() && A.Type == 'Pad') || (B.isPlated() && B.Type == 'Pad')")
 	(constraint hole_clearance (min 0.28mm)))
 
 (rule "JLC silk to pad"
@@ -66,3 +68,9 @@
 (rule "100-ohm pair neck"
 	(condition "A.NetClass == 'SFP_HS' && B.NetClass == 'SFP_HS'")
 	(constraint clearance (min 0.14mm)))
+
+# Lane-3 loopback (DNP 0R bridge R301/R302, test only): the P->P / N->N U-turn of the RX leg next to the
+# bridge pads closes to 0.098 mm between P and N (ledger ruling: 1.35 mm skew, test lane only). JLC 0.09 mm.
+(rule "lane-3 loopback U-turn"
+	(condition "A.NetName == '/fpga_serdes_clk/TEST_LANE3_RX_P' && B.NetName == '/fpga_serdes_clk/TEST_LANE3_RX_N'")
+	(constraint clearance (min 0.09mm)))

@@ -8,7 +8,8 @@ Stages (each re-run from scratch, nothing is edited by hand):
   4. high-speed routes (+ their BGA escapes) pcb/routes.yaml, pcb/route_hs.py
   5. BGA / connector fan-out (all other balls) pcb/fanout.py
   6. planes / zones                        pcb/zones.py
-  7. low-speed routes (Freerouting SES)    pcb/freeroute.sh -> pcb/freerouted.ses (imported if present)
+  7. low-speed routes                      pcb/octoroute.py -> pcb/octorouted.json (`make route`), pcb/lowspeed.py
+  8. finishing                             pcb/finish.py (clean-up, pour islands, GND stitching, teardrops)
 
   build_pcb.py [--upto STAGE] [--out PATH]
 """
@@ -29,7 +30,7 @@ PCB = HW / "opensfp_rev2.kicad_pcb"
 STAGES = ["outline", "footprints", "place", "hs", "fanout", "zones", "lowspeed"]
 
 
-def build(upto="lowspeed", out=PCB):
+def build(upto="lowspeed", out=PCB, finish=True):
     n = STAGES.index(upto)
     board = pcbnew.NewBoard(str(out))
     outline.setup(board)
@@ -52,10 +53,25 @@ def build(upto="lowspeed", out=PCB):
     if n >= 6:
         import lowspeed
         lowspeed.apply(board, fps)
-    if n >= 5:
-        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(out), board)
     outline.patch_stackup(out)
+    if n >= 5:
+        # fill from the saved board loaded with its project: a NewBoard() never reads the .kicad_dru, and the
+        # zone filler takes its antipads from those rules (via hole to plane 0.2 mm outside BGA_FANOUT)
+        import shutil
+        for ext in (".kicad_pro", ".kicad_dru"):
+            src, dst = PCB.with_suffix(ext), Path(out).with_suffix(ext)
+            if src.resolve() != dst.resolve():
+                shutil.copy(src, dst)
+        board = pcbnew.LoadBoard(str(out))
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+        if n >= 6 and finish:
+            import finish as fin
+            fin.apply(board)                    # clean-up, pour islands, GND stitching, teardrops (refills)
+        pcbnew.SaveBoard(str(out), board)
+        outline.patch_stackup(out)
+        if n >= 6 and finish:
+            fin.patch_teardrops(out)
     return out
 
 
@@ -63,5 +79,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--upto", default="lowspeed", choices=STAGES)
     ap.add_argument("--out", default=str(PCB))
+    ap.add_argument("--no-finish", action="store_true", help="skip pcb/finish.py (debugging the router result)")
     a = ap.parse_args()
-    print(build(a.upto, Path(a.out)))
+    print(build(a.upto, Path(a.out), not a.no_finish))
