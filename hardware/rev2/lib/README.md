@@ -9,7 +9,7 @@ No pin or pad was typed in from memory.
 | `gw5at15_mg132_pinout.csv` | Ball, name, function, bank, diff pair, unit and XY for all 132 balls. Use it for gateware constraints. |
 | `usbc_sfp.kicad_sym` | All other parts. **Generated** by `build_lib.py` from `parts.py`. |
 | `usbc_sfp.pretty/` | Footprints that KiCad doesn't ship, or ships wrong. Generated. |
-| `usbc_sfp.3dshapes/` | STEP models copied from the easyeda2kicad download. Cosmetic only. |
+| `usbc_sfp.3dshapes/` | STEP models. USB-C, SFP+ host connector and cage: generated from the manufacturer drawings by `gen_models.py` (`*_gen.step`, footprint coordinates, mounting plane z = 0, tails in the footprint holes; checked by `tests/test_connector_mech.py`). BGA and oscillator: easyeda2kicad STEP, lifted onto the board by the footprint z offset. |
 | `parts.py` | Part table: LCSC, MPN, datasheet, footprint, the datasheet pin table, and the verification note. |
 | `check_lib.py` | Loads every symbol and footprint through KiCad and checks pin/pad consistency. It must pass. |
 
@@ -96,5 +96,5 @@ EasyEDA data was treated as untrusted and used only as a cross-check.
   Both crystals use the same footprint. Use ABM8-272-T3 (C20625731) unless the Basic-part saving matters.
 - **Not verifiable from the documents:**
   - Whether CO53D6 E/D enables on high or low. The datasheet only says "E/D or N.C.".
-  - The 3D models are from EasyEDA and cosmetic only. No cage model is used, because the EasyEDA STEP renders upside-down.
+  - The EasyEDA 3D models are not used for the edge connectors (USB-C / SFP+ STEPs were mis-oriented, the cage STEP renders upside-down): `gen_models.py` generates them from the drawings. The EasyEDA BGA and oscillator STEPs have their origin above the seating plane (balls 0.2 mm / the whole oscillator 1.0 mm below z = 0); the footprints carry a z offset of 0.2 / 1.0 mm.
   - The Molex USB-C drawing is an LCSC mirror of rev A4 (2018), because molex.com was unreachable from here. The 74441 drawing (rev AC2, 2024) is an RS mirror.

@@ -10,8 +10,9 @@ Stages (each re-run from scratch, nothing is edited by hand):
   6. planes / zones                        pcb/zones.py
   7. low-speed routes                      pcb/octoroute.py -> pcb/octorouted.json (`make route`), pcb/lowspeed.py
   8. finishing                             pcb/finish.py (clean-up, pour islands, GND stitching, teardrops)
+  9. silkscreen                            pcb/silk.yaml, pcb/silk.py (last: reads the finished copper)
 
-  build_pcb.py [--upto STAGE] [--out PATH]
+  build_pcb.py [--upto STAGE] [--out PATH] [--no-silk]
 """
 import argparse
 import sys
@@ -30,7 +31,7 @@ PCB = HW / "opensfp_rev2.kicad_pcb"
 STAGES = ["outline", "footprints", "place", "hs", "fanout", "zones", "lowspeed"]
 
 
-def build(upto="lowspeed", out=PCB, finish=True):
+def build(upto="lowspeed", out=PCB, finish=True, silk=True):
     n = STAGES.index(upto)
     board = pcbnew.NewBoard(str(out))
     outline.setup(board)
@@ -39,8 +40,6 @@ def build(upto="lowspeed", out=PCB, finish=True):
         fps, _ = netimport.populate(board, netimport.export_netlist())
     if n >= 2:
         place.apply(board, fps)
-        import silk
-        silk.apply(board, fps, silk.board_labels)
     if n >= 3:
         import route_hs
         route_hs.apply(board, fps)
@@ -53,6 +52,9 @@ def build(upto="lowspeed", out=PCB, finish=True):
     if n >= 6:
         import lowspeed
         lowspeed.apply(board, fps)
+    if n >= 2 and n < 5 and silk:
+        import silk as silkscreen
+        silkscreen.apply(board)
     pcbnew.SaveBoard(str(out), board)
     outline.patch_stackup(out)
     if n >= 5:
@@ -68,6 +70,9 @@ def build(upto="lowspeed", out=PCB, finish=True):
         if n >= 6 and finish:
             import finish as fin
             fin.apply(board)                    # clean-up, pour islands, GND stitching, teardrops (refills)
+        if silk:
+            import silk as silkscreen
+            silkscreen.apply(board)             # last: silk sees the final pads, vias and parts
         pcbnew.SaveBoard(str(out), board)
         outline.patch_stackup(out)
         if n >= 6 and finish:
@@ -80,5 +85,6 @@ if __name__ == "__main__":
     ap.add_argument("--upto", default="lowspeed", choices=STAGES)
     ap.add_argument("--out", default=str(PCB))
     ap.add_argument("--no-finish", action="store_true", help="skip pcb/finish.py (debugging the router result)")
+    ap.add_argument("--no-silk", action="store_true", help="skip the silkscreen (input for `pcb/silk.py IN OUT`)")
     a = ap.parse_args()
-    print(build(a.upto, Path(a.out), not a.no_finish))
+    print(build(a.upto, Path(a.out), not a.no_finish, not a.no_silk))

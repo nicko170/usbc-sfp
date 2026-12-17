@@ -296,7 +296,7 @@
 	(pad "P14" smd circle (at 3.25 3.25) (size 0.25 0.25) (property pad_prop_bga)
 		(layers "F.Cu" "F.Mask" "F.Paste") (uuid "fc5e375c-546c-59b2-a34c-73f1b949fc59"))
 	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/Gowin_MBGA-132_8x8mm.step"
-		(offset (xyz 0 0 0))
+		(offset (xyz 0 0 0.2))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))
 	)

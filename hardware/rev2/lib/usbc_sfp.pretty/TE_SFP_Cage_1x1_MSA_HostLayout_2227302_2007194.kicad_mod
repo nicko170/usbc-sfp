@@ -42,7 +42,7 @@
 	(fp_rect (start -49.2 -8.63) (end 1.45 8.63) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "88fefd60-4458-5fc3-bf6c-b15e08956b8f"))
 	(fp_text user "${REFERENCE}" (at -24 0 0) (layer "F.Fab") (uuid "ffe0c185-8e45-5031-9149-b6de69605dea")
 		(effects (font (size 1.0 1.0) (thickness 0.150))))
-	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/TE_2007194_cage_gen.wrl"
+	(model "${KIPRJMOD}/lib/usbc_sfp.3dshapes/TE_2007194-1_gen.step"
 		(offset (xyz 0 0 0))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))

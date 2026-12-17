@@ -1,0 +1,148 @@
+# Silkscreen content for the OpenSFP-USB rev2 board (MIT). pcb/silk.py places every item with collision
+# avoidance (mask openings, part bodies, the SFP cage, the board edge, other silk) at the end of the build;
+# nothing on the silk layers is drawn by hand. Coordinates (`near:`) are only search hints in board mm
+# (origin top-left, x right, y down); the placer moves the item to the nearest legal spot.
+#
+# Controller rulings (ledger 2026-12-16): 0.8 mm text, 0.12-0.15 mm stroke; silk_overlap / silk_over_copper are
+# DRC errors; dense decoupling groups get one group label; every refdes also stays on F.Fab (B.Fab for the
+# bottom-side test pads / Tag-Connects).
+
+style:
+  h: 0.8               # label text height (mm)
+  t: 0.13              # stroke
+  frame: 0.12          # group-label box line width
+  dot: 0.4             # pin-1 dot diameter (ink)
+clearance:             # mm, all measured on ink
+  pad: 0.2             # silk to a mask opening (DRU "JLC silk to pad" 0.15 + margin)
+  silk: 0.25           # between two silk items (legibility; DRC itself only forbids overlap)
+  body: 0.1            # silk to another part's body outline (top side: text under a part is invisible)
+  edge: 0.5            # silk to the board edge
+via_cost: 0.6          # placement cost per tented via under a label (allowed, but looks untidy)
+keepout_top: [J502]    # the SFP cage covers its whole footprint: nothing on top silk inside it
+
+title:                 # top side
+  near: [18.0, 21.5]
+  wordmark: OpenSFP-USB          # knockout text = the board's wordmark / logo
+  wordmark_h: 1.4
+  lines: ["rev A  CERN-OHL-S-2.0", "{date}  {hash}"]
+
+edges:                 # edge connectors: big label + filled arrow toward the board edge
+  - {text: "USB-C", ref: J401, refs: "J401", arrow: east, near: [69.0, 11.0], h: 1.2}
+  - {text: "SFP+", ref: J502, refs: "J501/J502", arrow: west, near: [8.0, 18.3], h: 0.9}
+
+# function names printed after the refdes of ICs, oscillators and the like (regulators get their rail from
+# placement.yaml cells / the 0R link automatically). A label falls back to the bare refdes where the long form
+# does not fit.
+names:
+  U1: FPGA
+  U101: VBUS SW
+  U102: AON LDO
+  U201: CFG FLASH
+  U401: USB2 ESD
+  U402: SS ESD
+  U403: SS ESD
+  U501: SFP SW
+  U601: RP2040
+  U602: QSPI FLASH
+  Y301: 125M
+  Y302: 156M25
+  Y303: 25M
+  Y601: 12M
+
+# parts whose refdes go on silk individually (prefix match); everything else is a passive (below)
+refdes_prefixes: [U, Y, L, D, FB]
+refdes_skip: [J501, J502, J401, J601, J602, D701, D702, D703, D704]   # carried by the edge / LED / TC labels
+
+leds:                  # LED column: function from the anode net LED_<FUNC>_A (sheet bringup)
+  net_re: 'LED_(\w+?)_A$'
+
+tagconnect:            # bottom side (pads on B.Cu)
+  J601: {label: "SWD (RP2040)"}
+  J602: {label: "JTAG (FPGA)", pinout: ["1 VREF  2 TMS  3 GND", "4 TCK  5 TDO  6 TDI"]}
+
+# rail-isolation 0R links: found automatically (value 0, nets <RAIL> and <RAIL>_REG); extra links by hand
+links_extra: {R122: VEFUSE}
+links_skip: [R301, R302]
+
+special:               # labels that belong to something a human touches on the bench
+  - {refs: [R301, R302], text: ["R301/R302 L3 LOOP", "R301/R302\nL3 LOOP"], side: top, box: true, near: [45.5, 18.0]}
+  - {refs: [TP301, TP302, TP303, TP304], text: ["LANE3 LOOPBACK"], side: bottom, near: [48.8, 22.6]}
+
+# passives: try an individual refdes first; whatever does not fit legibly is covered by its group's boxed
+# label (text = the uncovered refs, compacted to ranges, + the group name). `only: true` = dense decoupling,
+# never individual refdes. Every regulator cell of placement.yaml (`cells:`) is a group of its own
+# ("<rail> buck" / "<rail> LDO", next to the regulator).
+groups:
+  - {name: "FPGA decoupling", refs: "C124-C163", only: true, near: [62.0, 12.5]}
+  - {name: "SerDes AC / clocks", refs: "C301-C320 R303-R310", only: true, near: [47.0, 1.2]}
+  - {name: "FPGA straps", refs: "R201-R210", near: [61.0, 0.8]}
+  - {name: "flash straps", refs: "R211-R217 C201", near: [33.5, 34.0]}
+  - {name: "VBUS in", refs: "C101-C104", near: [22.0, 34.5]}
+  - {name: "AON", refs: "C105 C106 R114", near: [76.0, 30.0]}
+  - {name: "VEFUSE", refs: "R122 R123", near: [50.5, 29.5]}
+  - {name: "AON pulls / PWR LED", refs: "R107 R508 R602 R603 R608 R609 R701", near: [74.0, 22.8]}
+  - {name: "USB", refs: "C401-C403 R401-R407", near: [72.0, 15.5]}
+  - {name: "SFP power", refs: "C501-C508 R501-R511", near: [24.0, 20.0]}
+  - {name: "RP2040", refs: "C601-C615 R601-R612", near: [68.0, 33.5]}
+  - {name: "LED", refs: "R702-R704"}
+
+# bottom side: one label per test pad. The pad's net name, shortened where listed (the legend explains).
+tp_alias:
+  REFCLK0_ED: CK0_EN
+  REFCLK1_ED: CK1_EN
+  TEST_LANE3_TXC_P: TX+
+  TEST_LANE3_TXC_N: TX-
+  TEST_LANE3_RX_P: RX+
+  TEST_LANE3_RX_N: RX-
+  PWR_PG: PG
+  PWR_EN_AUX: EN_AUX
+  PWR_EN_CORE: EN_CORE
+  PWR_EN_SFP: EN_SFP
+  FPGA_UART_TX: UART_TX
+  FPGA_UART_RX: UART_RX
+  FPGA_IRQ_N: IRQ_N
+  FPGA_DONE: DONE
+  FPGA_READY: READY
+  FPGA_RECONFIG_N: RECONF_N
+  USB_CC1_SENSE: CC1
+  USB_CC2_SENSE: CC2
+  USB_LANE_SEL: LANE_SEL
+  SFP_SDA: SDA
+  SFP_SCL: SCL
+  SFP_MOD_ABS: MOD_ABS
+  SFP_TX_FAULT: TX_FLT
+  SFP_RX_LOS: RX_LOS
+  SFP_TX_DISABLE: TX_DIS
+  SFP_RS0: RS0
+  SFP_RS1: RS1
+  BOOTSEL: BOOTSEL
+  3V3_AON_REG: AON.R
+  3V3_REG: 3V3.R
+  1V8_REG: 1V8.R
+  0V9_CORE_REG: CORE.R
+  1V8_SDS_REG: SDS.R
+  1V8_SDS: 1V8_SDS
+  0V9_AQ_REG: AQ.R
+  0V9_TQ_REG: TQ.R
+  1V2_REG: 1V2.R
+  3V3_SFP_T: SFP_T
+  3V3_SFP_R: SFP_R
+
+legend:                # bottom side bring-up table: rail, nominal voltage (from the board's own parts), TPs
+  near: [20.0, 22.0]
+  title: "OpenSFP-USB rev A  BRING-UP"
+  # vout: fixed volts, or [vref, top resistor, bottom resistor] read from the board (value field)
+  rails:
+    - {rail: VBUS, vout: 5.0}
+    - {rail: 3V3_AON, vout: 3.3}
+    - {rail: 3V3, vout: [0.6, R101, R102]}
+    - {rail: 1V8, vout: [0.6, R103, R104]}
+    - {rail: 0V9_CORE, vout: [0.6, R105, R106]}
+    - {rail: 1V8_SDS, vout: 1.8}
+    - {rail: 0V9_AQ, vout: [0.55, R110, R111]}
+    - {rail: 0V9_TQ, vout: [0.55, R124, R125]}
+    - {rail: 1V2, vout: [0.55, R112, R113]}
+    - {rail: 3V3_SFP, vout: 3.3}
+  notes:
+    - "x.R = regulator side of the 0R link"
+    - "BOOT: short BOOTSEL-GND, power up"

@@ -502,12 +502,13 @@ def main():
     # EasyEDA pads onto our pads (max residual: USB-C 0.025 mm, SFP conn 0.05 mm).
     # KiCad 3D frame has y up: offset_y = -footprint_dy, rot_z = -footprint_rotation.
     ee_models = {  # footprint: (easyeda step, local name, offset, rotation)
-        P.FP_OSC: ("OSC-SMD_6P-L5.0-W3.2-P1.27.step", "HCI_CO53D6_5.0x3.2mm.step", (0, 0, 0), (0, 0, 0)),
+        # z offsets lift the EasyEDA geometry onto the board top: the oscillator STEP spans z -1.0..0 (it
+        # rendered inside the board) and the BGA STEP has its balls at z -0.2..0
+        # (tests/test_connector_mech.py::test_no_3d_model_below_the_board_surface)
+        P.FP_OSC: ("OSC-SMD_6P-L5.0-W3.2-P1.27.step", "HCI_CO53D6_5.0x3.2mm.step", (0, 0, 1.0), (0, 0, 0)),
         P.FP_BGA: ("CSBGA-132_L8.0-W8.0-P0.50-TL_GW1N-2K-MG132X1.step", "Gowin_MBGA-132_8x8mm.step",
-                   (0, 0, 0), (0, 0, 0)),
-        P.FP_USBC: ("USB-C-SMD_TYPE-C-USB-18.step", "Molex_105450-0101.step", (0, 0.33, 0), (0, 0, 0)),
-        P.FP_SFP: ("SPF-SMD_744410001-1.step", "Molex_74441-0010.step", (-6.2, 0, 0), (0, 0, -90)),
-        # no cage model: EasyEDA's C589577 STEP (TH_HC-SFP-01L) renders upside-down / below the board
+                   (0, 0, 0.2), (0, 0, 0)),
+        # USB-C / SFP connector / cage: generated from the drawings (gen_models.py), not EasyEDA
     }
     for fpn, (src, dst, off, rot) in ee_models.items():
         if a.easyeda_dir:
@@ -518,16 +519,16 @@ def main():
             models[fpn] = (f"{MODEL_VAR}/{dst}", off, rot)
     models[P.FP_DQA] = ("${KICAD9_3DMODEL_DIR}/Package_SON.3dshapes/USON-10_2.5x1.0mm_P0.5mm.step",
                         (0, 0, 0), (0, 0, 0))
-    # edge parts: generated models drawn in footprint coordinates (gen_models.py) -- the EasyEDA
-    # USB-C/SFP STEPs looked reversed in the 3D viewer and no correct cage model exists (2026-12-16)
+    # edge parts: STEP models generated from the manufacturer drawings in footprint coordinates
+    # (gen_models.py; offset 0, rotation 0) -- one file for kicad-cli render, the STEP / GLB export and the
+    # web viewer.  tests/test_connector_mech.py checks them against the footprints and the board edge.
     import gen_models
     gen_models.OUT = shapes
     gen_models.main()
-    models[P.FP_USBC] = (f"{MODEL_VAR}/Molex_105450-0101_gen.wrl", (0, 0, 0), (0, 0, 0))
-    models[P.FP_SFP] = (f"{MODEL_VAR}/Molex_74441-0010_gen.wrl", (0, 0, 0), (0, 0, 0))
-    models[P.FP_CAGE] = (f"{MODEL_VAR}/TE_2007194_cage_gen.wrl", (0, 0, 0), (0, 0, 0))
+    for fpn, key in ((P.FP_USBC, "usbc"), (P.FP_SFP, "sfp"), (P.FP_CAGE, "cage")):
+        models[fpn] = (f"{MODEL_VAR}/{gen_models.MODELS[key]().name}.step", (0, 0, 0), (0, 0, 0))
     # USB-C: KiCad's stock footprint is correct (checked against Molex SD-105450-001) but KiCad
-    # ships no 3D model for it, so copy it verbatim and attach the EasyEDA model.
+    # ships no 3D model for it, so copy it verbatim and attach the generated model.
     usbc = open(os.path.join(KICAD_FP, "Connector_USB.pretty", P.FP_USBC + ".kicad_mod")).read()
     usbc = re.sub(r'\n\t\(model ".*?\n\t\)', "", usbc, flags=re.S)
     if P.FP_USBC in models:
@@ -541,7 +542,10 @@ def main():
     bga = os.path.join(pretty, P.FP_BGA + ".kicad_mod")
     if os.path.isfile(bga) and P.FP_BGA in models:
         t = open(bga).read()
-        open(bga, "w").write(re.sub(r'\(model "[^"]*"', f'(model "{models[P.FP_BGA][0]}"', t))
+        t = re.sub(r'\(model "[^"]*"', f'(model "{models[P.FP_BGA][0]}"', t)
+        o = models[P.FP_BGA][1]
+        t = re.sub(r'(\(model "[^"]*"\s*\(offset\s*\(xyz) [^)]*\)', rf'\1 {f(o[0])} {f(o[1])} {f(o[2])})', t)
+        open(bga, "w").write(t)
     for gen, ref, val in ((fp_oscillator, (0, -2.6), (0, 2.6)), (fp_dqa, (0, -2.1), (0, 2.1)),
                           (fp_sfp_connector, (-6.2, -7.3), (-6.2, 7.3)), (fp_cage, (-24, -10.5), (-24, 10.5)),
                           (fp_sx3m, (0, -2.1), (0, 2.1)), (fp_ddc6, (0, -2.4), (0, 2.4)),
