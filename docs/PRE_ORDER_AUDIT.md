@@ -10,7 +10,7 @@ A fresh reviewer, who has not seen the design discussion, audits `release/rev-a/
 | 4 | Every regulator feedback divider gives target rail within 2 % | Recompute from the datasheet Vref | |
 | 5 | Decoupling vs Gowin hardware design guide and the GW5ART-15 dev-kit schematic | Vendor documents | |
 | 6 | Power sequencing matches C3 and UG984 section 2.3 | Schematic enables + `fpga_ctrl.c` | |
-| 7 | USB-C pinout both rows; lane0 = CC1 orientation, lane1 = CC2; TX AC caps 220 nF on the device side | Molex 105450 drawing, Type-C spec | |
+| 7 | USB-C pinout both rows; lane0 = CC1 orientation, lane1 = CC2; SuperSpeed TX AC-coupling caps on the device side within the USB 3.2 limits, 75-265 nF (C_AC_COUPLING, USB 3.2 Rev 1.0 chapter 6 transmitter electrical parameters; the board uses 100 nF, C301-C304, which is valid - an earlier draft of this item wrongly asked for 220 nF) | Molex 105450 drawing, Type-C spec, USB 3.2 spec | |
 | 8 | SFP+ 20-pin assignment; TD AC coupling on host side; VccT/VccR filters; pull-ups on MOD_ABS, TX_FAULT, RX_LOS, SDA, SCL | SFF-8431 host connector table | |
 | 9 | REFCLK0/1 frequencies, LVDS termination, oscillator enable polarity (lib README flagged it unverified) | Oscillator datasheets | |
 | 10 | CPL rotations and polarity (diodes, LEDs, ICs, BGA pin 1) | JLC preview after mock upload without ordering, else rendered overlay | |

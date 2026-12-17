@@ -12,10 +12,25 @@ SETTINGS = {
     "layers": 6, "dimensions_mm": [80.0, 42.0], "thickness_mm": 1.6, "stackup": impedance.STACKUP["name"],
     "impedance_control": True, "finish": "ENIG", "outer_copper_oz": 1, "inner_copper_oz": 0.5,
     "via_in_pad": True, "via_process": "POFV (epoxy filled + capped; JLC default and free on 6-layer)",
-    "min_via_mm": [0.15, 0.25], "min_track_space_mm": [0.09, 0.09], "soldermask": "green",
-    "silkscreen": "white", "qty": 5, "assembly": "JLC Economic PCBA", "assembly_side": "top",
-    "xray": True, "tht_hand_solder": ["J502 SFP+ cage tails", "J401 USB-C shell tabs"],
+    "min_via_mm": [0.15, 0.25],
+    # measured on the routed board (DRC probe, 2026-12-17): tracks >= 0.09 mm everywhere; copper-to-copper >= 0.09 mm
+    # outside the GW5AT ball field, 0.075 mm (3 mil) and 0.125 mm via-hole-to-copper inside its fan-out area
+    "min_track_mm": 0.09,
+    "min_space_mm": {"outside_bga_fanout": 0.09, "bga_fanout": 0.075},
+    "min_via_hole_to_copper_mm": {"outside_bga_fanout": 0.2, "bga_fanout": 0.125},
+    "track_space_note": "JLC multilayer capability 0.09/0.09 mm (3.5 mil); JLC allows 3 mil (0.075 mm) in BGA "
+                        "fan-outs (https://jlcpcb.com/capabilities/pcb-capabilities) - the 0.5 mm-pitch MBGA-132 "
+                        "fan-out uses it; select 3/3 mil or confirm with JLC engineering if the form asks",
+    "soldermask": "green", "silkscreen": "white", "qty": 5, "assembly": "JLC Economic PCBA",
+    "assembly_side": "top", "xray": True, "tht_hand_solder": ["J502 SFP+ cage tails", "J401 USB-C shell tabs"],
     "confirm_parts_placement": True,
+    # pasted into the JLC order remark field (pre-order audit S2)
+    "order_remarks": [
+        "J502 SFP cage (C5334085) is through-hole and not in the JLC library: place by hand, open end at the x=0 "
+        "board edge, solder all 20 tails. Its CPL point is the cage body centre (footprint F.Fab outline), "
+        "not the footprint origin (a rear EMI pin).",
+        "J401 USB-C: solder the four shell slot tabs.",
+    ],
 }
 
 
@@ -34,6 +49,9 @@ def main():
     lines += ["- Drill: Excellon, PTH and NPTH in separate files, mm, absolute origin; drill map included.",
               "- Assembly: single-sided (top) Economic PCBA; X-ray for U1 (BGA) and the leadless parts; "
               "J502 (SFP+ cage) and the J401 shell tabs are through-hole (hand-soldered).",
+              "- Minimum track / space: 0.09 / 0.09 mm; 0.075 mm (3 mil) space and 0.125 mm via hole to copper "
+              "inside the BGA fan-out (JLC: '3 mil is acceptable in BGA fan-outs').",
+              "- Order remarks (paste into the JLC remark field):"] + [f"  - {r}" for r in SETTINGS["order_remarks"]] + [
               "- CPL origin = board bottom-left corner; rotations corrected to JLC's footprints "
               "(scripts/jlc_rotations.csv). Confirm parts placement in the JLC DFM viewer before paying."]
     (fab / "README.md").write_text("\n".join(lines) + "\n")

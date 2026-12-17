@@ -103,7 +103,13 @@ def main(argv=None):
     with open(os.path.join(out, "ORDER_SETTINGS.md"), "w") as f:
         f.write("# JLC order settings (from hardware/rev2/fab/order_settings.json)\n\n")
         for k, v in s.items():
+            if k == "order_remarks":
+                continue
             f.write(f"- {k}: {v}\n")
+        if s.get("order_remarks"):
+            f.write("\n## Order remarks (paste into the JLC order remark field)\n\n")
+            for r in s["order_remarks"]:
+                f.write(f"- {r}\n")
         f.write("\nOWNER-GATED: this pack is not an order. Place the order yourself after re-running the stock check.\n")
     commit = sh("git", "-C", root, "rev-parse", "HEAD")
     tv = tool_versions(root)

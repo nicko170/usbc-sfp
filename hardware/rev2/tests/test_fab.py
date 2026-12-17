@@ -26,7 +26,8 @@ def _rows(p):
 
 def test_every_bom_line_has_lcsc(fab):
     rows = _rows(fab / "bom_jlc.csv")
-    assert rows and all(r["LCSC"].startswith("C") for r in rows)
+    assert rows and list(rows[0])[-1] == "LCSC Part #"           # JLC BOM template header
+    assert all(r["LCSC Part #"].startswith("C") for r in rows)
     refs = {d for r in rows for d in r["Designator"].split(",")}
     assert not any(r.startswith("TP") for r in refs)
 
@@ -50,6 +51,61 @@ def test_cpl_rotation_table_complete(fab):
         # worst pad-centre residual between our land pattern (rotated) and JLC's: well under the smallest
         # pitch involved, so the quarter-turn is unambiguous
         assert float(r["residual_mm"]) <= 0.35, (ref, r["footprint"], r["residual_mm"])
+
+
+def _cpl_xy(row):
+    return float(row["Mid X"].removesuffix("mm")), float(row["Mid Y"].removesuffix("mm"))
+
+
+def test_diode_led_cpl_polarity(fab):
+    """Pre-order audit B1: every diode / LED is placed by JLC with its cathode on our cathode pad. Independent of
+    the rotation table: JLC's own footprint and symbol for the C-number (EasyEDA data, stored in
+    tests/fixtures/easyeda/, fetched 2026-12-17) are placed the way JLC does it (EasyEDA footprint at 0 deg,
+    turned counter-clockwise by the CPL rotation about its origin at Mid X / Mid Y, y up), and its cathode and
+    anode pads must land on the pads that carry our schematic K / A pins."""
+    import json
+    import math
+    import pcbnew
+    import jlc_bom_cpl
+    import jlc_rotations as jr
+    from pcbgeom import to_board
+    cpl = {r["Designator"]: r for r in _rows(fab / "cpl_jlc.csv")}
+    board = pcbnew.LoadBoard(str(HW / "opensfp_rev2.kicad_pcb"))
+    checked = []
+    for ref, c in sorted(jlc_bom_cpl.placed().items()):
+        if not ref.startswith("D"):
+            continue
+        doc = json.loads((HW / "tests" / "fixtures" / "easyeda" / f"{c['fields']['LCSC']}.json").read_text())
+        pads, _ = jr.easyeda_pads(doc)
+        eroles = jr.easyeda_pin_roles(doc)
+        kroles = jr.kicad_pin_roles(ref)
+        assert sorted(eroles.values()) == ["A", "K"] and sorted(kroles.values()) == ["A", "K"], ref
+        rot = math.radians(float(cpl[ref]["Rotation"]))
+        mx, my = _cpl_xy(cpl[ref])
+        fp = board.FindFootprintByReference(ref)
+        for role in ("K", "A"):
+            en = next(n for n, r in eroles.items() if r == role)
+            ex, ey = next((x, -y) for n, x, y in pads if n == en)          # EasyEDA frame, y up
+            jx = mx + ex * math.cos(rot) - ey * math.sin(rot)
+            jy = my + ex * math.sin(rot) + ey * math.cos(rot)
+            kn = next(n for n, r in kroles.items() if r == role)
+            kx, ky = to_board(next(p for p in fp.Pads() if p.GetNumber() == kn).GetPosition())
+            ky = jlc_bom_cpl.BOARD_H - ky
+            assert math.hypot(jx - kx, jy - ky) < 0.3, (ref, role, (round(jx, 2), round(jy, 2)), (kx, ky))
+        checked.append(ref)
+    assert {"D101", "D401", "D402", "D403", "D701", "D702", "D703", "D704"} <= set(checked)
+
+
+def test_hand_placed_cage_cpl_point_is_body_centre(fab):
+    """J502 (THT, not in JLC's library): CPL point = cage body centre from the footprint's F.Fab outline, not the
+    footprint origin (a rear EMI pin); the order remark says so"""
+    import json
+    x, y = _cpl_xy(next(r for r in _rows(fab / "cpl_jlc.csv") if r["Designator"] == "J502"))
+    assert abs(x - 17.25) < 0.05 and abs(y - (42.0 - 8.45)) < 0.05, (x, y)
+    s = json.loads((fab / "order_settings.json").read_text())
+    rem = " ".join(s["order_remarks"])
+    assert "J502" in rem and "20 tails" in rem and "x=0" in rem and "body centre" in rem
+    assert "J401" in rem and "shell" in rem
 
 
 def test_pin1_marks_present():

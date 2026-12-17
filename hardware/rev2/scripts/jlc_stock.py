@@ -68,8 +68,9 @@ class Row:
 
 def read_bom(bom):
     rows = list(csv.DictReader(open(bom)))
-    return [dict(lcsc=r["LCSC"], comment=r["Comment"], count=len(r["Designator"].split(","))) for r in rows
-            if r.get("LCSC")]
+    # JLC's template header is "LCSC Part #"; older BOMs used "LCSC"
+    key = lambda r: r.get("LCSC Part #") or r.get("LCSC")
+    return [dict(lcsc=key(r), comment=r["Comment"], count=len(r["Designator"].split(","))) for r in rows if key(r)]
 
 
 def check_bom(bom, qty, fetch=lookup, out=HW / "generated" / "stock_report.csv", delay=0.5):

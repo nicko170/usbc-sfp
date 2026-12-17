@@ -74,3 +74,9 @@
 (rule "lane-3 loopback U-turn"
 	(condition "A.NetName == '/fpga_serdes_clk/TEST_LANE3_RX_P' && B.NetName == '/fpga_serdes_clk/TEST_LANE3_RX_N'")
 	(constraint clearance (min 0.09mm)))
+
+# JLC silkscreen legibility (owner silk pass 2026-12-17): text >= 0.8 mm high with a >= 0.15 mm stroke
+(rule "JLC silk text"
+	(condition "A.Layer == 'F.Silkscreen' || A.Layer == 'B.Silkscreen'")
+	(constraint text_height (min 0.8mm))
+	(constraint text_thickness (min 0.15mm)))
