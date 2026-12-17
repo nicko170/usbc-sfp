@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """JLC BOM (and, from Task 18, CPL) generated from the KiCad project (MIT).
 
-BOM columns: Comment,Designator,Footprint,LCSC (JLC "BOM file" template). DNP parts, test points,
+BOM columns: Comment,Designator,Footprint,LCSC Part # (JLC "BOM file" upload template: JLC matches parts on the
+column header "LCSC Part #"; a bare "LCSC" column is not recognised). DNP parts, test points,
 the Tag-Connect footprint and mechanical parts (no LCSC) are excluded.
 """
 import csv
@@ -17,6 +18,7 @@ from kinetlist import read_components  # noqa: E402
 FAB = HW / "fab"                      # ledger ruling: fab outputs in hardware/rev2/fab/
 PCB = HW / "opensfp_rev2.kicad_pcb"
 ROT_CSV = HW / "scripts" / "jlc_rotations.csv"
+BOM_LCSC = "LCSC Part #"              # JLC BOM template header for the LCSC part number
 BOARD_H = 42.0
 # leadless / hidden-joint packages JLC X-rays (assembly price page: "BGA, QFN, and other leadless packages")
 XRAY_FOOTPRINT_KEYS = ("MBGA", "QFN", "USON", "Oscillator_SMD", "Crystal_SMD")
@@ -44,8 +46,8 @@ def bom_rows(comps=None):
     groups = {}
     for ref, c in placed(comps).items():
         key = (c["fields"]["LCSC"], c["footprint"])
-        g = groups.setdefault(key, dict(Comment=c["value"], Designator=[], Footprint=c["footprint"].split(":")[-1],
-                                        LCSC=c["fields"]["LCSC"]))
+        g = groups.setdefault(key, {"Comment": c["value"], "Designator": [], "Footprint": c["footprint"].split(":")[-1],
+                                    BOM_LCSC: c["fields"]["LCSC"]})
         g["Designator"].append(ref)
     out = []
     for g in sorted(groups.values(), key=lambda g: g["Designator"][0]):
@@ -58,7 +60,7 @@ def bom_rows(comps=None):
 def write_bom(path=FAB / "bom_jlc.csv"):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as fh:
-        w = csv.DictWriter(fh, ["Comment", "Designator", "Footprint", "LCSC"])
+        w = csv.DictWriter(fh, ["Comment", "Designator", "Footprint", BOM_LCSC])
         w.writeheader()
         w.writerows(bom_rows())
     return path

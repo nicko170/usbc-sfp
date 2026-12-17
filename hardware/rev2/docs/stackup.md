@@ -5,7 +5,7 @@ item 2 "JLC06161H-3313"), accessed 2026-12-16. Outer copper 1 oz, inner 0.5 oz.
 
 | Layer | KiCad | Use | Material | Thickness (mm) | Er |
 |---|---|---|---|---|---|
-| L1 | F.Cu | signal (all HS pairs) | copper | 0.035 | |
+| L1 | F.Cu | signal (HS pairs, part) | copper | 0.035 | |
 | | | | prepreg 3313 x1 | 0.0994 | 4.1 |
 | L2 | In1.Cu | GND (solid) | copper | 0.0152 | |
 | | | | core | 0.55 | 4.6 |
@@ -15,7 +15,7 @@ item 2 "JLC06161H-3313"), accessed 2026-12-16. Outer copper 1 oz, inner 0.5 oz.
 | | | | core | 0.55 | 4.6 |
 | L5 | In4.Cu | GND (solid) | copper | 0.0152 | |
 | | | | prepreg 3313 x1 | 0.0994 | 4.1 |
-| L6 | B.Cu | signal + GND fill | copper | 0.035 | |
+| L6 | B.Cu | signal (HS pairs, part) + GND fill | copper | 0.035 | |
 
 Dielectric constants from the same page: prepreg 7628 4.4, 3313 4.1, 1080 3.91, 2116 4.16; core 4.6.
 Solder mask (page and calculator config): C1 (above substrate) 1.0 mil, C2 (above trace) 0.6 mil,
@@ -43,5 +43,11 @@ The independent Wadell closed form has no mask term; it is checked against the u
 result for the same geometry (tests/test_impedance.py), and the mask factor (0.92–0.93) is checked to be
 plausible.
 
-All HS pairs run on L1 referenced to the solid L2 GND. Reproduce with
-`python3 -I scripts/jlc_impedance.py 0.14 0.15` (prints W, S, Z).
+The HS pairs are not all on L1: they run on both outer layers, L1 over the solid L2 GND and L6 over the solid
+L5 GND. The two microstrips are the same structure (1 oz outer copper on one 3313 prepreg, H = 0.0994 mm, to a
+solid GND plane), so the same W / S and the calculator results above apply to both. Measured on the routed board
+(2026-12-17, pair track length per layer): USB SS, SFP TD/RD and the lane-3 test pairs 124 mm on L1 and 158 mm
+on L6 - more than half on L6 (e.g. USB_SS_B_RX 15.5 mm L1 / 40.7 mm L6, SFP_TD 5.0 / 21.6 mm). Exceptions, not
+covered by the microstrip numbers above: REFCLK1 runs 38.5 mm on L3 (In2.Cu, stripline between L2 GND and the
+L4 power/GND layer) and 6.0 mm on L4; USB 2.0 D+/D- (90 ohm, a few MHz edge content) uses L3/L4 and L6. Reproduce
+the impedance with `python3 -I scripts/jlc_impedance.py 0.14 0.15` (prints W, S, Z).
