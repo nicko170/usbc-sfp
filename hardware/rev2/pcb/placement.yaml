@@ -150,8 +150,8 @@ parts:
   TP723: [19.5, 27.75, 0.0, B]   # PWR_EN_AUX
   TP724: [55.0, 29.5, 0.0, B]   # PWR_EN_CORE
   TP725: [28.25, 23.25, 0.0, B]   # PWR_EN_SFP
-  TP726: [46.25, 6.5, 0.0, B]   # FPGA_UART_TX
-  TP727: [68.25, 34.75, 0.0, B]   # FPGA_UART_RX
+  TP726: [68.0, 34.5, 0.0, B]   # FPGA_UART_TX
+  TP727: [37.25, 31.25, 0.0, B]   # FPGA_UART_RX
   TP728: [39.5, 30.75, 0.0, B]   # FPGA_IRQ_N
   TP729: [75.25, 35.25, 0.0, B]   # USB_CC1_SENSE
   TP730: [72.75, 19.0, 0.0, B]   # USB_CC2_SENSE
@@ -164,9 +164,9 @@ parts:
   TP737: [33.0, 5.5, 0.0, B]   # SFP_TX_DISABLE
   TP738: [29.75, 18.75, 0.0, B]   # SFP_RS0
   TP739: [69.75, 39.0, 0.0, B]   # SFP_RS1
-  TP740: [53.75, 4.0, 0.0, B]   # FPGA_DONE
+  TP740: [55.75, 6.75, 0.0, B]   # FPGA_DONE
   TP741: [33.25, 30.75, 0.0, B]   # FPGA_READY
-  TP742: [56.5, 19.5, 0.0, B]   # FPGA_RECONFIG_N
+  TP742: [53.25, 4.0, 0.0, B]   # FPGA_RECONFIG_N
   TP743: [1.5, 21.0, 0.0, B]   # GND
   TP744: [60.5, 26.0, 0.0, B]   # GND
   TP745: [71.0, 35.5, 0.0, B]   # GND

@@ -62,6 +62,8 @@ def _clean_net(segs, vias, pads, zones, protect_locked):
                     return True
                 if any(L in pl and x0 - hw <= p[0] <= x1 + hw and y0 - hw <= p[1] <= y1 + hw for (x0, y0, x1, y1, pl) in pads):
                     return True
+                if any(zl == L and contains(p) for (zl, contains) in zones):      # ends in a plane / pour of its net
+                    return True
                 return any(_proj(p, o[0], o[1])[0] <= o[3] + TOL for o in others)
             for k, (end, keep) in enumerate(((a, b), (b, a))):
                 if connected(end):

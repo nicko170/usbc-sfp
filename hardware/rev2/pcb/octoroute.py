@@ -144,7 +144,7 @@ class Board:
                         r -= MARGIN + 0.005        # the lane between two 0.5 mm-pitch vias is exactly on the raster
                     for l in range(NL):
                         self._seg(self.base[k][l], p, p, r, n)
-                self._seg(self.vbase, p, p, pr + c + VIA_D / 2, n)
+                self._seg(self.vbase, p, p, max(pr + c + VIA_D / 2, hr + HOLE_TRK + VIA_D / 2, pr + HOLE_TRK + VIA_DRILL / 2), n)
                 self._seg(hole, p, p, hr + HOLE_HOLE + VIA_DRILL / 2, 1)
                 self.vhole[cell(*p)[1], cell(*p)[0]] = 2
                 continue
@@ -171,7 +171,7 @@ class Board:
                     for l in layers:
                         self._rect(self.base[k][l], x0, y0, x1, y1, (PTH_TRK if tht else c) + w / 2, n)
                 if tht or p.IsOnLayer(pcbnew.F_Cu) or p.IsOnLayer(pcbnew.B_Cu):
-                    self._rect(self.vbase, x0, y0, x1, y1, (PTH_TRK if tht else c) + VIA_D / 2, n)
+                    self._rect(self.vbase, x0, y0, x1, y1, max((PTH_TRK if tht else c) + VIA_D / 2, HOLE_TRK + VIA_DRILL / 2), n)
                 if tht:
                     q = to_board(p.GetPosition())
                     hr = max(pcbnew.ToMM(p.GetDrillSize().x), pcbnew.ToMM(p.GetDrillSize().y)) / 2
@@ -420,7 +420,7 @@ class Router:
             for k, wk in CLASSES.items():
                 for l in range(NL):
                     self.B._seg(self.dyn[k][l], q, q, max(VIA_D / 2 + CLR, VIA_DRILL / 2 + HOLE_TRK) + wk / 2, n)
-            self.B._seg(self.vdyn, q, q, VIA_D + CLR, n)
+            self.B._seg(self.vdyn, q, q, VIA_D / 2 + max(CLR + VIA_D / 2, HOLE_TRK + VIA_DRILL / 2), n)
             h32 = np.zeros((NY, NX), np.int32)
             self.B._seg(h32, q, q, VIA_DRILL + HOLE_HOLE, 1)
             self.hdyn[h32 > 0] = 1
@@ -528,7 +528,8 @@ class Router:
         paths, vias, cur = [], [], []
         for i, (l, x, y) in enumerate(path):
             if l == -1:
-                vias.append((x * G, y * G))
+                if self.B.vhole[y, x] != 2:          # an existing via of the net already drops into the plane here
+                    vias.append((x * G, y * G))
                 break
             if cur and cur[0] != l:
                 if len(cur[1]) > 1:
@@ -868,11 +869,27 @@ def apply(board, path=OUT):
     data = json.loads(Path(path).read_text())
     if data["signature"] != signature(board):
         raise RuntimeError(f"{path} was routed for a different board: run `make route`")
+    # the ball grid (and anything placed on it) sits 0.05 mm off the router's raster: a path that starts on a
+    # fan-out via or escape end gets a link to its exact centre, so the join does not depend on the via staying
+    anchors = {}
+    for t in board.GetTracks():
+        if t.GetClass() == "PCB_VIA":
+            anchors.setdefault(t.GetNetname(), []).append((None, to_board(t.GetPosition())))
+        elif t.IsLocked():
+            anchors.setdefault(t.GetNetname(), []).extend([(t.GetLayerName(), to_board(t.GetStart())),
+                                                           (t.GetLayerName(), to_board(t.GetEnd()))])
     n = 0
     for net, rs in data["nets"].items():
         for r in rs:
             for layer, pts in r["tracks"]:
-                track(board, net, layer, [tuple(p) for p in pts], r["width"])
+                pts = [tuple(p) for p in pts]
+                for end in (0, -1):
+                    q = pts[end]
+                    near = [a for ly, a in anchors.get(net, ()) if ly in (None, layer) and 1e-3 < math.hypot(a[0] - q[0], a[1] - q[1]) < 0.08]
+                    if near:
+                        a = min(near, key=lambda a: math.hypot(a[0] - q[0], a[1] - q[1]))
+                        pts = [a] + pts if end == 0 else pts + [a]
+                track(board, net, layer, pts, r["width"])
                 n += 1
             for q in r["vias"]:
                 via(board, net, q[0], q[1], d=VIA_D, drill=VIA_DRILL)

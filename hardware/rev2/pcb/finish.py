@@ -246,7 +246,7 @@ def apply(board):
     import cleanup
     import route_hs
     hs = route_hs.hs_nets(board)
-    report = {"cleanup": cleanup.apply(board, protect=route_hs.locked_nets(board))}
+    report = {"cleanup": cleanup.apply(board, protect=hs)}       # unused ends of the hand-made escapes are trimmed too
     fill(board)
     report["trimmed"] = trim_islands(board)
     report["stitch"] = stitch(board)
