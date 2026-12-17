@@ -121,7 +121,7 @@ The `_60k` and `_138k` variants are for the other devices. The converter needs a
 
 - **Lanes:**
   - **Q0 lanes 0–1:** USB 3.2 Gen2, 10.0 Gb/s, **CPLL**, **REFCLK0 = 125 MHz**, 20-bit PMA, 1:4 gear (80-bit fabric).
-  - **Q0 lane 2:** 10GBASE-R, 10.3125 Gb/s, **CPLL**, **REFCLK1 = 156.25 MHz**, 16-bit PMA, 1:4 gear (64-bit fabric).
+  - **Q0 lane 2:** 10GBASE-R, 10.3125 Gb/s, **CPLL**, REFCLK1 = 156.25 MHz *(historical: this was the first tool-gate experiment; the shipped rev A quad config `fpga/gowin_serdes/rev2_quad.csr` runs lane 2 from the 125 MHz REFCLK0, and REFCLK1 is not connected on the board)*, 16-bit PMA, 1:4 gear (64-bit fabric).
   - **Lane 3:** off.
 - **Files:**
   - `gen_quad_toml.py` builds the TOML from `base_gw5at15_q0.toml`, a usb3_pipe 1.9.12-schema GW5AT-15 TOML (BSD-2).

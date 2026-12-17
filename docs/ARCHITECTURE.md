@@ -18,7 +18,7 @@ Orientation needs no mux: each Type-C pair goes to its own lane, and the gatewar
 
 ## Clocking
 
-Two LVDS oscillators. REFCLK0 125 MHz drives the USB lanes at 5.0 Gbps. REFCLK1 156.25 MHz drives lane 2 at 10.3125 Gbps. A 25 MHz LVCMOS oscillator feeds the fabric PLL.
+One 125 MHz LVDS oscillator on REFCLK0 drives every GTR12 lane: the USB lanes at 5.0 Gbps (QPLL0) and lane 2 at 10.3125 Gbps (lane CPLL, ×82.5 from 125 MHz, as LiteEth's GW5 10GBASE-R does). REFCLK1 (C10/B10) is unused and left unconnected; the 156.25 MHz option was removed in rev A to meet JLC's inner-layer clearance rule under the BGA. A 25 MHz LVCMOS oscillator feeds the fabric PLL.
 
 ## Power (estimate)
 
