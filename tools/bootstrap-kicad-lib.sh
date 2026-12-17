@@ -18,7 +18,7 @@
 # Routing toolchain (Plan 02 Task 15), installed into third_party/ (gitignored) and pinned by sha256:
 #   Java 25 JRE : Eclipse Temurin 25.0.5.1+2 (sha256 = Adoptium API checksum, 2026-12-16)
 #   Freerouting : v2.6.0 jar (GitHub release asset; sha256 recorded here 2026-12-16). Optional: the build routes
-#                 the low-speed nets with hardware/rev2/pcb/gridroute.py; freeroute.sh is kept for comparison.
+#                 the low-speed nets with hardware/rev2/pcb/octoroute.py; freeroute.sh is kept for comparison.
 # Run only this part with:  tools/bootstrap-kicad-lib.sh --routing-tools
 set -euo pipefail
 

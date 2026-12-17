@@ -19,7 +19,7 @@ if [ -f "$ZIP" ]; then
     mkdir -p "$OUT/gerbers"
     edge="$(ls "$G"/*Edge_Cuts.gm1)"
     drills="$(ls "$G"/*.drl)"
-    for f in "$G"/*.g?? "$G"/*.gt? "$G"/*.gb?; do
+    for f in "$G"/*.g?? "$G"/*.gt? "$G"/*.gb? "$G"/*.g[0-9]; do
         [ -f "$f" ] || continue
         case "$f" in *Edge_Cuts.gm1|*-drl_map.*) continue;; esac
         n="$(basename "$f")"; n="${n#opensfp_rev2-}"; n="${n%.*}"
