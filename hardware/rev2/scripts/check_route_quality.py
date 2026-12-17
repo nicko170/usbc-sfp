@@ -2,7 +2,8 @@
 """Routing-quality checks independent of the router (MIT); geometry from the saved .kicad_pcb only.
 
   angles()    every track segment lies at 0 / 45 / 90 degrees (tolerance 0.5 degree; segments shorter than
-              0.08 mm are joints, not directions), and no two segments of a net meet at an acute angle
+              0.08 mm are joints, not directions), and no two segments of a net meet in an acute corner (a 45-degree
+              branch off a straight trunk is a T-junction, not a corner)
   detours()   per low-speed net: routed length / half-perimeter of its pads' bounding box (a lower bound of
               the rectilinear Steiner tree for 2-3 pads, an estimate above that)
   islands()   connected copper areas of each GND pour (filled polygons): count and the smallest area
@@ -59,9 +60,15 @@ def acute(board):
         ends[(t.GetNetCode(), t.GetLayer(), e.x, e.y)].append((s.x - e.x, s.y - e.y))
     bad = []
     for (net, layer, x, y), vs in ends.items():
+        def cos(a, b):
+            return (a[0] * b[0] + a[1] * b[1]) / (math.hypot(*a) * math.hypot(*b))
+        # a branch leaving a straight trunk (T-junction: the trunk is broken at the joint so that every junction
+        # is end-to-end) is not a corner: only joints without a straight-through pair are judged
+        if any(cos(vs[i], vs[j]) < -0.999 for i in range(len(vs)) for j in range(i)):
+            continue
         for i in range(len(vs)):
             for j in range(i):
-                c = (vs[i][0] * vs[j][0] + vs[i][1] * vs[j][1]) / (math.hypot(*vs[i]) * math.hypot(*vs[j]))
+                c = cos(vs[i], vs[j])
                 if 0.05 < c < 0.999:        # between 0 and 90 degrees apart (a doubled-back stub is caught by DRC)
                     bad.append((net, pcbnew.LayerName(layer), round(_mm(x) - 100, 2), round(_mm(y) - 100, 2)))
     return bad

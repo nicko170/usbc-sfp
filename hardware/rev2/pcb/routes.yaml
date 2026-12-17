@@ -65,7 +65,7 @@ pairs:
       - {layer: B.Cu, p: [[51.75, 9.805]], n: [[52.25, 10.095]]}
       - {layer: B.Cu, c: [[52.25, 9.95], [54.5, 9.95], [55.5, 8.95]], side: L}       # out along row F
       - {layer: B.Cu, p: [[55.95, 8.3], [55.95, 7.9]], n: [[56.35, 8.65]]}
-      - {via: pn, stitch: [[55.4, 7.55], [56.6, 9.3]]}
+      - {via: pn, stitch: [[56.6, 9.3]]}
       - {layer: F.Cu, p: [[57.12, 7.65]], n: [[57.12, 8.65]]}                       # C303 / C304
       - {jump: {p: [58.08, 7.65], n: [58.08, 8.65]}, p_net: USB_SS_B_TXC_P, n_net: USB_SS_B_TXC_N}
       - {layer: F.Cu, c: [[58.6, 8.15], [65.6, 8.15]], side: L, tune: true}
@@ -106,7 +106,7 @@ pairs:
       - {layer: B.Cu, c: [[50.75, 6.05], [50.75, 5.0], [50.3, 4.55]], side: L}
       - {layer: B.Cu, c: [[50.3, 4.55], [47.4, 4.55]], side: L, tune: true}
       - {layer: B.Cu, p: [[46.8, 4.7125], [46.8, 4.75]], n: [[47.3, 4.3875], [47.3, 4.25]]}
-      - {via: pn, stitch: [[47.9, 5.1], [46.6, 5.45]]}
+      - {via: pn, stitch: [[46.75, 3.8], [46.2, 5.9]]}
       - {layer: F.Cu, p: [[45.08, 5.45]], n: [[45.08, 4.45]], bend_n: od}           # C305 / C307
       - {jump: {p: [44.12, 5.45], n: [44.12, 4.45]}, p_net: SFP_TDC_P, n_net: SFP_TDC_N}
       - {layer: F.Cu, c: [[43.215, 5.335], [42.7, 5.85], [40.3, 5.85]], side: L, bend_n: od}
@@ -204,9 +204,11 @@ power:
 # the field (LED_ACT crossed the interior to the east pocket) or a via stacked in front of another exit (the
 # south-east rail balls boxed each other in). Ball positions: x = 54.75 - 0.5 col, y = 12.45 - 0.5 row.
 # Doors of the interior: M8 (north, TD on L6), F12 (west, lane-3 vias behind it), H3 / F3 / D3 (east: TX_B and
-# TX_A leave on L6 along rows F and D, so no via may sit on those rows east of the field). L3 and L4 pass where
+# TX_A leave on L6 along rows F and D, so no via may sit on those rows east of the field; the GND return
+# vias of the TD and TX_B layer changes are kept off the exit lanes for the same reason). L3 and L4 pass where
 # L6 carries a pair. Inside the field every step follows the ball grid (pcb/fanout.py rules); the tracks end
-# just outside ring 0, stepped onto the router's 0.1 mm raster (the ball grid sits 0.05 mm off it), and the
+# 0.6 - 1 mm outside ring 0 (so the automatic fan-out cannot drop another ball's exit via in front of them),
+# stepped onto the router's 0.1 mm raster (the ball grid sits 0.05 mm off it), and the
 # router carries on from there.
 escapes:
   # west: C13 / D13 straight out under the via-free ring-0 positions on L4 (the L3 escape of H14 passes in front;
@@ -216,16 +218,16 @@ escapes:
   # SerDes 1V8 (C11, C7): joined along row E on L4, out through the east door F3 above TX_B
   - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[49.25, 11.45], [49.25, 10.45], [50.75, 10.45]], via_start: s}
   - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[51.25, 11.45], [50.75, 10.95], [50.75, 10.45]], via_start: s}
-  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[50.75, 10.45], [52.25, 10.45], [52.75, 9.95], [54.55, 9.95], [54.6, 9.9], [54.9, 9.9]]}
+  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[50.75, 10.45], [52.25, 10.45], [52.75, 9.95], [54.55, 9.95], [54.6, 9.9], [55.7, 9.9]]}
   # south-east corner rails, one exit per row
-  - {net: 0V9_VDDAM, layer: In2.Cu, width: 0.1, pts: [[53.75, 10.45], [54.25, 9.95], [54.55, 9.95], [54.6, 10.0], [54.9, 10.0]], via_start: s}                 # E2 via F1
+  - {net: 0V9_VDDAM, layer: In2.Cu, width: 0.1, pts: [[53.75, 10.45], [54.25, 9.95], [54.55, 9.95], [54.6, 10.0], [55.7, 10.0]], via_start: s}                 # E2 via F1
   - {net: 3V3_VCCX, layer: In2.Cu, width: 0.1, pts: [[52.75, 11.45], [53.25, 11.45], [54.25, 10.45]], via_start: s, via_end: s}   # C4 -> E1
-  - {net: 3V3_VCCX, layer: In2.Cu, width: 0.1, pts: [[54.25, 10.45], [54.55, 10.45], [54.6, 10.5], [54.9, 10.5]]}
-  - {net: 0V9_TQ, layer: In3.Cu, width: 0.1, pts: [[52.75, 11.95], [53.25, 11.45], [53.75, 10.95], [54.55, 10.95], [54.6, 11.0], [54.9, 11.0]], via_start: s}  # B4 via C3, D2, D1
-  - {net: 1V8_VDDXM, layer: In2.Cu, width: 0.1, pts: [[53.75, 11.45], [54.55, 11.45], [54.6, 11.5], [54.9, 11.5]], via_start: s}                               # C2 via C1
+  - {net: 3V3_VCCX, layer: In2.Cu, width: 0.15, pts: [[54.25, 10.45], [54.55, 10.45], [54.6, 10.5], [59.07, 10.5], [59.55, 10.98]]}   # E1 -> C146 between the GND vias and TX_A: the pocket's only crossing-free lane
+  - {net: 0V9_TQ, layer: In3.Cu, width: 0.1, pts: [[52.75, 11.95], [53.25, 11.45], [53.75, 10.95], [54.55, 10.95], [54.6, 11.0], [55.7, 11.0]], via_start: s}  # B4 via C3, D2, D1
+  - {net: 1V8_VDDXM, layer: In2.Cu, width: 0.1, pts: [[53.75, 11.45], [54.55, 11.45], [54.6, 11.5], [55.4, 11.5], [55.6, 11.7]], via_start: s}                               # C2 via C1
   # east-pocket decoupling: the rail pads (y 10.98) lie over TX_A on L6, so their vias sit north of the GND row
   # and reach the pads on L1 between the capacitors
-  - {net: 1V8_VDDXM, layer: F.Cu, width: 0.15, pts: [[56.05, 9.5], [56.05, 10.98], [56.55, 10.98]], via_start: s}                  # C161
+  - {net: 1V8_VDDXM, layer: F.Cu, width: 0.15, pts: [[55.6, 11.7], [56.55, 11.7], [56.55, 10.98]], via_start: s}                   # C161 (from the south: its exit is the southernmost)
   - {net: 0V9_VDDAM, layer: F.Cu, width: 0.15, pts: [[57.05, 9.5], [57.05, 10.98], [57.55, 10.98]], via_start: s}                  # C159
   - {net: 0V9_VDDAM, layer: F.Cu, width: 0.3, pts: [[57.55, 10.98], [58.55, 10.98]]}                                              # C159 - C158
   - {net: 3V3_VCCX, layer: F.Cu, width: 0.3, pts: [[59.55, 10.98], [60.55, 10.98]], via_start: s}                                  # C146 (via-in-pad), C145

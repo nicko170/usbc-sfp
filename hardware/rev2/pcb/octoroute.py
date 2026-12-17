@@ -880,6 +880,25 @@ def apply(board, path=OUT):
                                                            (t.GetLayerName(), to_board(t.GetEnd()))])
     n = 0
     for net, rs in data["nets"].items():
+        # a path that ends on the middle of another segment of its net (T-junction): break that segment there,
+        # so every junction is an end-to-end joint
+        ends = {}
+        for r in rs:
+            for layer, pts in r["tracks"]:
+                ends.setdefault(layer, set()).update({tuple(pts[0]), tuple(pts[-1])})
+        for r in rs:
+            for tr in r["tracks"]:
+                layer, pts = tr[0], [tuple(p) for p in tr[1]]
+                out = [pts[0]]
+                for a, b_ in zip(pts, pts[1:]):
+                    L = math.hypot(b_[0] - a[0], b_[1] - a[1])
+                    mid = []
+                    for q in ends.get(layer, ()):
+                        t = ((q[0] - a[0]) * (b_[0] - a[0]) + (q[1] - a[1]) * (b_[1] - a[1])) / (L * L) if L else 0
+                        if 1e-6 < t < 1 - 1e-6 and abs((q[0] - a[0]) * (b_[1] - a[1]) - (q[1] - a[1]) * (b_[0] - a[0])) < 1e-6 * max(L, 1):
+                            mid.append((t, q))
+                    out += [q for _, q in sorted(mid)] + [b_]
+                tr[1] = out
         for r in rs:
             for layer, pts in r["tracks"]:
                 pts = [tuple(p) for p in pts]

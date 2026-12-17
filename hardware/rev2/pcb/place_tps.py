@@ -74,6 +74,10 @@ def main(path):
     ys, xs = np.mgrid[0:NY, 0:NX]
     inside = (xs * G > EDGE) & (xs * G < W - EDGE) & (ys * G > EDGE) & (ys * G < H - EDGE)
     inside &= ~((xs * G > BGA[0]) & (xs * G < BGA[2]) & (ys * G > BGA[1]) & (ys * G < BGA[3]))
+    bb = board.FindFootprintByReference("U601").GetBoundingBox(False, False)        # nor under the QFN's pin escapes
+    qx0, qy0 = to_board(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
+    qx1, qy1 = to_board(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
+    inside &= ~((xs * G > qx0 - 1.5) & (xs * G < qx1 + 1.5) & (ys * G > qy0 - 1.5) & (ys * G < qy1 + 1.5))
     step = 5                                       # candidate lattice 0.25 mm
     cand = np.zeros((NY, NX), bool)
     cand[::step, ::step] = True
