@@ -52,7 +52,7 @@ def _keepout(board, layer_id, pts, name):
     board.Add(z)
 
 
-def trim_islands(board, rounds=4):
+def trim_islands(board, rounds=8):
     """refill until no GND pour has an island below its layer's minimum; returns the number of keep-outs"""
     n = 0
     for _ in range(rounds):
@@ -60,7 +60,8 @@ def trim_islands(board, rounds=4):
         for z in list(board.Zones()):
             if z.GetIsRuleArea() or z.GetNetname() != "GND" or z.GetZoneName() == TD_NAME:
                 continue
-            lim = ISLAND_MIN.get(z.GetLayerName())
+            lname = board.GetLayerName(z.GetLayer())
+            lim = ISLAND_MIN.get(lname)
             if lim is None:
                 continue
             ps = z.GetFilledPolysList(z.GetLayer())
@@ -72,7 +73,7 @@ def trim_islands(board, rounds=4):
                 one.AddOutline(o)
                 one.Inflate(mm(0.03), pcbnew.CORNER_STRATEGY_CHAMFER_ALL_CORNERS, mm(0.005))
                 oo = one.Outline(0)
-                _keepout(board, z.GetLayer(), [oo.CPoint(k) for k in range(oo.PointCount())], f"TRIM_{z.GetLayerName()}_{n}")
+                _keepout(board, z.GetLayer(), [oo.CPoint(k) for k in range(oo.PointCount())], f"TRIM_{lname}_{n}")
                 n += 1
                 added += 1
         if not added:

@@ -33,8 +33,7 @@ def test_no_acute_joints(board):
 
 def test_detour_ratio(board):
     import check_route_quality as q
-    over = {n: v for n, v in q.detours(board).items() if v[2] > q.DETOUR_MAX}
-    assert over == {}
+    assert q.detour_violations(q.detours(board)) == {}        # 1.5 x, documented exceptions in the checker
 
 
 def test_gnd_pours_whole(board):
@@ -43,4 +42,5 @@ def test_gnd_pours_whole(board):
     assert isl, "no filled GND pours"
     for name, (count, smallest) in isl.items():
         assert smallest >= q.ISLAND_MIN_MM2, (name, count, smallest)
+    assert isl["L4_GND"][1] >= 3.0 and isl["L4_GND"][0] <= 25, isl["L4_GND"]     # L4 GND: areas, not slivers
     assert isl["L2_GND"][0] == 1 and isl["L5_GND"][0] == 1

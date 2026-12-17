@@ -5,7 +5,8 @@
               0.08 mm are joints, not directions), and no two segments of a net meet in an acute corner (a 45-degree
               branch off a straight trunk is a T-junction, not a corner)
   detours()   per low-speed net: routed length / half-perimeter of its pads' bounding box (a lower bound of
-              the rectilinear Steiner tree for 2-3 pads, an estimate above that)
+              the rectilinear Steiner tree for 2-3 pads; above that the larger of it and 2/3 of the rectilinear
+              spanning tree, which bounds the Steiner tree from below)
   islands()   connected copper areas of each GND pour (filled polygons): count and the smallest area
   vias()      via count per class
 """
@@ -20,6 +21,11 @@ HW = Path(__file__).resolve().parents[1]
 PCB = HW / "opensfp_rev2.kicad_pcb"
 ANGLE_TOL_DEG, SHORT_MM = 0.5, 0.08
 DETOUR_MAX = 1.5
+# justified exceptions (net -> (limit, reason)); everything else must stay within DETOUR_MAX
+DETOUR_EXCEPTIONS = {
+    "RP_1V1": (1.75, "RP2040 core rail: DVDD pins on two sides of the QFN plus VREG_VOUT and their capacitors; the "
+                     "tree has to go round the exposed pad, the bounding-box estimate cuts straight through it"),
+}
 # a pour island below this is a sliver: with 0.3 mm stitching vias it cannot hold a via plus its annulus and
 # 0.2 mm of copper around it (0.7 x 0.7 mm), so it would float or hang on one neck
 ISLAND_MIN_MM2 = 0.5
@@ -92,9 +98,23 @@ def detours(board, skip=()):
             continue
         xs, ys = zip(*pads[net])
         est = (max(xs) - min(xs)) + (max(ys) - min(ys))
+        if len(pads[net]) > 3:                       # many pads: 2/3 of the spanning tree is the Steiner lower bound
+            pts, tree, mst = list(pads[net]), [pads[net][0]], 0.0
+            rest = pts[1:]
+            while rest:
+                d, q = min((min(abs(q[0] - t[0]) + abs(q[1] - t[1]) for t in tree), q) for q in rest)
+                mst += d
+                tree.append(q)
+                rest.remove(q)
+            est = max(est, mst * 2 / 3)
         if est > 2.0:
             out[net] = (round(L, 2), round(est, 2), round(L / est, 2))
     return out
+
+
+def detour_violations(d):
+    """nets over DETOUR_MAX (or over their documented exception limit)"""
+    return {n: v for n, v in d.items() if v[2] > DETOUR_EXCEPTIONS.get(n.rsplit("/", 1)[-1], (DETOUR_MAX,))[0]}
 
 
 def islands(board):
@@ -124,7 +144,7 @@ def main(path=PCB):
     a, ac, d, isl = angles(b), acute(b), detours(b), islands(b)
     print(f"non-octilinear segments: {len(a)}  {a[:5]}")
     print(f"acute joints: {len(ac)}  {ac[:5]}")
-    over = {n: v for n, v in d.items() if v[2] > DETOUR_MAX}
+    over = detour_violations(d)
     print(f"detour > {DETOUR_MAX}: {len(over)} of {len(d)} nets; worst {sorted(over.items(), key=lambda kv: -kv[1][2])[:8]}")
     print(f"GND pour islands (count, smallest mm2): {isl}")
     print(f"vias: {vias(b)}")

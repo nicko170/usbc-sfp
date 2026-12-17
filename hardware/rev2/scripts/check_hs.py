@@ -184,6 +184,9 @@ def report(path=PCB):
         # round antipad of a neighbouring via / plated hole (a 0.65-1.5 mm hole in the plane next to the
         # trace, not a split); the centreline may not.
         own = [(_mm(v.GetPosition().x), _mm(v.GetPosition().y)) for n in P + N + ["GND"] for v in bd.vias.get(n, [])]
+        # ... and the pair's own unlocked vias: the low-speed router's branch to a lane-3 test pad starts with one
+        own += [(_mm(v.GetPosition().x), _mm(v.GetPosition().y)) for v in bd.b.GetTracks()
+                if v.GetClass() == "PCB_VIA" and not v.IsLocked() and v.GetNetname() in P + N]
         voids = [(_mm(z.GetBoundingBox().GetLeft()), _mm(z.GetBoundingBox().GetTop()), _mm(z.GetBoundingBox().GetRight()),
                   _mm(z.GetBoundingBox().GetBottom())) for z in bd.b.Zones() if z.GetZoneName().startswith("ACVOID_")]
         for (a, b, L, w) in sp + sn:
