@@ -16,7 +16,6 @@ bring-up legend (bottom, test pads kept clear), test points, bottom specials, pa
 """
 import math
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -100,15 +99,6 @@ def compact(refs, existing):
         out.append(run)
     return " ".join(r[0] if len(r) == 1 else (f"{r[0]}/{r[1]}" if len(r) == 2 else f"{r[0]}-{r[-1]}")
                     for r in out)
-
-
-def git_info():
-    try:
-        s = subprocess.run(["git", "log", "-1", "--format=%cs %h"], cwd=HW, capture_output=True, text=True,
-                           check=True).stdout.split()
-        return s[0], s[1]
-    except Exception:
-        return "nodate", "nogit"
 
 
 class Side:
@@ -752,7 +742,7 @@ class Silk:
 
     def title(self):
         c = self.cfg["title"]
-        date, h = git_info()
+        date = str(c["date"])           # fixed release date, no git hash (silk.yaml)
 
         def mk():
             b = Block(self, self.sides[False])
@@ -761,7 +751,7 @@ class Silk:
             wb = b.bbox()
             y = wb[3] + c.get("gap", 0.75)
             for ln in c["lines"]:
-                b.text(ln.format(date=date, hash=h), wb[0] + c.get("indent", 0.0), y, align="l")
+                b.text(ln.format(date=date), wb[0] + c.get("indent", 0.0), y, align="l")
                 y += c.get("pitch", 1.2)
             return b
         self.try_place("title", c["wordmark"], [mk], False, self.near(*c["near"], r=c.get("r", 14)),

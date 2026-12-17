@@ -36,8 +36,9 @@ def tree(tmp_path):
             w.writerow([d, "1mm", "1mm", "Top", "0"])
     (fab / "order_settings.json").write_text(json.dumps({"layers": 6, "stackup": "JLC06161H-3313", "via_in_pad": True,
                                                          "finish": "ENIG", "qty": 5, "assembly_side": "top", "xray": True}))
-    (r / "fpga/rev2/build").mkdir(parents=True)
-    (r / "fpga/rev2/build/opensfp_rev2.fs").write_text("0101")
+    (fab / "opensfp_rev2.step").write_text("ISO-10303-21;")
+    (r / "fpga/rev2/build/product").mkdir(parents=True)
+    (r / "fpga/rev2/build/product/opensfp_rev2.fs").write_text("0101")
     (r / "firmware/rp2040/build").mkdir(parents=True)
     (r / "firmware/rp2040/build/opensfp_mgmt.uf2").write_bytes(b"UF2")
     (r / "software/opensfp-ctl/target/release").mkdir(parents=True)

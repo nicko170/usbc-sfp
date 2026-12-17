@@ -38,7 +38,11 @@ title:                 # top side
   wordmark_t: 0.24
   gap: 0.55
   pitch: 1.15
-  lines: ["rev A  {hash}", "{date}", "CERN-OHL-S-2.0"]
+  # No git hash on the board (re-audit N3): a commit cannot name its own hash, and the hash of the previous commit
+  # would point at a different board. The release date is fixed here (rebuilds stay byte-stable); the board <-> commit
+  # link is release/rev-a/MANIFEST.md (git commit + sha256 of every fab file). Change it with each order.
+  date: "2026-12-17"
+  lines: ["rev A  {date}", "CERN-OHL-S-2.0"]
 
 edges:                 # edge connectors: big label + filled arrow toward the board edge
   - {text: "USB-C", ref: J401, refs: "J401", arrow: east, near: [69.0, 11.0], h: 1.2}

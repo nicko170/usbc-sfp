@@ -120,15 +120,16 @@ The `_60k` and `_138k` variants are for the other devices. The converter needs a
 ### Rev2 quad (`fpga/gowin_serdes/`)
 
 - **Lanes:**
-  - **Q0 lanes 0–1:** USB 3.2 Gen2, 10.0 Gb/s, **CPLL**, **REFCLK0 = 125 MHz**, 20-bit PMA, 1:4 gear (80-bit fabric).
-  - **Q0 lane 2:** 10GBASE-R, 10.3125 Gb/s, **CPLL**, REFCLK1 = 156.25 MHz *(historical: this was the first tool-gate experiment; the shipped rev A quad config `fpga/gowin_serdes/rev2_quad.csr` runs lane 2 from the 125 MHz REFCLK0, and REFCLK1 is not connected on the board)*, 16-bit PMA, 1:4 gear (64-bit fabric).
+  - **Q0 lanes 0–1:** USB 3.2 Gen1, 5 Gb/s, **QPLL0**, **REFCLK0 = 125 MHz**, 20-bit PMA, 1:2 gear (40-bit fabric): the usb3_pipe GW5AT-15 Gen1 lane, one lane per USB-C orientation.
+  - **Q0 lane 2:** 10GBASE-R, 10.3125 Gb/s, **CPLL**, **REFCLK0 = 125 MHz**, 16-bit PMA, 1:4 gear (64-bit fabric). REFCLK1 is not connected on the rev A board; the TOML sets `ref_pad1_freq = "0M"`.
+  - *Historical (first tool-gate experiment, superseded):* lanes 0–1 as USB 3.2 Gen2 10.0 Gb/s on the CPLL, lane 2 on a 156.25 MHz REFCLK1. Gen2 moved to the scale-up board.
   - **Lane 3:** off.
 - **Files:**
   - `gen_quad_toml.py` builds the TOML from `base_gw5at15_q0.toml`, a usb3_pipe 1.9.12-schema GW5AT-15 TOML (BSD-2).
-  - `gen.sh` runs the converter. Outputs: `rev2_quad.toml` and `rev2_quad.csr`, with 460 register writes.
+  - `gen.sh` runs the converter. Outputs: `rev2_quad.toml` and `rev2_quad.csr`, with 434 register writes (533 for the PRBS profile).
 - **TOML keys found:** `refimux0_sel = 0`, `refimux1_sel = 0`, `cpll_ref_sel = 0` on lanes 0–1, and `cpll_ref_sel = 1` on lane 2.
   - The converter rejects refimux values 1 and 3 (`unsupport mux setting`).
-  - The CPLL feedback field changes as expected: `0x28` (40) on lanes 0–1 and `0x21` (33) on lane 2. That is consistent with ×80 from 125 MHz and ×66 from 156.25 MHz. This is my reading of the register, not documented by Gowin.
+  - In the gate-1 experiment above, the CPLL feedback field changed as expected: `0x28` (40) on lanes 0–1 and `0x21` (33) on lane 2. That is consistent with ×80 from 125 MHz and ×66 from 156.25 MHz. This is my reading of the register, not documented by Gowin.
 - **Toolchain check:** `pnr_check.py` instantiates a LiteX GTR12 on lane 0 with this CSR and runs the licensed flow. It completes synth, P&R and bitstream on GW5AT-LV15MG132C1/I0 (~19 s). The resources used include `GTR12_QUADB 1/1` and `GTR12_UPARA 1/1`.
   - Gowin does **not validate** CSR contents in P&R. The lock, link and eye checks need hardware.
   - usb3_pipe needed CDR overrides on top of the generated values, and LiteEth needed a VCO-bias override.

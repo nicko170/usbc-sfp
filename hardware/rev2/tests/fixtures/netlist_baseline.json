@@ -3736,10 +3736,10 @@
    "fields": {
     "Datasheet": "~",
     "Description": "Mounting Hole with connection",
-    "Footprint": "MountingHole:MountingHole_2.2mm_M2_Pad_Via",
+    "Footprint": "MountingHole:MountingHole_2.2mm_M2_Pad",
     "LCSC": ""
    },
-   "footprint": "MountingHole:MountingHole_2.2mm_M2_Pad_Via",
+   "footprint": "MountingHole:MountingHole_2.2mm_M2_Pad",
    "lib": [
     "Mechanical",
     "MountingHole_Pad"
@@ -3764,10 +3764,10 @@
    "fields": {
     "Datasheet": "~",
     "Description": "Mounting Hole with connection",
-    "Footprint": "MountingHole:MountingHole_2.2mm_M2_Pad_Via",
+    "Footprint": "MountingHole:MountingHole_2.2mm_M2_Pad",
     "LCSC": ""
    },
-   "footprint": "MountingHole:MountingHole_2.2mm_M2_Pad_Via",
+   "footprint": "MountingHole:MountingHole_2.2mm_M2_Pad",
    "lib": [
     "Mechanical",
     "MountingHole_Pad"

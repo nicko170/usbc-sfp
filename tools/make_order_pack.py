@@ -20,7 +20,10 @@ INPUTS = [  # (source relative to root, name in pack)
     ("hardware/rev2/fab/opensfp_rev2_gerbers.zip", "opensfp_rev2_gerbers.zip"),
     ("hardware/rev2/fab/bom_jlc.csv", "bom_jlc.csv"),
     ("hardware/rev2/fab/cpl_jlc.csv", "cpl_jlc.csv"),
-    ("fpga/rev2/build/opensfp_rev2.fs", "opensfp_rev2.fs"),
+    ("hardware/rev2/fab/opensfp_rev2.step", "opensfp_rev2.step"),
+    # the product gateware (`make -C fpga/rev2 product`: USB3 Gen1 <-> CDC-NCM <-> 10GBASE-R, budget + timing
+    # checked by tools/gowin_budget.py); `make bitstream` is only the USB loopback
+    ("fpga/rev2/build/product/opensfp_rev2.fs", "opensfp_rev2.fs"),
     ("firmware/rp2040/build/opensfp_mgmt.uf2", "opensfp_mgmt.uf2"),
     ("software/opensfp-ctl/target/release/opensfp-ctl", "opensfp-ctl"),
     ("build/stock.json", "stock.json"),

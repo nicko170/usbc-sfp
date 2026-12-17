@@ -76,7 +76,9 @@ eth1g = dict(raw, tx_data_rate='"1.25G"', rx_data_rate='"1.25G"', width_mode=10,
              cpll_ref_sel=args.cpll_ref_ln2)
 
 q0 = setkvs(get(t, "q0").group(1), {
-    "enable": "true", "ref_pad0_freq": '"125M"', "ref_pad1_freq": '"156.25M"',
+    # REFCLK1 is not connected on rev A: pad 1 carries the base's unused value "0M" (re-audit N3; the generated CSR
+    # is identical to the one built with "156.25M", checked with gen.sh --check)
+    "enable": "true", "ref_pad0_freq": '"125M"', "ref_pad1_freq": '"0M"',
     "refmux_scheme": '"USER_DEFINED"', "refimux0_sel": args.refimux0, "refimux1_sel": args.refimux1,
     "ref_prop_dir": 0,
 })

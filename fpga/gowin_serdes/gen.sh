@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate the rev2 GW5AT-15 GTR12 quad configuration (Q0: ln0/ln1 10G CPLL REFCLK0 125 MHz,
-# ln2 10.3125G CPLL REFCLK1 156.25 MHz) with Gowin's headless TOML->CSR converter. Profiles: 10g
+# Regenerate the rev2 GW5AT-15 GTR12 quad configuration (Q0: ln0/ln1 USB3 Gen1 5G QPLL0 REFCLK0 125 MHz,
+# ln2 10.3125G CPLL REFCLK0 125 MHz; REFCLK1 unconnected) with Gowin's headless TOML->CSR converter. Profiles: 10g
 # (product), 1g (1000BASE-X variant), prbs (bring-up PRBS31 image: lanes 2 and 3 at 10.3125G).
 #   fpga/gowin_serdes/gen.sh            # writes rev2_quad.toml + rev2_quad.csr next to this script
 #   fpga/gowin_serdes/gen.sh --check    # regenerate into a temp dir and diff against the committed files

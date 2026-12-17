@@ -69,6 +69,18 @@ def test_title_and_edge_connectors(silk):
     assert "USB-C" in top and "SFP+" in top
 
 
+def test_title_has_release_date_and_no_git_hash(silk):
+    """re-audit N3: a commit cannot carry its own hash, and the previous commit's hash names another board. The
+    title prints the fixed release date from silk.yaml; MANIFEST.md of the order pack ties the files to a commit."""
+    cfg = yaml.safe_load((HW / "pcb" / "silk.yaml").read_text())["title"]
+    assert not any("{hash}" in ln for ln in cfg["lines"])
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(cfg["date"]))
+    text = lines(silk, False) + lines(silk, True)
+    assert f"rev A  {cfg['date']}" in text
+    hexy = [ln for ln in text for w in ln.split() if re.fullmatch(r"[0-9a-f]{7,40}", w) and re.search(r"[a-f]", w)]
+    assert not hexy, hexy
+
+
 def test_led_labels(silk):
     """one label per LED, named after its anode net LED_<FUNC>_A (sheet bringup)"""
     funcs = set()

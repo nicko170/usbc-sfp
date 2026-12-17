@@ -46,6 +46,14 @@
 	(condition "(A.isPlated() && A.Type == 'Pad') || (B.isPlated() && B.Type == 'Pad')")
 	(constraint hole_clearance (min 0.28mm)))
 
+# JLC "NPTH to Track 0.2mm" (re-audit N1, 2026-12-17): copper on every layer -- tracks, pads, vias and zone fills --
+# keeps 0.2 mm from the edge of a non-plated hole (J501 pegs, J601 / J602 Tag-Connect holes). KiCad 9 has no
+# free-standing hole: an unplated hole is an NPTH pad. Symmetric, like the via rule (the zone filler evaluates with
+# A = zone); pcb/build_pcb.py fills with this file loaded. tests/test_npth_clearance.py checks the copper itself.
+(rule "JLC NPTH to copper"
+	(condition "A.Pad_Type == 'NPTH, mechanical' || B.Pad_Type == 'NPTH, mechanical'")
+	(constraint hole_clearance (min 0.2mm)))
+
 (rule "JLC silk to pad"
 	(condition "B.Type == 'Pad'")
 	(constraint silk_clearance (min 0.15mm)))
