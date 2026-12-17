@@ -94,7 +94,14 @@ class UsbipServer:
                     w.write(OP_HDR.pack(USBIP_VERSION, OP_REP_IMPORT, 0)
                             + pack_device(self.backend.descriptor_summary(), self.busid))
                     await w.drain()
-                    await self._urb_loop(r, w)
+                    # Optional backend hooks: device plugged (import) / unplugged (connection gone).
+                    if hasattr(self.backend, "on_import"):
+                        await self.backend.on_import()
+                    try:
+                        await self._urb_loop(r, w)
+                    finally:
+                        if hasattr(self.backend, "on_disconnect"):
+                            await self.backend.on_disconnect()
                     return
                 else:
                     return
@@ -112,9 +119,17 @@ class UsbipServer:
                 w.write(b)
                 await w.drain()
 
-        async def run_submit(seq: int, direction: int, ep: int, body: bytes, setup: bytes, length: int) -> None:
+        # Backends with urb_info = True also get the URB's seqnum and transfer_flags (keywords).
+        urb_info = getattr(self.backend, "urb_info", False)
+
+        async def run_submit(seq: int, direction: int, ep: int, body: bytes, setup: bytes, length: int,
+                             flags: int) -> None:
             try:
-                status, data = await self.backend.submit(ep, direction, setup, body, length)
+                if urb_info:
+                    status, data = await self.backend.submit(ep, direction, setup, body, length,
+                                                             seqnum=seq, flags=flags)
+                else:
+                    status, data = await self.backend.submit(ep, direction, setup, body, length)
             except asyncio.CancelledError:
                 raise
             except Exception:  # backend bug: report an I/O error rather than killing the connection
@@ -131,7 +146,7 @@ class UsbipServer:
                 cmd, seq, _devid, direction, ep = BASIC.unpack(await r.readexactly(BASIC.size))
                 rest = await r.readexactly(HEADER_LEN - BASIC.size)
                 if cmd == CMD_SUBMIT:
-                    _flags, length, _sf, npkt, _iv, setup = SUBMIT_BODY.unpack(rest)
+                    flags, length, _sf, npkt, _iv, setup = SUBMIT_BODY.unpack(rest)
                     body = b""
                     if direction != DIR_IN and length:
                         body = await r.readexactly(length)
@@ -139,7 +154,7 @@ class UsbipServer:
                         await send(BASIC.pack(RET_SUBMIT, seq, 0, 0, 0)
                                    + RET_SUBMIT_BODY.pack(-errno.EINVAL, 0, 0, 0, 0))
                         continue
-                    pending[seq] = asyncio.create_task(run_submit(seq, direction, ep, body, setup, length))
+                    pending[seq] = asyncio.create_task(run_submit(seq, direction, ep, body, setup, length, flags))
                 elif cmd == CMD_UNLINK:
                     (target,) = UNLINK_BODY.unpack(rest)
                     t = pending.pop(target, None)

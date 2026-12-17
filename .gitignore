@@ -30,6 +30,7 @@ vendor/
 .venv-kicadlib/
 fpga/rev2/build/
 firmware/rp2040/build/
+sim/ncm_dut/build/
 fpga/rev2/build/
 fpga/gowin_smoke/impl/
 fpga/gowin_smoke/*.gprj*
