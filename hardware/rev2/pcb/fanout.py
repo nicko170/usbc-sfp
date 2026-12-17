@@ -25,7 +25,8 @@ import pcbnew
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb"), str(HW / "scripts")]
 import route_hs  # noqa: E402
-from geom import LAYER, LNAME, VIA_D, VIA_DRILL, to_board, track, via  # noqa: E402
+from pcbgeom import H as BH, W as BW  # noqa: E402
+from pcbgeom import LAYER, LNAME, VIA_D, VIA_DRILL, to_board, track, via  # noqa: E402
 
 ROWS = "ABCDEFGHJKLMNP"
 W = 0.09                    # escape track (JLC 3.5 mil, everywhere: no 3-mil exception needed)
@@ -302,6 +303,8 @@ def plane_fanout(board, fps):
                     for k in range(8):
                         a = math.radians(45 * k)
                         x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+                        if not (0.6 <= x <= BW - 0.6 and 0.6 <= y <= BH - 0.6):     # copper-to-edge
+                            continue
                         if obs.via_ok(x, y, net) and obs.seg_ok("F.Cu", (cx, cy), (x, y), 0.125, net) \
                                 and obs.rect_ok("F.Cu", (cx, cy), (x, y), 0.125, net):
                             track(board, net, "F.Cu", [(cx, cy), (x, y)], 0.25, locked=True)

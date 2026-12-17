@@ -87,7 +87,7 @@ def test_serdes_vias_stubless(board):
         else:
             layers.setdefault(n, set()).add(t.GetLayerName())
     for n, ls in layers.items():
-        allowed = {"F.Cu", "B.Cu"} | ({"In2.Cu"} if n == "REFCLK0_P" else set())
+        allowed = {"F.Cu", "B.Cu"} | ({"In2.Cu"} if n in ("REFCLK0_P", "REFCLK0_OSC_P") else set())   # the crossover sits behind the AC caps
         assert ls <= allowed, (n, ls)
 
 

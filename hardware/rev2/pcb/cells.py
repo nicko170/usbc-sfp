@@ -14,7 +14,7 @@ LDO   SOT-23-5 (TLV758P / TPS7A20: 1 IN, 2 GND, 3 EN, 4 FB or NC, 5 OUT): input 
       at the pins with a common ground, divider at FB, the 0R rail link (and its 1k bring-up bridge) on
       the output side.
 """
-from geom import rot
+from pcbgeom import rot
 
 BUCK = {
     "U":    (0.0, 0.0, 0),
@@ -93,7 +93,7 @@ def copper(cell):
 
 def pad_net_at(board, x, y, layer="F.Cu"):
     import pcbnew
-    from geom import LAYER, pt
+    from pcbgeom import LAYER, pt
     p = pt(x, y)
     for fp in board.GetFootprints():
         for pad in fp.Pads():
@@ -104,7 +104,7 @@ def pad_net_at(board, x, y, layer="F.Cu"):
 
 def lay_tracks(board, placement_yaml):
     """the cells' pad-to-pad tracks (locked); their filled shapes are zones (pcb/zones.py)"""
-    from geom import track
+    from pcbgeom import track
     n = 0
     for cell in placement_yaml.get("cells") or []:
         for kind, w, pts in copper(cell):

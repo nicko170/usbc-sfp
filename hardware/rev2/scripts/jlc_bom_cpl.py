@@ -96,7 +96,7 @@ def cpl_rows(pcb=PCB):
     import math
     import pcbnew
     sys.path.insert(0, str(HW / "pcb"))
-    from geom import to_board
+    from pcbgeom import to_board
     rot = rotations()
     board = pcbnew.LoadBoard(str(pcb))
     out = []

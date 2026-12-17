@@ -17,6 +17,9 @@ data, never by an autorouter. A pair's `path` is a list of steps, applied in ord
   `tune: true` on a straight 2-point `c` step: intra-pair skew is removed there by 45-degree bumps on the
   shorter leg, pointing away from its partner (the pair is laid once, measured, then laid for real)
 
+Top-level `power:` / `escapes:` are plain tracks {net, layer, width, pts} with optional vias at their ends
+(`via_start` / `via_end`: true = 0.6/0.3 mm, s = via-in-pad size); `escapes:` are the FPGA balls whose way out of
+the ball field is fixed by hand (listed in `u1_balls` so pcb/fanout.py leaves them alone).
 Top-level `dogbones:` move power balls that sit on a high-speed escape lane off the lane: F.Cu stub from
 the ball to an interior via (pcb/fanout.py skips their via-in-pad).
 Tracks and vias are locked (Freerouting leaves them alone; Task 15 checks they are untouched).
@@ -31,7 +34,7 @@ import yaml
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb"), str(HW / "scripts")]
 import impedance  # noqa: E402
-from geom import LAYER, track, via  # noqa: E402
+from pcbgeom import LAYER, track, via  # noqa: E402
 
 YAML = HW / "pcb" / "routes.yaml"
 DOGBONE_W = 0.09
@@ -66,6 +69,23 @@ def offset_polyline(pts, d):
         mx, my = mx / lm, my / lm
         k = d / (mx * n1[0] + my * n1[1])
         out.append((pts[i][0] + k * mx, pts[i][1] + k * my))
+    return out
+
+
+def octify(pts, bend="do"):
+    """make a polyline octilinear: a segment off the 0/45/90-degree directions becomes a 45-degree piece plus
+    an orthogonal piece (bend "do": diagonal first, "od": orthogonal first)"""
+    out = [tuple(pts[0])]
+    for b in pts[1:]:
+        a = out[-1]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ax, ay = abs(dx), abs(dy)
+        d = min(ax, ay)
+        if d > 0.004 and abs(ax - ay) > 0.004:
+            sx, sy = math.copysign(d, dx), math.copysign(d, dy)
+            m = (a[0] + sx, a[1] + sy) if bend == "do" else (b[0] - sx, b[1] - sy)
+            out.append((round(m[0], 5), round(m[1], 5)))
+        out.append(tuple(b))
     return out
 
 
@@ -124,9 +144,13 @@ def lay_pair(board, name, spec, report, tune=None, dry=False):
     tune_steps = [i for i, st in enumerate(spec["path"]) if st.get("tune")]
     tune_left = dict(tune or {})
 
-    def add_points(k, layer, pts):
+    def add_points(k, layer, pts, bend="do"):
         leg = legs[k]
         pts = [tuple(map(float, p)) for p in pts]
+        if leg.pos is not None and pts:
+            pts = octify([leg.pos] + pts, bend)[1:]
+        elif pts:
+            pts = octify(pts, bend)
         if leg.pos is None:
             leg.pos, leg.layer = pts[0], layer
             pts = pts[1:]
@@ -147,8 +171,21 @@ def lay_pair(board, name, spec, report, tune=None, dry=False):
             gap = st.get("gap", g["gap_mm"])
             d = (w + gap) / 2
             sgn = 1 if st["side"] == "L" else -1
-            c = [tuple(map(float, p)) for p in st["c"]]
-            off = {"p": offset_polyline(c, sgn * d), "n": offset_polyline(c, -sgn * d)}
+            c = octify([tuple(map(float, p)) for p in st["c"]], st.get("cbend", "do"))
+            # consecutive coupled steps (a tuned straight between two bends) share mitred joints: offset the
+            # run with its neighbours' adjoining points, then drop them again
+            def nb(j, first):
+                o = spec["path"][j] if 0 <= j < len(spec["path"]) else {}
+                if "c" not in o or o["layer"] != st["layer"] or o["side"] != st["side"] or \
+                        o.get("gap", g["gap_mm"]) != gap:
+                    return []
+                oc = octify([tuple(map(float, p)) for p in o["c"]], o.get("cbend", "do"))
+                e, q = (oc[-1], oc[-2]) if first else (oc[0], oc[1])
+                me = c[0] if first else c[-1]
+                return [q] if math.hypot(e[0] - me[0], e[1] - me[1]) < 1e-6 else []
+            pre, post = nb(i - 1, True), nb(i + 1, False)
+            ext = pre + c + post
+            off = {k: offset_polyline(ext, s_ * d)[len(pre):len(ext) - len(post)] for k, s_ in (("p", sgn), ("n", -sgn))}
             if i in tune_steps and tune_left.get("extra", 0) > 1e-3:
                 k = tune_left["leg"]
                 a, b = off[k]
@@ -162,12 +199,12 @@ def lay_pair(board, name, spec, report, tune=None, dry=False):
                 if take > 1e-3:
                     off[k] = [a] + bumps(a, b, outward, take)
                     tune_left["extra"] -= take
-            add_points("p", st["layer"], off["p"])
-            add_points("n", st["layer"], off["n"])
+            add_points("p", st["layer"], off["p"], st.get("bend_p", st.get("bend", "do")))
+            add_points("n", st["layer"], off["n"], st.get("bend_n", st.get("bend", "do")))
         elif "layer" in st:
             for k in ("p", "n"):
                 if k in st:
-                    add_points(k, st["layer"], st[k])
+                    add_points(k, st["layer"], st[k], st.get(f"bend_{k}", st.get("bend", "do")))
         elif "via" in st or "vip" in st:
             for k in st.get("via") or st.get("vip"):
                 leg = legs[k]
@@ -181,7 +218,7 @@ def lay_pair(board, name, spec, report, tune=None, dry=False):
         elif "jump" in st:
             for k in ("p", "n"):
                 if st.get("bridge"):            # flow-through part: the line continues under the body
-                    add_points(k, legs[k].layer, [st["jump"][k]])
+                    add_points(k, legs[k].layer, [st["jump"][k]], st.get("bend", "do"))
                 legs[k].pos = tuple(map(float, st["jump"][k]))
                 if st.get(f"{k}_net"):
                     legs[k].net = find_net(board, st[f"{k}_net"])
@@ -195,7 +232,7 @@ def dogbones(board, spec, fps):
     u1 = fps["U1"]
     for db in spec.get("dogbones") or []:
         pad = next(p for p in u1.Pads() if p.GetNumber() == db["ball"])
-        from geom import to_board
+        from pcbgeom import to_board
         x, y = to_board(pad.GetPosition())
         track(board, pad.GetNetname(), "F.Cu", [(x, y), tuple(db["to"])], DOGBONE_W, locked=True)
         via(board, pad.GetNetname(), *db["to"], locked=True)
@@ -205,10 +242,13 @@ def apply(board, fps, path=YAML):
     spec = load(path)
     report = {}
     dogbones(board, spec, fps)
-    for pw in spec.get("power") or []:
+    for pw in (spec.get("power") or []) + (spec.get("escapes") or []):
         track(board, pw["net"], pw["layer"], [tuple(q) for q in pw["pts"]], pw["width"], locked=True)
-        if pw.get("via_end"):
-            via(board, pw["net"], *pw["pts"][-1], d=0.6, drill=0.3, locked=True)
+        for key, q in (("via_start", pw["pts"][0]), ("via_end", pw["pts"][-1])):
+            if pw.get(key) == "s":                   # via-in-pad size (ball, 0402 pad)
+                via(board, pw["net"], *q, locked=True)
+            elif pw.get(key):
+                via(board, pw["net"], *q, d=0.6, drill=0.3, locked=True)
         for q in pw.get("vias") or []:
             via(board, pw["net"], *q, d=0.6, drill=0.3, locked=True)
     import cells
@@ -231,11 +271,16 @@ def hs_balls(path=YAML):
     return set(spec.get("u1_balls") or []) | {d["ball"] for d in spec.get("dogbones") or []}
 
 
-def hs_nets(board, path=YAML):
+def locked_nets(board, path=YAML):
+    """hs_nets plus the nets of the hand-made ball escapes: copper pcb/cleanup.py must not trim"""
+    return hs_nets(board, path, escapes=True)
+
+
+def hs_nets(board, path=YAML, escapes=False):
     """nets with copper laid by this module (pairs incl. the nets behind their series parts, power strips):
     pcb/cleanup.py never trims their locked copper (dogbones of plane / low-speed balls stay trimmable)"""
     spec = load(path)
-    names = {pw["net"] for pw in spec.get("power") or []}
+    names = {pw["net"] for pw in (spec.get("power") or []) + (spec.get("escapes") or [] if escapes else [])}
     for p in spec["pairs"].values():
         names |= {p["p"], p["n"]}
         for st in p["path"]:

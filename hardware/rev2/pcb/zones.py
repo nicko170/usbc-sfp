@@ -19,7 +19,7 @@ import pcbnew
 
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
-from geom import H, LAYER, W, mm, net, pt  # noqa: E402
+from pcbgeom import H, LAYER, W, mm, net, pt  # noqa: E402
 
 EDGE_IN = 0.3            # JLC copper-to-edge (DRU)
 ZONE_CLR = 0.2           # signal-layer GND pours
@@ -41,7 +41,8 @@ BGA_MARGIN = 0.65
 #   0V9_AQ    strip under ball row A, its decap row, and a tongue east to meet the AQ LDO's output
 #   3V3       west block (3V3 buck R115, SFP load switch, flash, straps) -> lane south of the CORE arm's end
 #             -> column up the arm's east side (SDS LDO, REFCLK0 bead) -> strip south of the SerDes decaps
-#             -> finger north between FPGA and USB-C -> top strip (VCCX / VCCIO / oscillator beads)
+#             -> finger north between FPGA and USB-C -> top strip (VCCX / VCCIO / oscillator beads, and a
+#             pocket under the mode straps R201-R203)
 #   1V8       band under the LDO row + riser down to the 1V8 buck's rail link (R116)
 #   3V3_AON   RP2040 corner and the always-on LDO on the east edge
 #   VBUS_C    USB-C VBUS contacts to the TVS and the input bead
@@ -53,7 +54,7 @@ CORE = [(46.9, 0.9), (50.2, 0.9), (50.2, 5.1), (55.1, 5.1), (55.1, 5.6), (62.5, 
 AQ = [(47.9, 12.12), (57.5, 12.12), (57.5, 15.15), (59.7, 15.15), (59.7, 16.4), (65.9, 16.4), (65.9, 21.0),
       (63.9, 21.0), (63.9, 17.6), (55.45, 17.6), (55.45, 14.0), (47.9, 14.0)]
 P3V3 = [(6.0, 20.6), (40.2, 20.6), (40.2, 35.0), (46.55, 35.0), (46.55, 21.3), (69.8, 21.3), (69.8, 2.75),
-        (57.6, 2.75), (57.6, 4.9), (56.2, 4.9), (56.2, 0.4), (73.6, 0.4), (73.6, 2.75), (71.8, 2.75),
+        (62.35, 2.75), (62.35, 5.35), (59.3, 5.35), (59.3, 4.9), (56.2, 4.9), (56.2, 0.4), (73.6, 0.4), (73.6, 2.75), (71.8, 2.75),
         (71.8, 22.75), (49.6, 22.75), (49.6, 36.6), (6.0, 36.6)]
 P1V8 = [(51.5, 23.0), (67.3, 23.0), (67.3, 29.2), (61.2, 29.2), (61.2, 40.0), (59.0, 40.0), (59.0, 29.2),
         (51.5, 29.2)]
@@ -108,7 +109,7 @@ AC_VOID_MARGIN = 0.1
 
 
 def ac_cap_voids(board, fps):
-    from geom import to_board
+    from pcbgeom import to_board
     for ref in AC_CAPS:
         for p in fps[ref].Pads():
             bb = p.GetBoundingBox()
@@ -156,7 +157,7 @@ def pours(board):
 def bga_area(board, fps):
     """the rule area the .kicad_dru's BGA_FANOUT rules refer to (JLC: 3 mil and 0.1 mm hole clearance in BGA
     fan-outs); it restricts nothing itself"""
-    from geom import to_board
+    from pcbgeom import to_board
     xs, ys = zip(*(to_board(p.GetPosition()) for p in fps["U1"].Pads()))
     m = BGA_MARGIN
     z = pcbnew.ZONE(board)

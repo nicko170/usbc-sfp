@@ -14,7 +14,7 @@ import yaml
 
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
-from geom import pt  # noqa: E402
+from pcbgeom import pt  # noqa: E402
 
 YAML = HW / "pcb" / "placement.yaml"
 

@@ -37,7 +37,7 @@ HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
 import dsn_export  # noqa: E402
 import zones  # noqa: E402
-from geom import ORIGIN, H as BH, W as BW  # noqa: E402
+from pcbgeom import ORIGIN, H as BH, W as BW  # noqa: E402
 
 G = 0.05                      # raster pitch, mm
 MARGIN = 0.01                 # safety on every clearance (halo polygons are already circumscribed)
@@ -919,7 +919,7 @@ def main(src, out=OUT, rounds=int(os.environ.get("GR_ROUNDS", 8))):
 
 def apply(board, path=OUT):
     """add the saved grid routes to a board (pcb/lowspeed.py), then heal() their joints"""
-    from geom import track, via
+    from pcbgeom import track, via
     if not Path(path).exists():
         return
     d = json.loads(Path(path).read_text())
@@ -940,7 +940,7 @@ def heal(board, added, reach=0.35):
     cut a T-junction, so ends are never moved: every router track end that is not inside same-net copper of its
     layer gets a link stub to the nearest such copper within `reach` (it stays inside the net's raster
     footprint), and an end inside a via gets a stub to the via centre."""
-    from geom import track
+    from pcbgeom import track
     bynet = {}
     for t in board.GetTracks():
         rec = bynet.setdefault(t.GetNetname(), ([], []))

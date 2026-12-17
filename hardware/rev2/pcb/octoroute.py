@@ -23,6 +23,7 @@ pcb/lowspeed.py.
 import ctypes
 import hashlib
 import json
+import os
 import math
 import subprocess
 import sys
@@ -36,14 +37,15 @@ HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb"), str(HW / "scripts")]
 import route_hs  # noqa: E402
 import zones  # noqa: E402
-from geom import H, W, to_board  # noqa: E402
+from pcbgeom import H, W, to_board  # noqa: E402
 
 G = 0.1
 NX, NY = int(round(W / G)) + 1, int(round(H / G)) + 1
-RL = ["F.Cu", "In2.Cu", "B.Cu"]
+RL = ["F.Cu", "In2.Cu", "B.Cu", "In3.Cu"]      # In3 (L4): between the plane polygons only
 NL = len(RL)
 LID = {n: getattr(pcbnew, n.replace(".", "_")) for n in ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"]}
 CLR, CLR_HS = 0.1, 0.2
+L4_CLR = 0.2                       # rail strip to a plane polygon on L4
 HOLE_TRK, PTH_TRK, HOLE_HOLE, EDGE = 0.2, 0.28, 0.25, 0.4
 MARGIN = 0.02
 VIA_D, VIA_DRILL = 0.3, 0.15
@@ -51,11 +53,16 @@ CLASSES = {"sig": 0.1, "pwr": 0.2, "bga": 0.09}
 CAGE_FCU = (0.0, 0.0, 43.1, 17.15)             # chassis ground only on F.Cu under the SFP cage
 BGA = (47.55, 5.75, 54.45, 12.65)              # ball field: only the fan-out's copper
 VIA_COST, TURN_COST, SOFT = 22.0, 1.5, 40.0
-MAX_RIP = 8
+TIGHT_CELLS = 4                    # ... and this many cells around any fixed copper
+TIGHT_MARGIN = 1.5                 # mm around the DENSE parts where the corner rules are relaxed
+HWEIGHT = 2.5                      # weighted A* while negotiating; the refinement pass searches exactly
+PRES0, PRES_MUL, PRES_MAX, HIST_INC = 12.0, 2.0, 100.0, 4.0
+MAX_ITER = int(os.environ.get("OCTO_ITER", 40))   # negotiated-congestion schedule
 #        E     SE    S     SW    W     NW    N     NE
 DCOST = [[1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5],       # F.Cu: short hops, no preferred direction
          [1.0, 2.0, 2.6, 2.0, 1.0, 2.0, 2.6, 2.0],       # In2.Cu: horizontal
-         [2.6, 2.0, 1.0, 2.0, 2.6, 2.0, 1.0, 2.0]]       # B.Cu: vertical
+         [2.6, 2.0, 1.0, 2.0, 2.6, 2.0, 1.0, 2.0],       # B.Cu: vertical
+         [1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2]]       # In3.Cu: any direction, outside the plane polygons
 DENSE = ("U601", "U1")                              # fine-pitch parts whose nets are routed first
 PWR_PAT = ("3V3", "1V8", "1V2", "0V9", "VBUS", "RP_1V1", "CLK25_VDD", "REFCLK", "GND", "VEFUSE")
 OUT = HW / "pcb" / "octorouted.json"
@@ -69,6 +76,7 @@ def _lib():
         subprocess.run(["gcc", "-O2", "-w", "-shared", "-fPIC", "-o", str(so), str(src), "-lm"], check=True)
     lib = ctypes.CDLL(str(so))
     lib.route.restype = ctypes.c_int
+    lib.set_hweight.argtypes = [ctypes.c_float]
     return lib
 
 
@@ -195,9 +203,32 @@ class Board:
             m = d <= CLR + VIA_D / 2 + MARGIN
             self.vbase[m & (self.vbase != 0) & (self.vbase != n)] = -1
             self.vbase[m & (self.vbase == 0)] = n
+        # keep-out rule areas (USB-C body on F.Cu, Tag-Connect pad fields: no vias)
+        ras = [z for z in b.Zones()] + [z for fp in b.GetFootprints() for z in fp.Zones()]
+        for z in ras:
+            if not z.GetIsRuleArea() or not (z.GetDoNotAllowTracks() or z.GetDoNotAllowVias()):
+                continue
+            ol = z.Outline().Outline(0)
+            inside = MPath([to_board(ol.CPoint(i)) for i in range(ol.PointCount())]).contains_points(pts).reshape(NY, NX)
+            inside = ndimage.binary_dilation(inside, iterations=3)
+            if z.GetDoNotAllowVias():
+                self.vbase[inside] = -1
+            if z.GetDoNotAllowTracks():
+                for l, ln in enumerate(RL):
+                    if z.IsOnLayer(LID[ln]):
+                        for k in CLASSES:
+                            self.base[k][l][inside] = -1
         self.plane = {"GND": np.ones((NY, NX), np.uint8)}
+        l4 = RL.index("In3.Cu")
         for name, poly, _ in zones.L4_PLANES:
             inside = MPath(poly).contains_points(pts).reshape(NY, NX)
+            d = ndimage.distance_transform_edt(~inside) * G        # rail strips on L4 keep off the plane polygons
+            n = self.nid(name)
+            for k, w in CLASSES.items():
+                m = d <= L4_CLR + w / 2 + MARGIN
+                a = self.base[k][l4]
+                a[m & (a != 0) & (a != n)] = -1
+                a[m & (a == 0)] = n
             self.plane[name] = (ndimage.distance_transform_edt(inside) * G > 0.35).astype(np.uint8)
             self.plane_poly = getattr(self, "plane_poly", {})
             self.plane_poly[name] = MPath(poly)
@@ -352,11 +383,26 @@ class Router:
         self.vdyn = np.zeros((NY, NX), np.int32)
         self.hdyn = np.zeros((NY, NX), np.uint8)
         self.own = np.zeros((NL, NY, NX), np.int32)        # net id of router centre lines (blocker lookup)
+        self.hist = None                                   # negotiated routing: history cost per cell
         self.routes = {}                                   # net -> [ {cls, paths:[(l, [(x, y)..])], vias:[(x, y)]} ]
         self.dcost = np.array(DCOST, np.float32)
         self.buf = np.zeros(3 * 60000, np.int32)
         x0, y0, x1, y1 = [int(round(v / G)) for v in BGA]
         m = 9                                  # past the ring-0 dog-bone vias (0.5 mm out): normal rules from here
+        # pockets between fan-out vias around the fine-pitch parts: corners may be square and follow directly
+        self.tight = np.zeros((NY, NX), np.uint8)
+        for ref in DENSE:
+            bb = board.FindFootprintByReference(ref).GetBoundingBox(False, False)
+            ax, ay = to_board(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()))
+            ex, ey = to_board(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
+            self.tight[max(0, int((ay - TIGHT_MARGIN) / G)):int((ey + TIGHT_MARGIN) / G) + 1,
+                       max(0, int((ax - TIGHT_MARGIN) / G)):int((ex + TIGHT_MARGIN) / G) + 1] = 1
+        # ... and in the lanes between any fixed copper (decoupling via fields, connector pads): a lane two or
+        # three cells wide cannot be entered with a minimum leg before every corner
+        from scipy import ndimage
+        near = ndimage.binary_dilation((self.B.base["sig"] != 0).any(axis=0), iterations=TIGHT_CELLS)
+        self.tight[near] = 1
+        LIB.set_tight(ptr(self.tight, PU8))
         self.bga_ring = {(1, x, y) for x in range(x0 - m, x1 + m + 1) for y in range(y0 - m, y1 + m + 1)
                          if x in (x0 - m, x1 + m) or y in (y0 - m, y1 + m)}
 
@@ -381,18 +427,38 @@ class Router:
             for l in range(NL):
                 self.B._seg(self.own[l], q, q, 0.01, n)
 
-    def rebuild(self):
+    def rebuild(self, skip=None):
         for a in self.dyn.values():
             a[:] = 0
         self.vdyn[:] = 0
         self.hdyn[:] = 0
         self.own[:] = 0
         for net, rs in self.routes.items():
+            if net == skip:
+                continue
             for r in rs:
                 self._paint_route(net, r)
 
+    def conflicts(self, net):
+        """cells [(l, x, y)] where the centre lines / vias of `net` lie in the keep-away of other router copper
+        (call with the rasters rebuilt without `net`)"""
+        n = self.B.nid(net)
+        out = []
+        for r in self.routes.get(net, []):
+            d = self.dyn[r["cls"]]
+            for l, x, y in r["cells"]:
+                if d[l, y, x] not in (0, n):
+                    out.append((l, x, y))
+            for q in r["vias"]:
+                x, y = cell(*q)
+                if self.vdyn[y, x] not in (0, n) or (self.hdyn[y, x] and self.B.vhole[y, x] != 2):
+                    out += [(l, x, y) for l in range(NL)]
+        return out
+
     # --- one search ---
-    def search(self, net, cls, src, dst, plane, soft=0.0, margin=6.0, layers=(1, 1, 1)):
+    def search(self, net, cls, src, dst, plane, soft=0.0, margin=6.0, layers=None):
+        if layers is None:
+            layers = (1, 1, 1, 1)
         n = self.B.nid(net)
         sm = np.zeros((NL, NY, NX), np.uint8)
         xs, ys = [], []
@@ -402,6 +468,17 @@ class Router:
             ys.append(y)
         dm = None
         tx, ty = [], []
+        if dst and plane is None and len(dst) < len(src):
+            src, dst = dst, src                 # always search toward the smaller set (paths are symmetric)
+            xs, ys = [], []
+            sm[:] = 0
+            for l, x, y in src:
+                sm[l, y, x] = 1
+                xs.append(x)
+                ys.append(y)
+            self.swapped = True
+        else:
+            self.swapped = False
         if dst:
             dm = np.zeros((NL, NY, NX), np.uint8)
             for l, x, y in dst:
@@ -411,26 +488,39 @@ class Router:
         if plane is not None and not dst:
             m = int(8.0 / G)
             box = (max(0, min(xs) - m), max(0, min(ys) - m), min(NX - 1, max(xs) + m), min(NY - 1, max(ys) + m))
-            tb = (0, 0, 0, 0)
-        elif plane is not None:
-            box = (0, 0, NX - 1, NY - 1)
-            tb = (0, 0, 0, 0)
+            tgt = plane > 0
         else:
             m = int(margin / G)
             box = (max(0, min(xs + tx) - m), max(0, min(ys + ty) - m), min(NX - 1, max(xs + tx) + m),
                    min(NY - 1, max(ys + ty) + m))
-            tb = (min(tx), min(ty), max(tx), max(ty))
+            tgt = dm.any(axis=0)
+        from scipy import ndimage
+        x0, y0, x1, y1 = box
+        heur = np.zeros((NY, NX), np.float32)
+        sub = tgt[y0:y1 + 1, x0:x1 + 1]
+        if not sub.any():
+            return None
+        heur[y0:y1 + 1, x0:x1 + 1] = ndimage.distance_transform_edt(~sub)
         # a probe (soft > 0) may also pass the hole keep-away of router vias: their nets get ripped
-        vh = self.B.vhole if soft > 0 else np.where(self.B.vhole == 2, 2, np.maximum(self.B.vhole, self.hdyn)).astype(np.uint8)
+        if soft > 0:                       # other nets' vias are negotiable (vdyn); the net's own holes are not
+            own = np.zeros((NY, NX), np.int32)
+            for r in self.routes.get(net, []):
+                for q in r["vias"]:
+                    self.B._seg(own, q, q, VIA_DRILL + HOLE_HOLE, 1)
+            vh = np.where(self.B.vhole == 2, 2, np.maximum(self.B.vhole, own > 0)).astype(np.uint8)
+        else:
+            vh = np.where(self.B.vhole == 2, 2, np.maximum(self.B.vhole, self.hdyn)).astype(np.uint8)
         la = np.array(layers, np.uint8)
         k = LIB.route(NX, NY, NL, ptr(self.B.base[cls], P32), ptr(self.dyn[cls], P32), ptr(self.B.vbase, P32),
                       ptr(self.vdyn, P32), ptr(vh, PU8), n, ptr(sm, PU8), ptr(dm, PU8) if dm is not None else None,
                       ptr(plane, PU8) if plane is not None else None, ptr(self.dcost, PF), ptr(la, PU8),
-                      ctypes.c_float(VIA_COST), ctypes.c_float(TURN_COST), ctypes.c_float(soft), *box, *tb, None,
+                      ctypes.c_float(VIA_COST), ctypes.c_float(TURN_COST), ctypes.c_float(soft), *box, ptr(heur, PF),
+                      ptr(self.hist, PF) if self.hist is not None else None,
                       ptr(self.buf, P32), len(self.buf))
         if k < 0:
             return None
-        return [(int(self.buf[3 * i]), int(self.buf[3 * i + 1]) % NX, int(self.buf[3 * i + 1]) // NX) for i in range(k)]
+        path = [(int(self.buf[3 * i]), int(self.buf[3 * i + 1]) % NX, int(self.buf[3 * i + 1]) // NX) for i in range(k)]
+        return path[::-1] if self.swapped else path
 
     def geometry(self, net, cls, path):
         """node list -> {cls, paths, vias}; collinear nodes merged; layer changes become vias unless an
@@ -521,8 +611,8 @@ def route_net(R, net, st, soft=0.0, log=None):
             LIB.set_minrun(1)                       # 0.25 mm lanes: corners may follow each other directly
             others = set().union(*[j["cells"] for j in il if j is not i]) if len(il) > 1 else set()
             inside = {c for c in others if BGA[0] < c[1] * G < BGA[2] and BGA[1] < c[2] * G < BGA[3] and c[0] == 1}
-            path = (R.search(net, "bga", i["cells"], inside, None, soft, layers=(0, 1, 0)) if inside else None) or \
-                R.search(net, "bga", i["cells"], R.bga_ring, None, soft, layers=(0, 1, 0))
+            path = (R.search(net, "bga", i["cells"], inside, None, soft, layers=(0, 1, 0, 0)) if inside else None) or \
+                R.search(net, "bga", i["cells"], R.bga_ring, None, soft, layers=(0, 1, 0, 0))
             LIB.set_minrun(2)
             if path:
                 g = R.geometry(net, "bga", path)
@@ -574,9 +664,14 @@ def route_net(R, net, st, soft=0.0, log=None):
     return failed
 
 
-def run(board, log=print):
+def run(board, log=print, seed=None):
+    """negotiated congestion (PathFinder): every net is routed with a price on cells other nets keep away
+    from (present price rising per round + a history price where conflicts keep coming back); the nets in
+    conflict are re-routed until no two nets share a cell. Then a refinement pass re-routes every net hard
+    against the finished board and keeps the shorter result."""
     R = Router(board)
     state, _ = plan(R)
+    R.hist = np.zeros((NL, NY, NX), np.float32)
 
     def span(net):
         il = [i for i in state[net]["islands"] if i["cells"]]
@@ -585,60 +680,84 @@ def run(board, log=print):
         return max(dist_isl(il[0], j) for j in il[1:]) if len(il) > 1 else 0
 
     dense = {p.GetNetname() for ref in DENSE for p in board.FindFootprintByReference(ref).Pads()}
-    # signals before rails (the filtered FPGA rails are routed around the signal escapes, not through them);
-    # nets of the fine-pitch parts first, then shortest first
     order = sorted(state, key=lambda n: (cls_of(n) == "pwr", n not in dense, span(n), n))
     log(f"octoroute: {len(order)} nets to route")
-    queue = list(order)
-    rips = {}
-    failed_nets = {}
     t0 = time.time()
-    while queue:
-        net = queue.pop(0)
-        if net in R.routes:
-            del R.routes[net]
+    todo = list(order)
+    failed_nets = {}
+    pres = PRES0
+    bad = {}
+    if seed and Path(seed).exists():           # start from an earlier result: keep every route still legal here
+        kept = load_seed(R, state, json.loads(Path(seed).read_text()))
+        todo = [n for n in order if n not in kept]
+        R.rebuild()
+        pres = PRES0 * PRES_MUL ** 2
+        log(f"octoroute: {len(kept)} nets kept from {seed}, {len(todo)} to route")
+    LIB.set_hweight(HWEIGHT)
+    for it in range(MAX_ITER):
+        for net in todo:
+            R.routes.pop(net, None)
             R.rebuild()
-        failed = route_net(R, net, state[net])
-        if not failed:
-            failed_nets.pop(net, None)
-            continue
-        # probe through other nets' copper, rip what is in the way, retry
-        del R.routes[net]
+            t1 = time.time()
+            f = route_net(R, net, state[net], soft=pres)
+            if time.time() - t1 > 3:
+                log(f"octoroute:   {net}: {time.time() - t1:.0f} s, {len(state[net]['islands'])} islands, failed {len(f)}")
+            if f:
+                failed_nets[net] = len(f)
+            else:
+                failed_nets.pop(net, None)
+        # who is in conflict now
+        bad = {}
+        for net in list(R.routes):
+            R.rebuild(skip=net)
+            c = R.conflicts(net)
+            if c:
+                bad[net] = c
         R.rebuild()
-        rips[net] = rips.get(net, 0) + 1
-        if rips[net] > MAX_RIP:
-            route_net(R, net, state[net])
-            failed_nets[net] = len(failed)
-            log(f"octoroute: {net}: {len(failed)} connection(s) open (gave up)")
-            continue
-        blk = set()
-        for i in failed:
-            tree = set().union(*[j["cells"] for k, j in enumerate(state[net]["islands"]) if k != i["k"] and j["cells"]]) if not state[net]["plane"] else None
-            src = state[net]["islands"][i["k"]]["cells"]
-            p = R.search(net, "sig", src, tree, R.B.plane[net] if state[net]["plane"] else None, soft=SOFT, margin=10.0)
-            if p:
-                blk |= R.blockers(p)
-        blk.discard(net)
-        blk = {b for b in blk if b in R.routes and rips.get(b, 0) <= MAX_RIP}
-        if not blk:
-            route_net(R, net, state[net])
-            failed_nets[net] = len(failed)
-            log(f"octoroute: {net}: {len(failed)} connection(s) open (no blockers found)")
-            continue
-        for b in blk:
-            del R.routes[b]
-            rips[b] = rips.get(b, 0) + 1
+        for net, cs in bad.items():
+            for l, x, y in cs:
+                R.hist[l, max(0, y - 1):y + 2, max(0, x - 1):x + 2] += HIST_INC
+        if os.environ.get("OCTO_DEBUG"):
+            rev = {v: k for k, v in R.B.ids.items()}
+            for net, cs in bad.items():
+                l, x, y = cs[len(cs) // 2]
+                who = {rev.get(int(i)) for i in np.unique(R.own[:, max(0, y - 4):y + 5, max(0, x - 4):x + 5]) if i > 0} - {net}
+                log(f"octoroute:   conflict {net}: {len(cs)} cells, e.g. {RL[l]} ({x * G:.1f}, {y * G:.1f}) with {sorted(who)}")
+                if len(cs) <= 3:
+                    log(f"      cells {cs}")
+                    for r in R.routes[net]:
+                        near = [c for c in r["cells"] if abs(c[1] - x) <= 6 and abs(c[2] - y) <= 6]
+                        if near:
+                            log(f"      own {r['cls']} {near} vias {r['vias']}")
+                    for o in who:
+                        for r in R.routes.get(o, []):
+                            near = [c for c in r["cells"] if abs(c[1] - x) <= 6 and abs(c[2] - y) <= 6]
+                            if near:
+                                log(f"      {o} {r['cls']} {near} vias {[v for v in r['vias'] if abs(v[0] / G - x) <= 6 and abs(v[1] / G - y) <= 6]}")
+        log(f"octoroute: round {it}: price {pres:.1f}, {len(bad)} nets in conflict, open {failed_nets} ({time.time() - t0:.0f} s)")
+        ck = {"signature": signature(board), "open": dict(failed_nets, **{n: 0 for n in bad}), "nets": dump(R)}
+        Path(str(OUT) + ".ckpt").write_text(json.dumps(ck))      # resume / inspect: OCTO_SEED=...ckpt
+        if not bad or Path(str(OUT) + ".stop").exists():
+            break
+        todo = [n for n in order if n in bad or n in failed_nets]
+        pres = min(PRES_MAX, pres * PRES_MUL)
+    if bad:
+        # still in conflict: the nets with the fewest pads lose their copper
+        for net in sorted(bad, key=lambda n: len(R.routes[n])):
+            R.rebuild(skip=net)
+            if R.conflicts(net):
+                del R.routes[net]
+                failed_nets[net] = -1
         R.rebuild()
-        log(f"octoroute: {net} rips {sorted(blk)}")
-        queue = [net] + sorted(blk, key=lambda n: (span(n), n)) + [q for q in queue if q not in blk]
-    log(f"octoroute: first pass {time.time() - t0:.0f} s, open: {failed_nets}")
+    R.hist = None
+    LIB.set_hweight(1.0)
 
     def retry_open():
         for net in list(failed_nets):
             old = R.routes.pop(net, [])
             R.rebuild()
             f = route_net(R, net, state[net])
-            if f and len(f) >= failed_nets[net]:
+            if f and failed_nets[net] != -1 and len(f) >= failed_nets[net]:
                 R.routes[net] = old
                 R.rebuild()
             elif f:
@@ -646,8 +765,9 @@ def run(board, log=print):
             else:
                 del failed_nets[net]
     retry_open()
+    log(f"octoroute: negotiated, open {failed_nets} ({time.time() - t0:.0f} s)")
     # refinement: every net again against the finished board (longest first), keep the shorter result
-    for rnd in range(2):
+    for rnd in range(int(os.environ.get("OCTO_REFINE", 2))):
         improved = 0
         for net in sorted(R.routes, key=lambda n: -cost(R.routes[n])):
             if net in failed_nets:
@@ -665,6 +785,41 @@ def run(board, log=print):
         if not improved:
             break
     return R, failed_nets
+
+
+def load_seed(R, state, data):
+    """routes of an earlier run (pcb/octorouted.json) that are still legal on this board: every cell free in
+    the keep-away rasters, every via legal, every open island of the net touched; returns the nets kept"""
+    kept = set()
+    for net, rs in data.get("nets", {}).items():
+        if net not in state or net in data.get("open", {}):
+            continue
+        n = R.B.nid(net)
+        routes, ok, allc = [], True, set()
+        for r in rs:
+            cls = min(CLASSES, key=lambda k: abs(CLASSES[k] - r["width"]))
+            cells, paths = [], []
+            for ln, pts in r["tracks"]:
+                l = RL.index(ln)
+                q = [(int(round(x / G)), int(round(y / G))) for x, y in pts]
+                paths.append((l, [(round(x * G, 4), round(y * G, 4)) for x, y in q]))
+                for (ax, ay), (bx, by) in zip(q, q[1:]):
+                    k = max(abs(bx - ax), abs(by - ay))
+                    cells += [(l, ax + (bx - ax) * i // k, ay + (by - ay) * i // k) for i in range(k + 1)] if k else []
+            if any(R.B.base[cls][l, y, x] not in (0, n) for l, x, y in cells):
+                ok = False
+            for vx, vy in r["vias"]:
+                cx, cy = cell(vx, vy)
+                if R.B.vbase[cy, cx] not in (0, n) or R.B.vhole[cy, cx] == 1:
+                    ok = False
+                cells += [(l, cx, cy) for l in range(NL)]
+            routes.append({"cls": cls, "paths": paths, "vias": [tuple(v) for v in r["vias"]], "cells": cells})
+            allc |= set(cells)
+        isl = [i for i in state[net]["islands"] if i["cells"] and not i["plane"]]
+        if ok and routes and all(i["cells"] & allc for i in isl):
+            R.routes[net] = routes
+            kept.add(net)
+    return kept
 
 
 def cost(rs):
@@ -693,13 +848,15 @@ def signature(board):
     return hashlib.sha256("\n".join(sorted(items)).encode()).hexdigest()[:16]
 
 
-def main(src, out=OUT):
+def dump(R):
+    return {net: [{"width": CLASSES[r["cls"]], "tracks": [[RL[l], pts] for l, pts in r["paths"]], "vias": r["vias"]}
+                  for r in rs] for net, rs in sorted(R.routes.items())}
+
+
+def main(src, out=OUT, seed=None):
     board = pcbnew.LoadBoard(str(src))
-    R, failed = run(board)
-    data = {"signature": signature(board), "open": failed, "nets": {}}
-    for net, rs in sorted(R.routes.items()):
-        data["nets"][net] = [{"width": CLASSES[r["cls"]], "tracks": [[RL[l], pts] for l, pts in r["paths"]], "vias": r["vias"]}
-                             for r in rs]
+    R, failed = run(board, lambda m: print(m, flush=True), seed or os.environ.get("OCTO_SEED"))
+    data = {"signature": signature(board), "open": failed, "nets": dump(R)}
     Path(out).write_text(json.dumps(data, indent=0))
     print(f"octoroute: wrote {out}: {len(data['nets'])} nets, open {failed}")
     return failed
@@ -707,7 +864,7 @@ def main(src, out=OUT):
 
 def apply(board, path=OUT):
     """add the routed tracks / vias to the board (pcb/lowspeed.py); refuses a result made for another board"""
-    from geom import track, via
+    from pcbgeom import track, via
     data = json.loads(Path(path).read_text())
     if data["signature"] != signature(board):
         raise RuntimeError(f"{path} was routed for a different board: run `make route`")

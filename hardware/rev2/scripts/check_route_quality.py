@@ -94,7 +94,7 @@ def islands(board):
     """zone name -> (number of filled islands, smallest area mm2) for the GND pours"""
     out = {}
     for z in board.Zones():
-        if z.GetIsRuleArea() or z.GetNetname() != "GND":
+        if z.GetIsRuleArea() or z.GetNetname() != "GND" or z.GetZoneName().startswith("$teardrop"):
             continue
         for layer in z.GetLayerSet().Seq():
             ps = z.GetFilledPolysList(layer)

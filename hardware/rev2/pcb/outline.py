@@ -13,7 +13,7 @@ import pcbnew
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "scripts"), str(HW / "pcb")]
 import impedance  # noqa: E402
-from geom import H, W, mm, pt  # noqa: E402
+from pcbgeom import H, W, mm, pt  # noqa: E402
 
 EDGE_W = 0.05
 

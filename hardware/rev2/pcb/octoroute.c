@@ -6,6 +6,7 @@
  *                                   when soft > 0: rip-up probing, otherwise they block)
  * A via needs vbase / vdyn likewise at the cell (all layers combined) and vhole == 0 (hole-to-hole).
  *
+ * `heur` makes the search an A* (weighted by set_hweight).
  * State = (layer, cell, heading 0..7 or 8 = none yet, run 0..RUN): the path may only turn by 45 degrees, and
  * only after RUN straight steps, so every corner is a clean 45-degree mitre with a minimum leg. Step cost =
  * length x dcost[layer][heading] (preferred direction per layer) (+ turn / via cost).
@@ -41,6 +42,12 @@ static hn_t pop(void) {
     return r;
 }
 static int MINRUN = RUN;
+static float HWEIGHT = 1.0f;                      /* > 1: weighted A* (faster, slightly longer paths) */
+void set_hweight(float w) { HWEIGHT = w; }
+static const uint8_t *TIGHT;                     /* per cell: 1 = next to a fine-pitch part, corners may follow directly and be square */
+void set_tight(const uint8_t *t) { TIGHT = t; }
+static long EXPANDED;
+long last_expanded(void) { return EXPANDED; }
 void set_minrun(int v) { MINRUN = v < 1 ? 1 : (v > RUN ? RUN : v); }
 static const int DX[8] = {1, 1, 0, -1, -1, -1, 0, 1}, DY[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 
@@ -59,7 +66,7 @@ static inline int use(const int32_t *b, const int32_t *d, long i, int net) {
 int route(int W, int H, int NL, const int32_t *base, const int32_t *dyn, const int32_t *vbase, const int32_t *vdyn,
           const uint8_t *vhole, int net, const uint8_t *src, const uint8_t *dst, const uint8_t *plane,
           const float *dcost, const uint8_t *lallow, float viacost, float turncost, float soft,
-          int bx0, int by0, int bx1, int by1, int tx0, int ty0, int tx1, int ty1, const float *extra,
+          int bx0, int by0, int bx1, int by1, const float *heur, const float *extra,
           int32_t *out, int maxout) {
     int ww = bx1 - bx0 + 1, wh = by1 - by0 + 1;
     long WH = (long)ww * wh, HW = (long)W * H;
@@ -73,26 +80,29 @@ int route(int W, int H, int NL, const int32_t *base, const int32_t *dyn, const i
     float cmin = 1e9f;
     for (int l = 0; l < NL; l++) if (lallow[l]) for (int k = 0; k < 8; k++) if (dcost[l * 8 + k] < cmin) cmin = dcost[l * 8 + k];
 #define SID(l, wx, wy, h, r) ((((long)(l) * WH + (long)(wy) * ww + (wx)) * NH + (h)) * (RUN + 1) + (r))
-#define HEUR(x, y) (plane ? 0.0f : cmin * octile((x) < tx0 ? tx0 - (x) : ((x) > tx1 ? (x) - tx1 : 0), \
-                                                 (y) < ty0 ? ty0 - (y) : ((y) > ty1 ? (y) - ty1 : 0)))
+/* heur: per cell, a lower bound of the remaining length in cells (Euclidean distance to the nearest target) */
+#define HEUR(x, y) (HWEIGHT * cmin * heur[(long)(y) * W + (x)])
     for (int l = 0; l < NL; l++) {
         if (!lallow[l]) continue;
         for (int y = by0; y <= by1; y++)
             for (int x = bx0; x <= bx1; x++) {
                 long c = (long)y * W + x;
-                if (src[l * HW + c] && use(base + l * HW, dyn + l * HW, c, net) == 1) {
+                int u0 = src[l * HW + c] ? use(base + l * HW, dyn + l * HW, c, net) : 0;
+                if (u0 == 1 || (u0 == 2 && soft > 0)) {
                     int64_t s = SID(l, x - bx0, y - by0, 8, RUN);
                     g[s] = 0; par[s] = -1; push(HEUR(x, y), s);
                 }
             }
     }
     int64_t goal = -1;
+    EXPANDED = 0;
     int goal_via = 0;
     while (hn) {
         hn_t e = pop();
         int64_t s = e.s;
         if (closed[s]) continue;
         closed[s] = 1;
+        EXPANDED++;
         int r = s % (RUN + 1);
         long t = s / (RUN + 1);
         int h = t % NH;
@@ -112,8 +122,9 @@ int route(int W, int H, int NL, const int32_t *base, const int32_t *dyn, const i
             if (h == 8 || k == h) nr = (h == 8) ? 1 : (r < RUN ? r + 1 : RUN);
             else {
                 int d = (k - h + 8) % 8;
-                if (d != 1 && d != 7 && !(MINRUN == 1 && (d == 2 || d == 6))) continue;   /* 45-degree turns; square corners only in the one-cell lanes of the ball field */
-                if (r < MINRUN) continue;                          /* minimum leg before the next corner */
+                int tight = MINRUN == 1 || (TIGHT && TIGHT[c]);
+                if (d != 1 && d != 7 && !(tight && (d == 2 || d == 6))) continue;   /* 45-degree turns; square corners only in the one-cell lanes at fine-pitch parts */
+                if (r < (tight ? 1 : MINRUN)) continue;            /* minimum leg before the next corner */
                 nr = 1; tc = turncost;
             }
             int nx = x + DX[k], ny = y + DY[k];

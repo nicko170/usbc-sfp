@@ -7,7 +7,8 @@
 # SFP TD/RD 2 vias per leg; RD P/N crossover at the balls; REFCLK0 P/N crossover on In2.Cu (L3).
 
 # Balls handled here (via-in-pad / dogbone / escape owned by this file): fanout.py skips them.
-u1_balls: [A1, A2, A4, A5, A7, A8, A10, A11, A13, A14, B3, C3, B6, C6, B8, C8, B12, C12]
+u1_balls: [A1, A2, A4, A5, A7, A8, A10, A11, A13, A14, B3, C3, B6, C6, B8, C8, B12, C12,
+           C13, C11, C7, C2, C4, E1, B4, E2]     # second row: `escapes:` below
 
 # Power/GND balls that sit on a high-speed escape lane: F.Cu dogbone to an interior via instead of VIP.
 dogbones:
@@ -31,8 +32,7 @@ pairs:
       - {via: pn, stitch: [[56.05, 14.3], [56.0, 13.55]]}
       - {layer: F.Cu, p: [[56.8, 14.7], [58.12, 14.7]], n: [[58.12, 13.7]]}       # C301 / C302 (AC caps)
       - {jump: {p: [59.08, 14.7], n: [59.08, 13.7]}, p_net: USB_SS_A_TXC_P, n_net: USB_SS_A_TXC_N}
-      - {layer: F.Cu, c: [[59.6, 14.2], [60.0, 13.85]], side: R}
-      - {layer: F.Cu, c: [[60.0, 13.85], [65.6, 13.85]], side: R, tune: true}
+      - {layer: F.Cu, c: [[60.1, 13.845], [65.6, 13.845]], side: R, tune: true, bend_p: od}
       - {layer: F.Cu, p: [[66.182, 14.1]], n: [[66.182, 13.6]]}                    # U402 (rot 180) pins 10 / 9
       - {jump: {p: [67.017, 14.1], n: [67.017, 13.6]}, bridge: true}                             # ESD flow-through -> pins 1 / 2
       - {layer: F.Cu, p: [[67.75, 14.1]], n: [[67.75, 13.6]]}
@@ -90,8 +90,8 @@ pairs:
       - {layer: F.Cu, p: [[66.183, 9.4]], n: [[66.183, 9.9]]}                      # U403 pins 4 / 5
       - {jump: {p: [67.018, 9.4], n: [67.018, 9.9]}, bridge: true}                               # -> pins 7 / 6
       - {layer: F.Cu, c: [[67.6, 9.65], [70.7, 9.65]], side: L, tune: true}
-      - {layer: F.Cu, c: [[70.7, 9.65], [71.6, 8.75]], side: L}
-      - {layer: F.Cu, p: [[71.65, 8.5], [72.455, 8.5]], n: [[71.85, 9.0], [72.455, 9.0]]}   # J401 A11 / A10
+      - {layer: F.Cu, c: [[70.7, 9.65], [71.4525, 8.8975]], side: L}               # N lands on the A10 row, P runs on to A11
+      - {layer: F.Cu, p: [[72.455, 8.5]], n: [[72.455, 9.0]]}                       # J401 A11 / A10
   # ---------------- SFP+ lane 2 (10.3125 Gbps, 100 ohm) ----------------
   SFP_TD:
     class: SFP_HS
@@ -107,9 +107,9 @@ pairs:
       - {layer: B.Cu, c: [[50.3, 4.55], [47.4, 4.55]], side: L, tune: true}
       - {layer: B.Cu, p: [[46.8, 4.7125], [46.8, 4.75]], n: [[47.3, 4.3875], [47.3, 4.25]]}
       - {via: pn, stitch: [[47.9, 5.1], [46.6, 5.45]]}
-      - {layer: F.Cu, p: [[45.08, 5.45]], n: [[45.08, 4.45]]}                       # C305 / C307
+      - {layer: F.Cu, p: [[45.08, 5.45]], n: [[45.08, 4.45]], bend_n: od}           # C305 / C307
       - {jump: {p: [44.12, 5.45], n: [44.12, 4.45]}, p_net: SFP_TDC_P, n_net: SFP_TDC_N}
-      - {layer: F.Cu, c: [[43.6, 4.95], [42.8, 5.85], [40.3, 5.85]], side: L}
+      - {layer: F.Cu, c: [[43.215, 5.335], [42.7, 5.85], [40.3, 5.85]], side: L, bend_n: od}
       - {layer: F.Cu, p: [[39.9, 6.25]], n: [[39.9, 5.45]]}                         # J501 18 / 19
   SFP_RD:
     class: SFP_HS
@@ -194,3 +194,38 @@ power:
   - {net: VBUS, layer: F.Cu, width: 0.5, pts: [[18.9, 36.12], [19.23, 36.45], [19.7, 36.45]]}
   - {net: VBUS_SW, layer: B.Cu, width: 0.9, pts: [[23.6, 34.8], [23.6, 39.3], [24.45, 40.15], [60.55, 40.15], [61.0, 39.7], [61.0, 35.05], [60.55, 34.6], [58.18, 34.6]], via_end: true, vias: [[23.6, 34.8], [23.6, 35.6]]}
   - {net: VBUS_SW, layer: B.Cu, width: 0.9, pts: [[46.82, 40.15], [46.82, 36.1]], via_end: true}
+  # USB-C A-row end contacts the plane fan-out cannot via (0.5 mm pitch next to the SS pairs): joined to the
+  # B-row contact of the same net behind them
+  - {net: GND, layer: F.Cu, width: 0.25, pts: [[72.455, 8.0], [73.755, 8.0]]}
+  - {net: VBUS_C, layer: F.Cu, width: 0.2, pts: [[72.455, 12.5], [73.1, 12.5], [73.35, 12.25], [73.755, 12.25]]}
+  # VCCIO ball F3 is dog-boned to the interior via G4 (frees row F for TX_B); joined to M4 along column 4 on L3
+  - {net: 3V3_VCCIO, layer: In2.Cu, width: 0.15, pts: [[52.75, 9.45], [52.75, 6.95]]}
+
+# ---------------- FPGA balls with a hand-made way out of the ball field ----------------
+# The automatic fan-out (pcb/fanout.py) takes the nearest free exit, which for these balls was the far side of
+# the field (LED_ACT crossed the interior to the east pocket) or a via stacked in front of another exit (the
+# south-east rail balls boxed each other in). Ball positions: x = 54.75 - 0.5 col, y = 12.45 - 0.5 row.
+# Doors of the interior: M8 (north, TD on L6), F12 (west, lane-3 vias behind it), H3 / F3 / D3 (east: TX_B and
+# TX_A leave on L6 along rows F and D, so no via may sit on those rows east of the field). L3 and L4 pass where
+# L6 carries a pair. Inside the field every step follows the ball grid (pcb/fanout.py rules); the tracks end
+# just outside ring 0, stepped onto the router's 0.1 mm raster (the ball grid sits 0.05 mm off it), and the
+# router carries on from there.
+escapes:
+  # west: C13 straight out under the via-free ring-0 position on L4 (the L3 escape of H14 passes in front)
+  - {net: LED_ACT_FPGA, layer: In3.Cu, width: 0.1, pts: [[48.25, 11.45], [47.45, 11.45], [47.4, 11.4], [46.3, 11.4]], via_start: s}
+  # SerDes 1V8 (C11, C7): joined along row E on L4, out through the east door F3 above TX_B
+  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[49.25, 11.45], [49.25, 10.45], [50.75, 10.45]], via_start: s}
+  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[51.25, 11.45], [50.75, 10.95], [50.75, 10.45]], via_start: s}
+  - {net: 1V8_SDS, layer: In3.Cu, width: 0.1, pts: [[50.75, 10.45], [52.25, 10.45], [52.75, 9.95], [54.55, 9.95], [54.6, 9.9], [54.9, 9.9]]}
+  # south-east corner rails, one exit per row
+  - {net: 0V9_VDDAM, layer: In2.Cu, width: 0.1, pts: [[53.75, 10.45], [54.25, 9.95], [54.55, 9.95], [54.6, 10.0], [54.9, 10.0]], via_start: s}                 # E2 via F1
+  - {net: 3V3_VCCX, layer: In2.Cu, width: 0.1, pts: [[52.75, 11.45], [53.25, 11.45], [54.25, 10.45]], via_start: s, via_end: s}   # C4 -> E1
+  - {net: 3V3_VCCX, layer: In2.Cu, width: 0.1, pts: [[54.25, 10.45], [54.55, 10.45], [54.6, 10.5], [54.9, 10.5]]}
+  - {net: 0V9_TQ, layer: In3.Cu, width: 0.1, pts: [[52.75, 11.95], [53.25, 11.45], [53.75, 10.95], [54.55, 10.95], [54.6, 11.0], [54.9, 11.0]], via_start: s}  # B4 via C3, D2, D1
+  - {net: 1V8_VDDXM, layer: In2.Cu, width: 0.1, pts: [[53.75, 11.45], [54.55, 11.45], [54.6, 11.5], [54.9, 11.5]], via_start: s}                               # C2 via C1
+  # east-pocket decoupling: the rail pads (y 10.98) lie over TX_A on L6, so their vias sit north of the GND row
+  # and reach the pads on L1 between the capacitors
+  - {net: 1V8_VDDXM, layer: F.Cu, width: 0.15, pts: [[56.05, 9.5], [56.05, 10.98], [56.55, 10.98]], via_start: s}                  # C161
+  - {net: 0V9_VDDAM, layer: F.Cu, width: 0.15, pts: [[57.05, 9.5], [57.05, 10.98], [57.55, 10.98]], via_start: s}                  # C159
+  - {net: 0V9_VDDAM, layer: F.Cu, width: 0.3, pts: [[57.55, 10.98], [58.55, 10.98]]}                                              # C159 - C158
+  - {net: 3V3_VCCX, layer: F.Cu, width: 0.3, pts: [[59.55, 10.98], [60.55, 10.98]], via_start: s}                                  # C146 (via-in-pad), C145

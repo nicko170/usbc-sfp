@@ -20,7 +20,7 @@ import pcbnew
 
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
-from geom import pt  # noqa: E402
+from pcbgeom import pt  # noqa: E402
 
 CLR = 0.15
 VIA_S, VIA_L = "Via[0-5]_250:150_um", "Via[0-5]_450:250_um"

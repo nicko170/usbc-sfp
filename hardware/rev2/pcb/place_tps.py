@@ -19,7 +19,7 @@ from scipy import ndimage
 
 HW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HW / "pcb")]
-from geom import H, W, to_board  # noqa: E402
+from pcbgeom import H, W, to_board  # noqa: E402
 
 G = 0.05
 NX, NY = int(W / G) + 1, int(H / G) + 1
