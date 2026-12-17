@@ -42,14 +42,15 @@ def sh(cmd: str, check: bool = True, timeout: float = 120) -> subprocess.Complet
     return r
 
 
-def available() -> str | None:
-    """None if the stack can run here, else the reason."""
+def available(load: bool = False) -> str | None:
+    """None if the stack can run here, else the reason (load: modprobe vhci-hcd if absent;
+    `make -C sim kernel-test` loads it in ncm_dut/kernel_check.sh before the tests)."""
     if os.geteuid() != 0:
         return "needs root (vhci attach, netns, TAP)"
+    if not os.path.isdir(VHCI) and load:
+        subprocess.run("modprobe vhci-hcd", shell=True, capture_output=True)
     if not os.path.isdir(VHCI):
-        if subprocess.run("modprobe vhci-hcd", shell=True, capture_output=True).returncode != 0 or \
-                not os.path.isdir(VHCI):
-            return "vhci-hcd not available (modprobe vhci-hcd failed)"
+        return "vhci-hcd not loaded (modprobe vhci-hcd)"
     if not os.path.exists("/dev/net/tun"):
         return "no /dev/net/tun"
     for tool in ["verilator", "ip", "ethtool"]:
